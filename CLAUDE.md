@@ -22,12 +22,20 @@ Réponds en français, simplement, par petites étapes jouables.
 
 Plus tard : électrification des voies du joueur (domaine de Mehmet : alimentation caténaire), partie libre (gare voyageurs ou technicentre), imprévus (panne sur la voie principale, intrusion sur les voies, manifestation, parc d'attractions), progression chronologique, version 3D vue FPS sous Godot 4.
 
-## État actuel du prototype (gare-prototype.html)
+## État actuel du prototype (index.html)
 - Page HTML autonome, canvas 2D en vue isométrique, sauvegarde auto (localStorage), pause / x3, jour/nuit.
 - Mehmet aime le format **idle** (petites sessions) ; une version FPS viendra éventuellement plus tard.
 - Déjà corrigé : placement des objets au toucher, trains qui se chevauchaient (distance de sécurité), arrêt plus court, beaucoup moins de trains.
 - Retour de Mehmet : progression trop exponentielle (l'argent ne compte plus), terrain trop limité, peu de choses à faire, « manque de peps ».
-- Prochains chantiers proposés : 1) économie en tension (charges, coûts croissants, arbitrages) ; 2) terrain extensible et placement libre ; 3) incidents et objectifs courts.
+- v0.2 « économie en tension » (fait) :
+  - Les voyageurs arrivent en continu sur le quai et attendent un train qui s'arrête. Demande/jour = (150 + bonus ville) × fréquence (rendement décroissant) × satisfaction × tarif. Quai plein → des voyageurs repartent et la satisfaction baisse.
+  - Redevance de 60 € au réseau à chaque arrêt : trop d'arrêts pour une petite ville = perte.
+  - Bilan quotidien à l'aube (1 jour = 300 s) : salaires (agents d'accueil, 90 €/j, 150 voyageurs/j chacun) et entretien (quai, hall, abri, objets).
+  - Tarif du droit de gare : Bas 4 € / Normal 5 € / Élevé 7 € (satisfaction et demande).
+  - Coûts croissants : chaque objet identique +30 % ; un commerce en double ne rapporte rien de plus.
+  - Découvert : deux bilans négatifs de suite → le réseau supprime un arrêt. On peut résilier un arrêt ou licencier.
+  - Équilibrage mesuré avec un bot glouton : tout acheté vers le jour 7 (avant : jour 2). Ensuite l'argent s'accumule encore (~8 000 €/jour) : il manque des choses à acheter, ce sera le rôle du terrain extensible.
+- Prochains chantiers : 2) terrain extensible et placement libre ; 3) incidents et objectifs courts.
 
 ## Technique visée pour la version finale
 Godot 4 + GDScript, modèles Blender en .glb, PC Windows (GPU AMD), Git/GitHub.
