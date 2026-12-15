@@ -40,7 +40,13 @@ Plus tard : électrification des voies du joueur (domaine de Mehmet : alimentati
   - Incidents toutes les ~70-120 s de jeu (après l'inauguration), une carte en haut de la scène avec 2-3 choix et un minuteur ; sans réponse, la dernière option (la pire) s'applique. Un marqueur flotte dans le décor. Liste : vieille dame, valise oubliée (colis suspect), serpent, tempête de sable (voile orange), panne d'aiguillage, intrusion sur les voies, fête au village, journaliste (dépend de la satisfaction), distributeur en panne. Coûts × (1 + 0,25 × jour).
   - Effets temporaires (S.fx) : demande, satisfaction, renfort de personnel, plus d'arrêts possibles, tempête. Affichés en pastilles dans « Comptes ».
   - Contrats du réseau : une offre à la fois (accepter/refuser), but court (voyageurs, argent gagné, satisfaction, aucun voyageur perdu, objets à installer, arrêt en plus), récompense en argent ; échec = −5 satisfaction.
-- Prochains chantiers : terrain extensible et placement libre ; plus d'incidents (manifestation, grève, panne de train) ; voir avec Mehmet ce qu'il veut « faire avec ses mains ».
+- v0.4 « terrain extensible » (fait) :
+  - Monde x −12..36, y −6..24 (voies et route sur toute la largeur), découpé en parcelles de 6×6. Le terrain de départ = l'ancienne carte 0..24 × 0..18 (12 parcelles). Terrain non possédé plus sombre, parcelles achetables en pointillés avec un panneau « À vendre » (visibles une fois le hall construit).
+  - Achat : toucher une parcelle voisine → barre en bas de l'écran « Acheter ». Prix 600 € × 1,45^(parcelles achetées).
+  - Constructions libres (après le hall) : palmier, fontaine, food truck, parking (2×2), arrêt de bus (au bord de la route, lignes 15 ou 17). Coût +30 % par exemplaire, entretien quotidien, satisfaction des constructions plafonnée à +25. Toucher une construction → démolir (50 % remboursé). Zones réservées : gare, chemin, affiches, bâtiments prévus de la ville.
+  - Après le parc, la ville continue : une maison (2×2, +25 voyageurs/jour) tous les ~350 voyageurs (×1,12 à chaque fois), posée sur ton terrain libre près du centre, jamais collée aux voies. Sans place → message « achète un terrain ».
+  - Bot glouton : l'argent ne s'accumule plus en fin de partie (reste < 1 000 € jusqu'au jour 16).
+- Prochains chantiers : plus d'incidents (manifestation, grève, panne de train) ; voie de service ; voir avec Mehmet ce qu'il veut « faire avec ses mains ».
 
 ## Technique visée pour la version finale
 Godot 4 + GDScript, modèles Blender en .glb, PC Windows (GPU AMD), Git/GitHub.
