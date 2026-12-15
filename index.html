@@ -1194,6 +1194,8 @@ let last=performance.now(),started=false,saveT=0;
 function frame(now){
   const dt=Math.min(0.1,(now-last)/1000);last=now;
   if(started){update(dt);saveT+=dt;if(saveT>8){saveT=0;save();}}
+  /* la scène change de taille quand le panneau ou la barre du haut grandit : on suit, sinon les touchers sont décalés */
+  const cr=cvs.getBoundingClientRect();if(Math.abs(Math.max(100,cr.width)-W)>.5||Math.abs(Math.max(100,cr.height)-H)>.5)resize();
   render();updateHUD();refreshPanel();
   requestAnimationFrame(frame);
 }
