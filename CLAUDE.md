@@ -46,6 +46,12 @@ Plus tard : électrification des voies du joueur (domaine de Mehmet : alimentati
   - Constructions libres (après le hall) : palmier, fontaine, food truck, parking (2×2), arrêt de bus (au bord de la route, lignes 15 ou 17). Coût +30 % par exemplaire, entretien quotidien, satisfaction des constructions plafonnée à +25. Toucher une construction → démolir (50 % remboursé). Zones réservées : gare, chemin, affiches, bâtiments prévus de la ville.
   - Après le parc, la ville continue : une maison (2×2, +25 voyageurs/jour) tous les ~350 voyageurs (×1,12 à chaque fois), posée sur ton terrain libre près du centre, jamais collée aux voies. Sans place → message « achète un terrain ».
   - Bot glouton : l'argent ne s'accumule plus en fin de partie (reste < 1 000 € jusqu'au jour 16).
+- v0.5 « polissage » (fait, sans nouvelle mécanique) :
+  - Plus fluide : le sol (tuiles, voies, quai) est dessiné une fois dans une image en cache ; rendu ~3-5 ms au lieu de 12-20 ms. Le panneau n'est plus reconstruit à chaque fois (mise à jour fine du DOM).
+  - Panneau en onglets Gare / Gestion / Terrain / Ville (pastille quand il y a quelque chose à faire), contrat épinglé en haut, textes raccourcis. Barre du haut sur une seule ligne au téléphone.
+  - Moins de messages : astuces courtes (une idée à la fois), « quai plein » devient une bulle dans le décor, bilan en une ligne.
+  - Début plus doux : satisfaction de départ 30, quai 30 places, satisfaction visée de base 28.
+  - Rendu : ombres au sol qui tournent avec le soleil, fumée plus claire, textes flottants plus lisibles, voyageurs qui bougent en attendant, l'écran d'accueil laisse voir les trains passer.
 - Prochains chantiers : plus d'incidents (manifestation, grève, panne de train) ; voie de service ; voir avec Mehmet ce qu'il veut « faire avec ses mains ».
 
 ## Technique visée pour la version finale
