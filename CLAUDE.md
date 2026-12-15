@@ -52,6 +52,12 @@ Plus tard : électrification des voies du joueur (domaine de Mehmet : alimentati
   - Moins de messages : astuces courtes (une idée à la fois), « quai plein » devient une bulle dans le décor, bilan en une ligne.
   - Début plus doux : satisfaction de départ 30, quai 30 places, satisfaction visée de base 28.
   - Rendu : ombres au sol qui tournent avec le soleil, fumée plus claire, textes flottants plus lisibles, voyageurs qui bougent en attendant, l'écran d'accueil laisse voir les trains passer.
+- v0.6 « ambiance » (fait, visuels et ressenti) :
+  - Sol : grains de sable, rides du vent, touffes sèches, ballast sous les voies (tout dans l'image en cache).
+  - Lumière : heure dorée à l'aube et au couchant, vraie nuit bleutée ; la nuit, halos autour des fenêtres, des 3 lampadaires du quai et des phares des trains. Étoiles qui scintillent, oiseaux qui planent le jour, ombres de nuages qui glissent sur le désert.
+  - Ombres des objets fixes calculées dans le cache du sol (recalculées quand le soleil a tourné) ; seules celles des trains sont live.
+  - Vie : nuage de poussière quand une construction se pose, jambes qui marchent, bogies sous les voitures.
+  - Interface : l'argent défile vers sa valeur et le compteur pulse (vert = gain, rouge = dépense), boutons qui s'enfoncent, messages qui s'effacent en douceur, minuteur d'incident qui clignote en rouge à la fin, astuce qui glisse quand elle change.
 - Prochains chantiers : plus d'incidents (manifestation, grève, panne de train) ; voie de service ; voir avec Mehmet ce qu'il veut « faire avec ses mains ».
 
 ## Technique visée pour la version finale
