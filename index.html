@@ -31,6 +31,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <main id="stage">
     <canvas id="c"></canvas>
     <div id="hint"></div>
+    <div id="event" hidden></div>
     <div id="toasts"></div>
     <div class="zoom"><button id="zIn" aria-label="Zoom avant">＋</button><button id="zOut" aria-label="Zoom arrière">－</button><button id="zHome" aria-label="Recentrer">⌖</button></div>
   </main>
@@ -39,7 +40,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 <div id="intro">
   <div class="card">
-    <small>PROTOTYPE · v0.2 · décors provisoires</small>
+    <small>PROTOTYPE · v0.3 · décors provisoires</small>
     <h1>Gare du Désert</h1>
     <p class="pitch">Ici, les trains ne s'arrêtent pas.<br><b>À toi de les convaincre.</b></p>
     <p>Tu hérites d'un bout de désert où passent deux voies ferrées, et de quelques économies. Pose une affiche, bâtis un quai, et fais naître une ville autour de ta gare. Attention : chaque soir, il faut payer les factures.</p>
@@ -91,6 +92,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 .row2{display:flex;gap:6px}.row2 .buy{flex:1;width:auto}.row2 .buy.alt{flex:0 0 auto}
 .warn{background:#fbe3d8;border:1px solid #e9b6a0;border-radius:10px;padding:6px 10px;font-size:13px;margin:0 0 8px}
 .lnk{background:none;border:0;text-decoration:underline;font-size:12px;opacity:.75;padding:8px 0 0;color:var(--rust)}
+#event{position:absolute;left:10px;right:56px;top:10px;background:#fff8ec;border:2px solid var(--gold);border-radius:14px;padding:10px 12px 12px;box-shadow:0 6px 20px #0005;animation:in .25s ease-out;z-index:2}
+#event[hidden]{display:none}
+#event h4{margin:0 0 4px;font-size:16px;display:flex;align-items:center;gap:8px}#event h4 span{font-size:22px}
+#event p{margin:0 0 8px;font-size:14px;line-height:1.35}
+#event .ch{display:flex;flex-direction:column;gap:6px}
+#event .buy{min-height:40px;padding:6px 12px}#event .buy small{display:block;font-weight:400;opacity:.85;font-size:12px}
+#event .tm{height:6px;border-radius:99px;background:#eadcb8;overflow:hidden;margin-top:8px}#event .tm i{display:block;height:100%;background:var(--rust);width:100%}
+.ctr .prog i{background:var(--green)}
+.fxl{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}.fxl span{font-size:12px;background:#f6ecd5;border:1px solid var(--line);border-radius:99px;padding:2px 8px}
+@media (max-width:480px){#event{right:54px;padding:8px 10px 10px}#event p{font-size:13px}}
 .reset{align-self:center;background:none;border:0;text-decoration:underline;font-size:12px;opacity:.6;padding:6px}
 #intro{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 30%,#f6c27a,#b5543a 70%,#3b2a1a);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
 #intro[hidden]{display:none}
@@ -166,7 +177,8 @@ const lostTip={t:-999};
 /* ============ État ============ */
 const fresh=()=>({t:0,money:40,pax:0,stops:0,posters:0,postBorn:[],quai:false,stopLevel:0,inaugurated:false,inaugT:-999,
   hall:false,ext:false,abri:false,abriBorn:0,items:[],town:0,sat:10,speed:1,hallBorn:0,quaiBorn:0,townBorn:[],tipsShown:0,
-  wait:0,agents:0,tarif:1,day:null,today:{rec:0,ads:0,red:0,lost:0},last:null,debt:0});
+  wait:0,agents:0,tarif:1,day:null,today:{rec:0,ads:0,red:0,lost:0},last:null,debt:0,
+  fx:[],ev:null,nextEv:null,lastEv:null,evCount:0,ctr:null,nextCtr:null,lostAll:0,earned:0,ctrDone:0});
 let S=fresh();
 let sel=null, picked=null, dirty=true;
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -186,15 +198,19 @@ const capacity=()=>20+(S.hall?25:0)+itemSum('cap')+(S.ext?10:0)+(S.abri?30:0);
    doubler les arrêts n'amène pas deux fois plus de monde. */
 const freqF=()=>S.stopLevel?0.4+0.6*Math.sqrt(S.stopLevel/10):0;
 const satF=()=>0.5+S.sat/100;
-const demand=()=>(S.quai&&S.inaugurated&&S.stopLevel>0)?(CFG.baseDemand+townBonus())*freqF()*satF()*TARIFS[S.tarif].dem:0;
+/* Effets temporaires (incidents) : {k:'dem'|'sat'|'staff'|'noStop'|'storm', v, until, lab} */
+const fxVal=(k,def)=>{let v=def;for(const f of S.fx){if(f.k!==k||f.until<=S.t)continue;if(k==='dem')v*=f.v;else v+=f.v;}return v;};
+function addFx(k,v,dur,lab){S.fx.push({k,v,until:S.t+dur,lab:lab||''});dirty=true;}
+const noStop=()=>fxVal('noStop',0)>0;
+const demand=()=>(S.quai&&S.inaugurated&&S.stopLevel>0)?(CFG.baseDemand+townBonus())*freqF()*satF()*TARIFS[S.tarif].dem*fxVal('dem',1):0;
 const stopsPerDay=()=>S.stopLevel/10*CFG.day/20.5;
 /* Commerces : un deuxième kiosque ne fait pas acheter deux journaux */
 const commerceFee=()=>{const seen={};let f=0;for(const it of S.items){const d=ITEMS[it.type];if(d.fee&&!seen[it.type]){seen[it.type]=1;f+=d.fee;}}return f;};
 const priceTotal=()=>TARIFS[S.tarif].p+commerceFee();
-const staffCap=()=>S.agents*CFG.agentCap;
-const staffPenalty=()=>{if(!S.hall)return 0;if(!S.agents)return 25;const r=demand()/staffCap();return r<=1?0:clamp((r-1)*30,0,25);};
+const staffCap=()=>S.agents*CFG.agentCap+fxVal('staff',0);
+const staffPenalty=()=>{if(!S.hall)return 0;if(!staffCap())return 25;const r=demand()/staffCap();return r<=1?0:clamp((r-1)*30,0,25);};
 const crowdPenalty=()=>{const r=S.wait/capacity();return r<=0.8?0:clamp((r-0.8)*75,0,15);};
-const targetSat=()=>clamp(12+(S.hall?14:0)+(S.ext?3:0)+(S.abri?3:0)+itemSum('sat')+TARIFS[S.tarif].sat-staffPenalty()-crowdPenalty(),0,100);
+const targetSat=()=>clamp(12+(S.hall?14:0)+(S.ext?3:0)+(S.abri?3:0)+itemSum('sat')+TARIFS[S.tarif].sat-staffPenalty()-crowdPenalty()+fxVal('sat',0),0,100);
 const upkeepDay=()=>{let u=0;const U=CFG.upkeep;if(S.quai)u+=U.quai;if(S.hall)u+=U.hall;if(S.ext)u+=U.ext;if(S.abri)u+=U.abri;return u+itemSum('up');};
 const salaryDay=()=>S.agents*CFG.agentSalary;
 const chargesDay=()=>upkeepDay()+salaryDay();
@@ -217,6 +233,8 @@ function snd(k){
   else if(k==='horn'){tone(196,.5,'sawtooth',.035);tone(247,.5,'sawtooth',.03,.02);}
   else if(k==='fan'){[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.28,'triangle',.06,i*.14));}
   else if(k==='town'){tone(660,.2,'sine',.05);tone(880,.3,'sine',.05,.12);}
+  else if(k==='alert'){tone(880,.12,'triangle',.05);tone(660,.12,'triangle',.05,.14);tone(880,.18,'triangle',.05,.28);}
+  else if(k==='win'){[659,784,988,1319].forEach((f,i)=>tone(f,.22,'triangle',.06,i*.1));}
   else if(k==='cash'){tone(1200,.07,'square',.02);tone(1600,.1,'square',.02,.06);}
 }
 
@@ -260,7 +278,7 @@ function spawnTrains(dt){
     let stop=false;
     if(S.quai&&S.stopLevel>0){
       if(!S.inaugurated)stop=true;
-      else{if(!bag.length)rebuildBag();stop=bag.pop();}
+      else{if(!bag.length)rebuildBag();stop=bag.pop();if(noStop())stop=false;}
     }
     newTrain('B',stop?3:2+Math.floor(Math.random()*4),stop);
   }
@@ -333,7 +351,7 @@ function doStop(tr){
   if(!S.inaugurated){S.inaugurated=true;S.inaugT=S.t;first=true;n=CFG.firstStopPax;bonus=CFG.firstStopBonus;}
   else{n=Math.floor(S.wait);S.wait-=n;}
   const rev=Math.round(n*priceTotal())+bonus,red=first?0:CFG.redevance;
-  S.money+=rev-red;S.pax+=n;S.stops++;S.today.rec+=rev;S.today.red+=red;
+  S.money+=rev-red;S.pax+=n;S.stops++;S.today.rec+=rev;S.today.red+=red;S.earned+=rev-red;
   floaters.push({x:12.5,y:9.4,z:1.2,text:'+'+rev+' €',life:2.4,col:'#2f7d32'});
   if(red)floaters.push({x:11.2,y:9.4,z:1.9,text:'−'+red+' € réseau',life:2.4,col:'#b5543a'});
   floaters.push({x:13.6,y:9.4,z:0.6,text:n?'🧍×'+n:'quai vide',life:2.0,col:'#5a3d22'});
@@ -359,13 +377,121 @@ function update(dtReal){
   /* les voyageurs arrivent sur le quai et attendent le prochain train qui s'arrête */
   const d=demand();
   if(d>0){S.wait+=d/CFG.day*dt;const cap=capacity();
-    if(S.wait>cap){S.today.lost+=S.wait-cap;S.wait=cap;
+    if(S.wait>cap){S.today.lost+=S.wait-cap;S.lostAll+=S.wait-cap;S.wait=cap;
       if(S.t-lostTip.t>90){lostTip.t=S.t;toast('😬 Le quai déborde : des voyageurs repartent à pied. Plus d’arrêts ou plus de place !');}}}
   if(S.day==null)S.day=dayIdx();
   if(dayIdx()>S.day){S.day=dayIdx();bilan();}
+  updateEvents();
   spawnTrains(dt);updateTrains(dt);updatePeople(dt);updateParts(dt);
   const tg=targetSat();
   if(S.sat<tg)S.sat=Math.min(tg,S.sat+0.9*dt);else S.sat=Math.max(tg,S.sat-1.5*dt);
+}
+
+/* ============ Incidents ============ */
+/* Le prix des incidents suit la taille de la gare */
+const cost=b=>Math.round(b*(1+0.25*(S.day||0))/5)*5;
+const satNow=v=>{S.sat=clamp(S.sat+v,0,100);};
+/* Chaque incident : la dernière réponse est celle appliquée si on ne répond pas à temps. */
+const INC=[
+ {id:'dame',ic:'👵',t:'Correspondance ratée',d:'Une vieille dame a raté sa correspondance et attend toute seule sur le quai.',time:30,at:[11,9.5],cond:()=>S.quai,
+  ch:[{l:'Lui offrir un café et l’aider',c:()=>cost(15),go(){satNow(6);return'☕ Elle repart avec le sourire et le raconte à tout le monde.';}},
+      {l:'Ne rien faire',go(){satNow(-4);return'😔 Elle attend des heures, toute seule.';}}]},
+ {id:'valise',ic:'🧳',t:'Bagage oublié',d:'Un voyageur a oublié sa valise sur le quai.',time:30,at:[13.5,9.5],cond:()=>S.quai,
+  ch:[{l:'La rapporter à son propriétaire',s:'Gratuit, il sera ravi',go(){satNow(6);return'😊 Le voyageur est ravi, il en parlera autour de lui.';}},
+      {l:'La laisser là',s:'Risqué…',go(){if(Math.random()<0.5){addFx('noStop',1,45,'🚨 Quai évacué');addFx('sat',-8,90,'😟 Colis suspect');return'🚨 Colis suspect ! Le quai est évacué, aucun train ne s’arrête pendant un moment.';}return'Le propriétaire est revenu la chercher. Ouf.';}}]},
+ {id:'serpent',ic:'🐍',t:'Un serpent sur le quai',d:'Un serpent à sonnette se dore au soleil au milieu du quai !',time:20,at:[9.5,9.5],cond:()=>S.quai,
+  ch:[{l:'Appeler un spécialiste',c:()=>cost(50),go(){return'🐍 Le serpent est relâché loin dans le désert.';}},
+      {l:'Le chasser avec un balai',s:'Courageux… une chance sur deux',go(){if(Math.random()<0.5)return'🧹 Ça a marché ! Le serpent file dans le sable.';addFx('sat',-10,120,'😱 Panique');return'😱 Le serpent s’énerve : panique sur le quai !';}},
+      {l:'Le laisser tranquille',go(){addFx('sat',-8,120,'🐍 Serpent');addFx('dem',0.8,120,'🐍 Serpent');return'🐍 Le serpent reste là. Les voyageurs n’osent plus approcher.';}}]},
+ {id:'tempete',ic:'🌪️',t:'Tempête de sable',d:'Une tempête de sable arrive. Moins de voyageurs, et ceux qui attendent vont avoir chaud et soif.',time:30,cond:()=>S.quai,
+  ch:[{l:'Distribuer de l’eau fraîche',c:()=>cost(60),go(){addFx('storm',1,90,'🌪️ Tempête');addFx('dem',0.8,90,'🌪️ Tempête');return'💧 Les voyageurs apprécient l’eau fraîche.';}},
+      {l:'Ne rien faire',go(){addFx('storm',1,90,'🌪️ Tempête');addFx('dem',0.8,90,'🌪️ Tempête');addFx('sat',-15,90,'🥵 Soif');return'🥵 Les voyageurs suffoquent sur le quai…';}}]},
+ {id:'panne',ic:'🔧',t:'Panne d’aiguillage',d:'Un aiguillage est bloqué : les trains ne peuvent plus s’arrêter chez toi.',time:25,at:[19,8.5],cond:()=>S.stopLevel>0,
+  ch:[{l:'Réparation express',s:'Réparé en quelques secondes',c:()=>cost(120),go(){addFx('noStop',1,10,'🔧 Réparation');return'🔧 L’équipe d’astreinte répare en un rien de temps.';}},
+      {l:'Attendre l’équipe du réseau',s:'Gratuit, mais long',go(){addFx('noStop',1,100,'🔧 Aiguillage bloqué');return'⏳ L’équipe du réseau arrivera… quand elle pourra.';}}]},
+ {id:'intrus',ic:'🚶',t:'Intrusion sur les voies',d:'Quelqu’un marche le long des voies ! Il faut réagir vite.',time:15,at:[17,7.5],cond:()=>true,
+  ch:[{l:'Alerter le réseau',s:'Les trains ralentissent, la personne est raccompagnée',go(){addFx('noStop',1,20,'🚦 Trains ralentis');satNow(3);return'🚦 Bien réagi ! La personne est raccompagnée en sécurité.';}},
+      {l:'Ignorer',s:'Très risqué',go(){if(Math.random()<0.6){addFx('noStop',1,90,'🚨 Trafic interrompu');addFx('sat',-12,120,'🚨 Freinage d’urgence');return'🚨 Un train a dû freiner d’urgence. Trafic interrompu !';}return'La personne est repartie toute seule. Tu as eu de la chance.';}}]},
+ {id:'fete',ic:'🎪',t:'Fête au village',d:'La ville organise une fête : une foule de voyageurs va arriver.',time:30,cond:()=>S.hall&&S.town>=2,
+  ch:[{l:'Prendre un renfort pour la fête',s:'+250 voyageurs/jour pris en charge',c:()=>cost(100),go(){addFx('dem',1.6,150,'🎪 Fête');addFx('staff',250,150,'👷 Renfort');return'🎉 La fête bat son plein, ta gare tient le choc.';}},
+      {l:'Faire avec l’équipe actuelle',go(){addFx('dem',1.6,150,'🎪 Fête');return'🎉 Une foule arrive pour la fête ! Ton équipe va devoir suivre…';}}]},
+ {id:'journal',ic:'📸',t:'Une journaliste',d:'Une journaliste veut faire un reportage sur ta gare. Si les voyageurs sont contents, c’est de la pub. Sinon…',time:30,cond:()=>S.hall,
+  ch:[{l:'Lui faire visiter',s:()=>'Satisfaction actuelle : '+Math.round(S.sat)+' (il faut 50)',go(){if(S.sat>=50){addFx('dem',1.3,300,'📰 Bon article');return'📰 Super article : « La gare qui fait revivre le désert ». Plus de voyageurs !';}addFx('dem',0.85,300,'📰 Mauvais article');return'📰 Article sévère : « Une gare où l’on attend mal ». Moins de voyageurs…';}},
+      {l:'Refuser poliment',go(){return'La journaliste repart. Pas d’article.';}}]},
+ {id:'distrib',ic:'🥤',t:'Distributeur en panne',d:'Le distributeur a avalé la monnaie d’un voyageur.',time:30,cond:()=>itemCount('distrib')>0,
+  ch:[{l:'Rembourser et réparer',c:()=>cost(40),go(){satNow(3);return'🥤 Réparé, et le voyageur est remboursé.';}},
+      {l:'Coller une affiche « en panne »',go(){addFx('sat',-6,150,'🥤 Distributeur en panne');return'😒 Les voyageurs râlent devant le distributeur.';}}]},
+];
+const INCm={};INC.forEach(i=>INCm[i.id]=i);
+const txt=v=>typeof v==='function'?v():v;
+function startEvent(){
+  let pool=INC.filter(i=>i.cond()&&i.id!==S.lastEv);
+  if(!S.evCount)pool=pool.filter(i=>i.id==='dame');   // premier incident : un cas tranquille
+  if(!pool.length){S.nextEv=S.t+30;return;}
+  const e=pick(pool);
+  S.ev={id:e.id,t0:S.t,until:S.t+e.time};S.lastEv=e.id;S.evCount++;
+  snd('alert');showEvent();
+}
+function resolveEvent(i,late){
+  if(!S.ev)return;
+  const e=INCm[S.ev.id];if(!e){S.ev=null;showEvent();return;}
+  if(late)i=e.ch.length-1;
+  const ch=e.ch[i];if(!ch)return;
+  if(!late&&ch.c&&!spend(ch.c()))return;
+  S.ev=null;S.nextEv=S.t+rnd(70,120);
+  toast((late?'⏱️ Trop tard ! ':'')+ch.go());
+  if(!late&&!ch.c)snd('buy');
+  showEvent();dirty=true;
+}
+
+/* ============ Contrats du réseau (objectifs courts) ============ */
+const CTR={
+  pax:{ok:()=>S.inaugurated,mk(){const n=Math.max(10,Math.round(demand()*0.8*0.7/5)*5);return{n,dur:240,txt:`Accueillir ${n} voyageurs`};},
+       prog:c=>S.pax-c.base,base:()=>S.pax},
+  money:{ok:()=>S.inaugurated,mk(){const n=Math.max(50,Math.round(demand()*0.6*(priceTotal()-1.5)*0.6/10)*10);return{n,dur:180,txt:`Gagner ${fmt(n)} grâce aux voyageurs`};},
+       prog:c=>Math.round(S.earned-c.base),base:()=>S.earned},
+  sat:{ok:()=>S.sat<85,mk(){const n=Math.min(90,Math.round((S.sat+15)/5)*5);return{n,dur:240,txt:`Atteindre ${n} de satisfaction`};},
+       prog:()=>Math.round(S.sat),base:()=>0},
+  nolost:{ok:()=>S.inaugurated&&S.stopLevel>0,mk:()=>({n:0,dur:180,txt:'Ne laisser repartir aucun voyageur (quai jamais plein)',hold:true}),
+       prog:c=>S.lostAll-c.base,base:()=>S.lostAll},
+  items:{ok:()=>S.hall&&SLOTS.filter((s,i)=>slotOpen(i)&&slotFree(i)).length>=2,mk:()=>({n:2,dur:300,txt:'Installer 2 nouveaux objets dans le hall'}),
+       prog:c=>S.items.length-c.base,base:()=>S.items.length},
+  stop:{ok:()=>S.stopLevel>0&&S.stopLevel<10,mk:()=>({n:S.stopLevel+1,dur:300,txt:`Passer à ${S.stopLevel+1} arrêts sur 10`}),
+       prog:()=>S.stopLevel,base:()=>0},
+};
+function offerCtr(){
+  const keys=Object.keys(CTR).filter(k=>CTR[k].ok()&&k!==S.lastCtr);
+  const k=S.ctrDone===0&&CTR.pax.ok()?'pax':pick(keys);if(!k)return;
+  const m=CTR[k].mk();
+  S.lastCtr=k;S.ctr={id:k,n:m.n,dur:m.dur,txt:m.txt,hold:!!m.hold,acc:false,offerUntil:S.t+150,reward:cost(m.hold?140:120)+(k==='stop'?Math.round(CFG.stopCost(S.stopLevel+1)*0.5):0)};
+  snd('town');toast('📜 Le réseau te propose un contrat ! Regarde dans le panneau.');dirty=true;
+}
+function ctrProgress(c){return CTR[c.id].prog(c);}
+function ctrDoneNow(c){return c.hold?ctrProgress(c)<1:ctrProgress(c)>=c.n;}
+function updateCtr(){
+  const c=S.ctr;
+  if(!c){if(S.nextCtr==null)S.nextCtr=S.t+20;if(S.t>=S.nextCtr)offerCtr();return;}
+  if(!c.acc){if(S.t>=c.offerUntil){S.ctr=null;S.nextCtr=S.t+40;dirty=true;}return;}
+  if(c.hold){
+    if(ctrProgress(c)>=1){failCtr('Des voyageurs sont repartis : contrat raté.');return;}
+    if(S.t>=c.until)winCtr();return;}
+  if(ctrDoneNow(c)){winCtr();return;}
+  if(S.t>=c.until)failCtr('Temps écoulé : contrat raté.');
+}
+function winCtr(){
+  const c=S.ctr;S.money+=c.reward;S.ctrDone++;satNow(4);
+  toast(`✅ Contrat rempli : ${c.txt}. +${fmt(c.reward)}`,'big');snd('win');
+  floaters.push({x:12.5,y:9.4,z:2.4,text:'+'+c.reward+' € contrat',life:2.8,col:'#2f7d32'});
+  S.ctr=null;S.nextCtr=S.t+rnd(40,70);dirty=true;
+}
+function failCtr(msg){satNow(-5);toast('❌ '+msg+' Le réseau est déçu.');snd('no');S.ctr=null;S.nextCtr=S.t+rnd(50,80);dirty=true;}
+function updateEvents(){
+  if(S.fx.length)S.fx=S.fx.filter(f=>f.until>S.t);
+  if(!S.inaugurated)return;
+  if(S.nextEv==null)S.nextEv=S.t+40;
+  if(S.ev){if(S.t>=S.ev.until)resolveEvent(0,true);}
+  else if(S.t>=S.nextEv)startEvent();
+  updateCtr();
 }
 
 /* ============ Bilan du jour (à l'aube) ============ */
@@ -397,13 +523,15 @@ function act(a,arg){
   else if(a==='hall'){if(!S.hall&&spend(CFG.hallCost)){S.hall=true;S.hallBorn=S.t;S.agents=Math.max(1,S.agents);toast('🏛️ Le hall est ouvert, avec un premier agent d’accueil (90 €/jour).');}}
   else if(a==='hire'){if(S.hall&&spend(CFG.agentCost)){S.agents++;toast('👷 Nouvel agent embauché : +'+CFG.agentCap+' voyageurs/jour pris en charge.');}}
   else if(a==='fire'){if(S.agents>0){S.agents--;snd('buy');toast('Un agent quitte la gare.');}}
+  else if(a==='ctrOk'){if(S.ctr&&!S.ctr.acc){const c=S.ctr;c.acc=true;c.base=CTR[c.id].base();c.until=S.t+c.dur;snd('buy');}}
+  else if(a==='ctrNo'){if(S.ctr&&!S.ctr.acc){S.ctr=null;S.nextCtr=S.t+60;snd('buy');}}
   else if(a==='tarif'){S.tarif=clamp(+arg,0,2);snd('buy');}
   else if(a==='abri'){if(S.quai&&!S.abri&&spend(CFG.abriCost)){S.abri=true;S.abriBorn=S.t;toast('🛖 Un abri de quai : plus de place pour attendre.');}}
   else if(a==='ext'){if(S.hall&&!S.ext&&spend(CFG.extendCost)){S.ext=true;toast('Le hall est agrandi : 4 emplacements en plus.');}}
   else if(a==='sel'){sel=(sel===arg)?null:arg;picked=null;dirty=true;}
   else if(a==='remove'){if(picked!=null){const k=S.items.findIndex(it=>it.slot===picked);if(k>=0){S.money+=Math.round((S.items[k].paid||ITEMS[S.items[k].type].cost)*.5);S.items.splice(k,1);snd('cash');}picked=null;dirty=true;}}
   else if(a==='cancel'){picked=null;sel=null;dirty=true;}
-  else if(a==='reset'){if(confirmReset){S=fresh();sel=picked=null;trains.length=people.length=0;rebuildBag();spawnA=2;spawnB=1;try{localStorage.removeItem(SAVE_KEY);}catch(e){}confirmReset=false;toast('Nouvelle partie.');}else{confirmReset=true;toast('Touche encore « Recommencer » pour tout effacer.');setTimeout(()=>confirmReset=false,4000);}}
+  else if(a==='reset'){if(confirmReset){S=fresh();sel=picked=null;trains.length=people.length=0;rebuildBag();spawnA=2;spawnB=1;try{localStorage.removeItem(SAVE_KEY);}catch(e){}confirmReset=false;shownEv=undefined;toast('Nouvelle partie.');}else{confirmReset=true;toast('Touche encore « Recommencer » pour tout effacer.');setTimeout(()=>confirmReset=false,4000);}}
   dirty=true;
 }
 let confirmReset=false;
@@ -694,12 +822,24 @@ function render(){
   for(const e of E){e[1]();}
   zoff=0;
   drawAbri();drawBunting();
+  if(noStop()&&S.quai){const[a,b]=P(12,9.5,0.9);ctx.font=`${Math.round(24*cam.z)}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🚧',a,b);}
   // fumée
   for(const p of parts){const[sx,sy]=P(p.x,p.y,p.z),a=Math.max(0,p.life/p.max);ctx.fillStyle=`rgba(90,90,90,${a*.45})`;ctx.beginPath();ctx.arc(sx,sy,p.r*cam.z,0,7);ctx.fill();}
   // teinte jour/nuit
   const dk=dark();
   if(dk>0.02){ctx.globalCompositeOperation='multiply';const v=Math.round(255-dk*150);ctx.fillStyle=`rgb(${v-10},${v-5},${Math.min(255,v+25)})`;ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation='source-over';
     if(dk>.25){ctx.fillStyle='rgba(255,214,120,.85)';for(const q of litQ)poly(q,'rgba(255,214,120,.9)');}}
+  // tempête de sable
+  const st=S.fx.filter(f=>f.k==='storm'&&f.until>S.t);
+  if(st.length){const rem=Math.max(...st.map(f=>f.until-S.t)),a=clamp(Math.min(rem,90-rem+1)/8,0,1);
+    ctx.fillStyle=`rgba(214,160,90,${.32*a})`;ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle=`rgba(240,205,150,${.5*a})`;ctx.lineWidth=1.5;ctx.beginPath();
+    for(let i=0;i<60;i++){const y=hash(i,1)*H,x=((hash(i,2)*W*1.5+S.t*(260+hash(i,3)*200))%(W*1.5))-W*.25;ctx.moveTo(x,y);ctx.lineTo(x+30+hash(i,4)*40,y+4);}ctx.stroke();}
+  // marqueur de l'incident en cours
+  if(S.ev){const e=INCm[S.ev.id];if(e&&e.at){const bob=Math.sin(performance.now()/180)*4,[a,b]=P(e.at[0],e.at[1],1.4),r=16*Math.max(.7,cam.z);
+    ctx.fillStyle='#fff8ec';ctx.strokeStyle='#e0a021';ctx.lineWidth=3;ctx.beginPath();ctx.arc(a,b+bob,r,0,7);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(a-6,b+bob+r-2);ctx.lineTo(a+6,b+bob+r-2);ctx.lineTo(a,b+bob+r+8);ctx.closePath();ctx.fillStyle='#e0a021';ctx.fill();
+    ctx.font=`${Math.round(r*1.15)}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(e.ic,a,b+bob+1);}}
   // textes flottants & confettis
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const f of floaters){const[sx,sy]=P(f.x,f.y,f.z),a=Math.min(1,f.life);ctx.globalAlpha=a;ctx.font='700 15px system-ui,sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#fff8ec';ctx.strokeText(f.text,sx,sy);ctx.fillStyle=f.col;ctx.fillText(f.text,sx,sy);ctx.globalAlpha=1;}
@@ -711,7 +851,23 @@ function render(){
 const $=s=>document.querySelector(s);
 const elDay=$('#vDay'),elClock=$('#vClock'),elMoney=$('#vMoney'),elRate=$('#vRate'),elPax=$('#vPax'),elSat=$('#vSat'),elFace=$('#vFace'),elPop=$('#vPop'),elHint=$('#hint'),elPanel=$('#panel'),elToasts=$('#toasts');
 function toast(msg,cls){const d=document.createElement('div');d.className='toast'+(cls?' '+cls:'');d.textContent=msg;elToasts.appendChild(d);while(elToasts.children.length>3)elToasts.removeChild(elToasts.firstChild);setTimeout(()=>d.remove(),cls==='big'?7000:5200);}
+const elEvent=$('#event');let shownEv=null;
+function showEvent(){
+  const id=S.ev?S.ev.id+S.ev.t0:null;if(id===shownEv)return;shownEv=id;
+  if(!S.ev){elEvent.hidden=true;elHint.hidden=false;return;}
+  const e=INCm[S.ev.id];
+  elEvent.innerHTML=`<h4><span>${e.ic}</span>${e.t}</h4><p>${e.d}</p><div class="ch">`+e.ch.map((c,i)=>{const k=c.c?c.c():0,ok=!k||can(k),sub=txt(c.s);
+    return`<button class="buy ${i===e.ch.length-1?'alt':''}" data-ev="${i}" ${ok?'':'disabled'}><span>${c.l}${sub?`<small>${sub}</small>`:''}</span><b>${k?fmt(k):''}</b></button>`;}).join('')+`</div><div class="tm"><i></i></div>`;
+  elEvent.hidden=false;elHint.hidden=true;
+}
+elEvent.addEventListener('click',e=>{const b=e.target.closest('[data-ev]');if(!b||b.disabled)return;ensureAudio();resolveEvent(+b.dataset.ev,false);refreshPanel();updateHUD();});
+function updateEventCard(){
+  showEvent();
+  if(S.ev){const e=INCm[S.ev.id],i=elEvent.querySelector('.tm i');if(i)i.style.width=clamp((S.ev.until-S.t)/e.time*100,0,100)+'%';
+    elEvent.querySelectorAll('[data-ev]').forEach(b=>{const c=e.ch[+b.dataset.ev],k=c.c?c.c():0;b.disabled=!!k&&!can(k);});}
+}
 function hint(){
+  if(S.ctr&&!S.ctr.acc)return'📜 Le réseau te propose un contrat : regarde en haut du panneau.';
   if(S.money<0)return'⚠️ Tu es à découvert. Réduis tes charges (personnel, arrêts) ou attends les prochaines recettes avant d’acheter.';
   if(S.hall&&staffPenalty()>0)return'👷 Tes agents sont débordés : les voyageurs attendent au guichet. Embauche quelqu’un.';
   if(S.quai&&S.inaugurated&&S.wait>=capacity()-0.5)return'😬 Le quai est plein, des voyageurs repartent. Ajoute des arrêts ou de la place.';
@@ -734,9 +890,18 @@ const eur=n=>(n<0?'−':'+')+fmt(Math.abs(n));
 const clock=sec=>{sec=Math.max(0,Math.ceil(sec));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');};
 function renderPanel(){
   let h='';
+  if(S.ctr){const c=S.ctr;let b=`<p><b>${c.txt}</b></p>`;
+    if(!c.acc){b+=`<p class="mini">Durée : ${clock(c.dur)} · Récompense : <b>${fmt(c.reward)}</b> et un peu de satisfaction. Si tu échoues, le réseau sera déçu (−5 satisfaction).</p>
+      <div class="row2"><button class="buy" data-act="ctrOk"><span>Accepter</span><b>${fmt(c.reward)}</b></button><button class="buy alt" data-act="ctrNo"><span>Refuser</span></button></div>
+      <p class="mini" style="margin-top:6px">Offre valable encore ${clock(c.offerUntil-S.t)}.</p>`;}
+    else{const pr=ctrProgress(c),pc=c.hold?clamp(1-(c.until-S.t)/c.dur,0,1):clamp(pr/c.n,0,1);
+      b+=`<div class="prog"><i style="width:${(pc*100).toFixed(0)}%"></i></div><p class="mini">`+(c.hold?`Tiens bon encore ${clock(c.until-S.t)}.`:`${Math.max(0,Math.min(pr,c.n)).toLocaleString('fr-FR')} / ${c.n.toLocaleString('fr-FR')} · reste ${clock(c.until-S.t)}`)+` · récompense ${fmt(c.reward)}</p>`;}
+    h+=`<section class="card2 ctr"><h3>📜 Contrat du réseau<span>${c.acc?'en cours':'nouveau'}</span></h3>${b}</section>`;}
   if(S.quai){
     const T=S.today,sal=salaryDay(),ent=upkeepDay(),net=T.rec+T.ads-T.red-sal-ent;
     let b='';
+    const fl={};for(const f of S.fx){if(f.until>S.t&&f.lab)fl[f.lab]=Math.max(fl[f.lab]||0,f.until-S.t);}
+    const fk=Object.keys(fl);if(fk.length)b+='<div class="fxl">'+fk.map(l=>`<span>${l} · ${clock(fl[l])}</span>`).join('')+'</div>';
     if(S.debt>0||S.money<0)b+='<p class="warn">⚠️ Découvert : deux bilans de suite dans le rouge et le réseau supprime un arrêt.</p>';
     b+=`<table class="acct">
       <tr><td>🧍 Voyageurs</td><td class="pos">${eur(T.rec)}</td></tr>
@@ -756,6 +921,7 @@ function renderPanel(){
   if(S.quai){
     const n=S.stopLevel;
     let b=`<p>${n===0?'Aucun train ne s’arrête encore.':`<b>${n} train${n>1?'s':''} sur 10</b> s’arrête${n>1?'nt':''} dans ta gare.`} Plus d’arrêts : moins d’attente sur le quai et un peu plus de voyageurs.</p>`;
+    if(noStop())b+='<p class="warn">🚧 Aucun train ne peut s’arrêter pour le moment.</p>';
     if(S.inaugurated)b+=`<p class="mini">Chaque arrêt coûte ${CFG.redevance} € de redevance au réseau (≈ ${fmt(stopsPerDay()*CFG.redevance)} par jour). Un train qui s’arrête devant un quai vide te fait perdre de l’argent.</p>`;
     b+=n<10?buyBtn('stop',n===0?'Acheter un premier arrêt':'Un arrêt de plus',CFG.stopCost(n+1)):'<p class="mini">Maximum atteint.</p>';
     if(n>1&&S.inaugurated)b+=`<button class="lnk" data-act="unstop">Résilier un arrêt (non remboursé)</button>`;
@@ -808,11 +974,11 @@ function updateHUD(){
   const r=rate();elRate.textContent=r>0?`+${r.toFixed(1).replace('.',',')}/s`:'';
   elPax.textContent=S.pax.toLocaleString('fr-FR');
   elSat.style.width=Math.max(4,S.sat)+'%';elFace.textContent=faceOf(S.sat);
-  elPop.textContent=pop();elHint.textContent=hint();
+  elPop.textContent=pop();elHint.textContent=hint();updateEventCard();
 }
 let lastPanelKey='';
 function refreshPanel(){
-  const key=[Math.floor(S.money/1),Math.floor(S.t),S.agents,S.tarif,S.posters,S.quai,S.stopLevel,S.hall,S.ext,S.items.length,S.town,sel,picked,S.pax,S.inaugurated].join('|');
+  const key=[Math.floor(S.money/1),Math.floor(S.t),S.ctr&&S.ctr.acc,S.ctr&&S.ctr.id,S.agents,S.tarif,S.posters,S.quai,S.stopLevel,S.hall,S.ext,S.items.length,S.town,sel,picked,S.pax,S.inaugurated].join('|');
   if(dirty||key!==lastPanelKey){if(document.activeElement&&elPanel.contains(document.activeElement)&&false){}renderPanel();lastPanelKey=key;dirty=false;}
 }
 elPanel.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;act(b.dataset.act,b.dataset.arg);refreshPanel();updateHUD();});
@@ -851,7 +1017,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 function begin(s){
-  S=s;if(S.hall&&!S.agents)S.agents=1;rebuildBag();spawnA=2;spawnB=1;started=true;$('#intro').hidden=true;
+  S=s;if(S.hall&&!S.agents)S.agents=1;shownEv=undefined;rebuildBag();spawnA=2;spawnB=1;started=true;$('#intro').hidden=true;
   document.querySelectorAll('.ctrl [data-speed]').forEach(x=>x.classList.toggle('on',+x.dataset.speed===S.speed));
   newTrain('A',3,false).head=6;
   if(!trains.length||true){const t=newTrain('B',3,false);t.head=GW+2;}
@@ -865,7 +1031,7 @@ resize();homeCam();
 requestAnimationFrame(frame);
 
 /* accès pour les tests */
-window.__g={tileScreen:(x,y)=>{const q=P(x,y,0),r=cvs.getBoundingClientRect();return[q[0]+r.left,q[1]+r.top];},get S(){return S;},act,update,render,begin,fresh,can,rate,capacity,targetSat,placeAt,ITEMS,SLOTS,CFG,TOWN,demand,staffPenalty,itemCost,chargesDay,hire:true,bilan,setSel:v=>{sel=v;},trains,people,
+window.__g={tileScreen:(x,y)=>{const q=P(x,y,0),r=cvs.getBoundingClientRect();return[q[0]+r.left,q[1]+r.top];},get S(){return S;},act,update,render,begin,fresh,can,rate,capacity,targetSat,placeAt,ITEMS,SLOTS,CFG,TOWN,demand,staffPenalty,itemCost,chargesDay,hire:true,bilan,startEvent,resolveEvent,offerCtr,INC,CTR,addFx,setSel:v=>{sel=v;},trains,people,
   step(sec){for(let i=0;i<sec/0.05;i++)update(0.05);},homeCam,cam,start:()=>begin(fresh())};
 })();
 </script>

@@ -35,7 +35,12 @@ Plus tard : électrification des voies du joueur (domaine de Mehmet : alimentati
   - Coûts croissants : chaque objet identique +30 % ; un commerce en double ne rapporte rien de plus.
   - Découvert : deux bilans négatifs de suite → le réseau supprime un arrêt. On peut résilier un arrêt ou licencier.
   - Équilibrage mesuré avec un bot glouton : tout acheté vers le jour 7 (avant : jour 2). Ensuite l'argent s'accumule encore (~8 000 €/jour) : il manque des choses à acheter, ce sera le rôle du terrain extensible.
-- Prochains chantiers : 2) terrain extensible et placement libre ; 3) incidents et objectifs courts.
+- Retour de Mehmet sur la v0.2 : « on ne fait qu'attendre ». La boucle de jeu manquait d'actions entre deux achats.
+- v0.3 « incidents et contrats » (fait) :
+  - Incidents toutes les ~70-120 s de jeu (après l'inauguration), une carte en haut de la scène avec 2-3 choix et un minuteur ; sans réponse, la dernière option (la pire) s'applique. Un marqueur flotte dans le décor. Liste : vieille dame, valise oubliée (colis suspect), serpent, tempête de sable (voile orange), panne d'aiguillage, intrusion sur les voies, fête au village, journaliste (dépend de la satisfaction), distributeur en panne. Coûts × (1 + 0,25 × jour).
+  - Effets temporaires (S.fx) : demande, satisfaction, renfort de personnel, plus d'arrêts possibles, tempête. Affichés en pastilles dans « Comptes ».
+  - Contrats du réseau : une offre à la fois (accepter/refuser), but court (voyageurs, argent gagné, satisfaction, aucun voyageur perdu, objets à installer, arrêt en plus), récompense en argent ; échec = −5 satisfaction.
+- Prochains chantiers : terrain extensible et placement libre ; plus d'incidents (manifestation, grève, panne de train) ; voir avec Mehmet ce qu'il veut « faire avec ses mains ».
 
 ## Technique visée pour la version finale
 Godot 4 + GDScript, modèles Blender en .glb, PC Windows (GPU AMD), Git/GitHub.
