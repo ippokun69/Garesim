@@ -133,7 +133,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 </div>
 <div id="intro">
   <div class="card">
-    <small>PROTOTYPE · v0.8 · on teste si c'est amusant</small>
+    <small>PROTOTYPE · v0.9 · on teste si c'est amusant</small>
     <h1>Mégasonique</h1>
     <p class="pitch">Un jour, ton train ira plus vite que le son.<br><b>Pour l'instant, tu as une draisine.</b></p>
     <p style="font-size:14px;line-height:1.45;margin:0 0 14px">Ouvre des mines dans le désert, pose une fonderie et trace des voies au doigt. Tes trains transportent tout seuls le charbon, le fer et l'acier jusqu'aux Ateliers. Objectif : construire ta première locomotive à vapeur.</p>
@@ -324,9 +324,9 @@ function tickLine(l,dt){
     if(l.sand){const sp2=span(l),a=l.sand.s-.45,b=l.sand.s+.45;
       if(T.dir>0){if(T.s+sp2+HB<=a+1e-6&&ns+sp2+HB>a){ns=Math.max(T.s,a-sp2-HB);T.hold=(T.hold||0)+dt;}}
       else if(T.s-HB>=b-1e-6&&ns-HB<b){ns=Math.min(T.s,b+HB);T.hold=(T.hold||0)+dt;}}
-    const moved=ns!==T.s;T.s=ns;releaseBehind(l);
+    const moved=ns!==T.s;if(moved)T.hold=0;T.s=ns;releaseBehind(l);
     if(!moved&&T.hold>0)return;
-    if(T.s>=eff||T.s<=0){T.s=clamp(T.s,0,eff);T.st='stop';T.wait=.5;T.idle=0;}
+    if(T.s>=eff||T.s<=0){T.s=clamp(T.s,0,eff);T.st='stop';T.wait=.5;T.idle=0;T.hold=0;}
     else if(S.loco){T.smoke=(T.smoke||0)-dt;if(T.smoke<=0){T.smoke=S.diesel?.5:.25;const p=at(l,carS(l,0));parts.push({x:p[0]+p[2]*T.dir*.25,y:p[1]+p[3]*T.dir*.25,z:.95,vx:0,vy:0,vz:.7,life:1.2,max:1.2,r:3,c:'smoke'});}}
     return;
   }
@@ -498,13 +498,25 @@ function showCards(){const el=$('#cards');el.innerHTML=`<div class="cwrap"><h2>�
   return`<button class="ucard" data-i="${i}" style="animation-delay:${i*.08}s"><span class="uic">${u.ic}</span><b>${u.n}</b><span class="ud">${u.d}</span>${n?`<span class="ulv">niv. ${n} → ${n+1}</span>`:''}</button>`;}).join('')}</div></div>`;el.hidden=false;}
 function hideCards(){$('#cards').hidden=true;}
 
+/* ============ Chrono et records ============ */
+const REC_KEY='megasonique-records';
+const fmt=t=>{t=Math.floor(t);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
+function recs(){try{return JSON.parse(localStorage.getItem(REC_KEY))||{};}catch(e){return{};}}
+function mark(k){const tt=S.t;S.times=S.times||{};S.times[k]=tt;const r=recs(),old=r[k],best=old==null||tt<old;if(best){r[k]=tt;try{localStorage.setItem(REC_KEY,JSON.stringify(r));}catch(e){}}
+  setTimeout(()=>toast(`⏱️ ${k==='steam'?'Vapeur':'Diesel'} en ${fmt(tt)}`+(best?(old==null?' · premier record !':' · nouveau record ! (avant '+fmt(old)+')'):' · record '+fmt(old)),best?'big':''),3200);return best;}
+function showEnd(){const r=recs(),el=$('#cards');
+  el.innerHTML=`<div class="cwrap"><h2>🏁 Locomotive diesel !</h2><p>Fin de ce prototype. Bravo !</p><div class="crow"><div class="ucard" style="cursor:default;max-width:340px;flex-direction:column;text-align:center">
+    <span class="uic">🚆</span><b>Ton temps : ${fmt(S.times.diesel)}</b><span class="ud">Vapeur en ${fmt(S.times.steam||0)} · ${S.ms||0} améliorations · ${Math.floor(pts())} livraisons<br>Record diesel : <b>${fmt(r.diesel||S.times.diesel)}</b></span>
+    <span class="ud" style="opacity:.75">Prochaine époque : l’électrique ⚡ (caténaire, sous-stations).</span></div></div>
+    <div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><button class="buy" data-end="new">🔁 Rejouer (battre le record)</button><button class="buy ghost" data-end="stay">Continuer</button></div></div>`;el.hidden=false;}
+
 /* ============ Locomotive ============ */
 function buildLoco(){
   if(!canGoal())return;const g=goal();for(const[k,v]of Object.entries(g.need))S.stock[k]-=v;
-  if(!S.loco){S.loco=true;S.locoT=S.t;
+  if(!S.loco){S.loco=true;S.locoT=S.t;mark('steam');
     toast('🚂 Ta première locomotive à vapeur sort des Ateliers !','big');
     setTimeout(()=>toast('Toutes tes draisines deviennent des trains à vapeur : 2× plus rapides, plus de place.'),1600);}
-  else{S.diesel=true;S.locoT=S.t;
+  else{S.diesel=true;S.locoT=S.t;mark('diesel');setTimeout(()=>{if(S.diesel&&!S.choice)showEnd();},5200);
     toast('🚆 La locomotive diesel est là !','big');
     setTimeout(()=>toast('Tes trains passent au diesel : encore plus rapides, plus de place.'),1600);}
   snd('win');
@@ -832,14 +844,15 @@ const ERAS=[['🚂','Vapeur','charbon + fer → acier'],['🛢️','Diesel','pé
 let lastPanel='';
 function renderPanel(){
   const st=Math.floor(S.stock.steel),co=Math.floor(S.stock.coal);
-  const k=[st,co,Math.floor(S.stock.fuel||0),S.loco,S.diesel,S.oilFound,S.lines.length,S.b.length,S.ms].join('|');if(!dirtyPanel&&k===lastPanel)return;lastPanel=k;dirtyPanel=false;
+  const k=[st,co,Math.floor(S.t/5),Math.floor(S.stock.fuel||0),S.loco,S.diesel,S.oilFound,S.lines.length,S.b.length,S.ms].join('|');if(!dirtyPanel&&k===lastPanel)return;lastPanel=k;dirtyPanel=false;
   let h='<div class="sheetHead"><b>📋 Ton usine</b><button data-act="close" aria-label="Fermer">✕</button></div>';
   const g=goal();
+  const R=recs(),chrono=`<p style="margin:6px 0 0;font-size:12px;opacity:.75">⏱️ ${fmt(S.t)}${S.times&&S.times.steam?' · vapeur en '+fmt(S.times.steam):''}${R.steam?' · record vapeur '+fmt(R.steam):''}${R.diesel?' · record diesel '+fmt(R.diesel):''}</p>`;
   if(g){const ok=canGoal(),NM={steel:'🔩 Acier',coal:'⚫ Charbon',fuel:'⛽ Gazole'};
     h+=`<section class="card goal"><h3>${g.ic} Objectif : ${g.n}</h3><p>${g.txt}</p>
       ${Object.entries(g.need).map(([k2,v])=>{const n=Math.floor(S.stock[k2]||0);return`<div class="lbl"><span>${NM[k2]}</span><b>${Math.min(n,v)} / ${v}</b></div><div class="bar"><i style="width:${Math.min(100,n/v*100)}%"></i></div>`;}).join('')}
-      <button class="buy" data-act="loco" ${ok?'':'disabled'}>Construire ${g.n.replace('la ','')}</button><p style="margin:6px 0 0;font-size:12px;opacity:.7">Attention : construire des voies et des bâtiments coûte aussi de l’acier.</p></section>`;}
-  else h+=`<section class="card goal"><h3>🎉 Locomotive diesel construite !</h3><p>Tes trains roulent au diesel. C’est la fin de ce prototype : dis-moi si c’était amusant !</p></section>`;
+      <button class="buy" data-act="loco" ${ok?'':'disabled'}>Construire ${g.n.replace('la ','')}</button><p style="margin:6px 0 0;font-size:12px;opacity:.7">Attention : construire des voies et des bâtiments coûte aussi de l’acier.</p>${chrono}</section>`;}
+  else h+=`<section class="card goal"><h3>🎉 Locomotive diesel construite !</h3><p>Tes trains roulent au diesel. C’est la fin de ce prototype : dis-moi si c’était amusant !</p>${chrono}</section>`;
   const nm=S.b.filter(b=>b.type==='mine').length,nf=S.b.filter(b=>b.type==='fonderie'||b.type==='raff').length,rails=S.lines.reduce((a,l)=>a+lineCost(l.path,l.a,l.b)-COST.line,0);
   h+=`<section class="card"><h3>🏭 Ton réseau</h3><p>⛏️ ${nm} mine${nm>1?'s':''} · 🏭 ${nf} usine${nf>1?'s':''} · 🛤️ ${S.lines.length} voie${S.lines.length>1?'s':''} (${rails} cases)<br>Livré aux Ateliers : 🔩 ${Math.floor(S.delivered.steel)} · ⚫ ${Math.floor(S.delivered.coal)}${S.loco?' · ⛽ '+Math.floor(S.delivered.fuel||0):''}</p>
     <p style="font-size:12px;opacity:.75;margin:0">Prix : mine ${COST.mine} 🔩 · fonderie ${COST.fonderie} 🔩${S.loco?' · raffinerie '+COST.raff+' 🔩':''} · voie ${COST.line} 🔩 + ${lv('rail')?0:COST.rail} 🔩 par case · wagon ${COST.wagon} 🔩</p></section>`;
@@ -853,7 +866,8 @@ function renderPanel(){
 function sheet(o){elPanel.classList.toggle('open',o);}
 $('#cGoal').addEventListener('click',()=>{ensureAudio();dirtyPanel=true;renderPanel();sheet(!elPanel.classList.contains('open'));});
 $('#locoBtn').addEventListener('click',()=>{ensureAudio();buildLoco();});
-$('#cards').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){ensureAudio();choose(+b.dataset.i);}});
+$('#cards').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){ensureAudio();choose(+b.dataset.i);return;}
+  const en=e.target.closest('[data-end]');if(en){hideCards();if(en.dataset.end==='new'){begin(fresh());toast('Nouvelle partie, nouveau désert. À toi de battre ton record !');}}});
 let confirmReset=false;
 elPanel.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
   if(b.dataset.act==='loco'){buildLoco();sheet(false);}

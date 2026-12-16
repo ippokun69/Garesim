@@ -74,7 +74,9 @@ Plus tard : électrification des voies du joueur (domaine de Mehmet : alimentati
   - v0.6 « jalons » : chaque livraison aux Ateliers remplit une barre dorée (en haut). Pleine → pause et choix d'1 amélioration parmi 3 (mines, fours, roues, grue de quai, ridelles, entrepôts, rails d'occasion, ferraille, filon riche). Une carte toutes les ~45-70 s.
   - Gisements finis : 240 près des Ateliers, 600 plus loin ; alerte à 25 %, mine « épuisée » ensuite. Des prospecteurs trouvent un nouveau gisement quand un type n'a plus de filon libre (pas de blocage possible).
   - v0.7 « diesel » : après la vapeur, découverte du pétrole (flaques, anneau doré), puits (chevalet de pompage), raffinerie (2 🛢️ → 1 ⛽), objectif locomotive diesel (200 🔩 + 100 ⛽) → trains jaunes encore plus rapides. Chip ⛽ remplace ⚫ au téléphone.
-  - Joueur auto complet (8 cartes) : vapeur ~4-8 min, diesel ~10-18 min (médiane 14) avec une seule fonderie ; l'acier est le frein à la fin (astuce « 2ᵉ fonderie »).
+  - v0.8 « imprévus » (inspiré des incidents de Gare du Désert, que Mehmet avait aimés) : toutes les ~60-110 s, une voie ensablée (3 touchers pour dégager), un train en panne (1 toucher) ou une caisse d'acier perdue près des Ateliers (1 toucher = bonus). Bulle « 👆 » avec compte à rebours ; sans réaction tout se règle seul (60 s / 25 s / 30 s). Joueur réactif ≈ 20 % plus rapide.
+  - v0.9 « chrono » : temps de jeu noté à chaque locomotive, records gardés (localStorage `megasonique-records`), écran de fin avec résumé et « Rejouer (battre le record) ».
+  - Joueur auto complet (réactif, 6 cartes) : vapeur ~4-6 min, diesel ~10-13,5 min avec une seule fonderie ; passif : plus lent, parfois pas de diesel en 30 min ; l'acier est le frein à la fin (astuce « 2ᵉ fonderie »).
 - Joueur auto : locomotive en ~5 min à vitesse ×1 avec l'installation minimale (1 mine de chaque, 1 fonderie, 4 voies).
 
 ## Technique visée pour la version finale
