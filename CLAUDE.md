@@ -60,5 +60,12 @@ Plus tard : électrification des voies du joueur (domaine de Mehmet : alimentati
   - Interface : l'argent défile vers sa valeur et le compteur pulse (vert = gain, rouge = dépense), boutons qui s'enfoncent, messages qui s'effacent en douceur, minuteur d'incident qui clignote en rouge à la fin, astuce qui glisse quand elle change.
 - Prochains chantiers : plus d'incidents (manifestation, grève, panne de train) ; voie de service ; voir avec Mehmet ce qu'il veut « faire avec ses mains ».
 
+## Piste explorée : « Mégasonique » (megasonique/index.html)
+- Après une étude des jeux similaires, Mehmet trouve l'idle passé de mode, l'idée FPS trop ambitieuse et le « roguelite par saisons » trop linéaire. Il pense à Factorio : au lieu d'une fusée, concevoir un train « mégasonique ».
+- Prototype v0.1 (test du plaisir, à part de Gare du Désert) : on ouvre des mines (charbon, fer) sur des gisements, on pose des fonderies (1 charbon + 1 minerai → 1 acier), et on trace au doigt des voies entre deux bâtiments. Une draisine y fait la navette toute seule et transporte ce que l'un produit et l'autre accepte. Tout se paie en acier livré aux Ateliers. Objectif : locomotive à vapeur (120 acier + 60 charbon) → les draisines deviennent des trains à vapeur (2× plus rapides, plus de place).
+- Simplifications voulues : voies point à point (pas d'aiguillages ni de signaux), les trains se croisent sans collision. Carte aléatoire 30×22 (graine).
+- Époques prévues : vapeur → diesel → électrique (caténaire, sous-stations) → grande vitesse → maglev → mégasonique (tube sous vide).
+- Joueur auto : locomotive en ~6-7 min à vitesse ×1 avec l'installation minimale.
+
 ## Technique visée pour la version finale
 Godot 4 + GDScript, modèles Blender en .glb, PC Windows (GPU AMD), Git/GitHub.

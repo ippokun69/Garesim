@@ -25,4 +25,7 @@ Prototype v0.6, en HTML (un seul fichier, `index.html`), vue isométrique low po
 4. ~~Polissage de l'existant~~ fait en v0.5, ~~ambiance et visuels~~ fait en v0.6
 5. Voie de service, puis électrification
 
+## Prototype « Mégasonique » (exploration)
+Dans `megasonique/` : un jeu d'usine ferroviaire façon Factorio, en version très simple. On trace des voies au doigt entre des mines, des fonderies et des ateliers, et de petits trains transportent tout seuls les ressources. Objectif final : un train mégasonique.
+
 Le contexte complet du projet est dans `CLAUDE.md`.
