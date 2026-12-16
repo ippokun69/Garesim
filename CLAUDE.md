@@ -67,6 +67,7 @@ Plus tard : électrification des voies du joueur (domaine de Mehmet : alimentati
 - Époques prévues : vapeur → diesel → électrique (caténaire, sous-stations) → grande vitesse → maglev → mégasonique (tube sous vide).
 - v0.2 : Mehmet trouve que la vue iso ne convient pas → **vue de dessus** façon Factorio (cases carrées, léger relief : on voit la façade des bâtiments, ombres vers le bas à droite). Les trains s'arrêtent au bord des bâtiments, locomotive devant dans le sens de la marche. Mines plus productives (0,7/s) et astuce « ouvre une 2ᵉ mine de charbon » quand le charbon traîne.
 - v0.3 : caméra inclinée (sol écrasé à 78 %, hauteurs plus marquées) et objets penchés vers la gauche pour voir leur flanc droit ; brume légère en haut de l'écran ; vue de départ centrée sur les Ateliers et les premiers gisements.
+- v0.4 : au téléphone, le panneau du bas devient un **tiroir** caché : le terrain prend tout l'écran. Une jauge 🚂 dans la barre du haut montre l'avancement et ouvre le tiroir ; un bouton « Construire la locomotive ! » apparaît sur le terrain quand c'est payable. Le son se coupe depuis le tiroir.
 - Joueur auto : locomotive en ~5 min à vitesse ×1 avec l'installation minimale (1 mine de chaque, 1 fonderie, 4 voies).
 
 ## Technique visée pour la version finale

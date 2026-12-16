@@ -26,6 +26,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 #hint.new{animation:hintIn .35s ease-out}@keyframes hintIn{from{transform:translateY(-6px);opacity:.3}}
 .zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
 .zoom button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff8ecee;font-size:18px;padding:0}
+.mob{display:none}.foot .mobi{display:none}
+#cGoal{color:#fff3da;cursor:pointer}#cGoal span:last-child{font-size:11px;opacity:.7}
+.mbar{display:inline-block;width:42px;height:8px;border-radius:99px;background:#00000055;overflow:hidden}.mbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e0a021,#7cc36f);transition:width .4s}
+.sheetHead{display:none;position:sticky;top:0;z-index:1;background:var(--cream);justify-content:space-between;align-items:center;padding:10px 2px 8px;margin-bottom:4px;font-size:15px}
+.sheetHead::before{content:"";position:absolute;left:50%;top:4px;width:40px;height:4px;margin-left:-20px;border-radius:9px;background:#d8c7a0}
+.sheetHead button{border:0;background:#eadcb8;border-radius:10px;width:36px;height:34px;font-size:16px}
+#locoBtn{position:absolute;left:50%;transform:translateX(-50%);top:64px;z-index:2;border:0;border-radius:14px;background:var(--gold);color:#2b1c0c;font-weight:800;font-size:16px;padding:12px 18px;box-shadow:0 6px 20px #0006;animation:pulse 1.2s ease-in-out infinite;white-space:nowrap}
+#locoBtn[hidden]{display:none}
+@keyframes pulse{50%{transform:translateX(-50%) scale(1.06)}}
 #tools{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;display:flex;gap:6px;background:#3b2a1add;padding:6px;border-radius:16px;box-shadow:0 4px 14px #0005}
 #tools button{border:0;border-radius:11px;background:#fff8ec;min-width:74px;height:48px;font-size:12px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 8px;transition:transform .08s}
 #tools button span{font-size:20px;line-height:1}
@@ -65,7 +74,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (max-width:820px){
   .toast{font-size:12px;padding:5px 10px}
   #main{flex-direction:column}
-  #panel{width:auto;max-height:34vh;border-left:0;border-top:3px solid var(--gold)}
+  #panel{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:72vh;border-left:0;border-top:3px solid var(--gold);border-radius:18px 18px 0 0;transform:translateY(105%);transition:transform .25s ease-out;z-index:6;box-shadow:0 -8px 30px #0006;padding-top:0}
+  #panel.open{transform:none}
+  .sheetHead{display:flex}
+  .mob{display:flex}.foot .mobi{display:inline}
+  #bMute{display:none}
+  #tools{bottom:max(10px,env(safe-area-inset-bottom))}
   .chip{padding:3px 8px;font-size:13px;min-height:30px}
   .ctrl button{width:31px;height:30px}
   #hint{font-size:12px;padding:6px 10px;right:54px}
@@ -80,6 +94,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div id="hud">
     <div class="chip" id="cSteel" title="Acier en stock aux Ateliers (sert à construire)">🔩 <b id="vSteel">0</b></div>
     <div class="chip" id="cCoal" title="Charbon en stock aux Ateliers">⚫ <b id="vCoal">0</b></div>
+    <button class="chip mob" id="cGoal" title="Objectif et détails">🚂 <span class="mbar"><i id="vGoal"></i></span> <span>▴</span></button>
     <div class="ctrl">
       <button data-speed="0" title="Pause">⏸</button><button data-speed="1" class="on" title="Vitesse normale">▶</button><button data-speed="3" title="Vitesse x3">⏩</button><button id="bMute" title="Son">🔊</button>
     </div>
@@ -91,6 +106,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       <div class="zoom"><button id="zIn" aria-label="Zoomer">＋</button><button id="zOut" aria-label="Dézoomer">－</button><button id="zHome" aria-label="Recentrer">⌖</button></div>
       <div id="toasts"></div>
       <div id="selbar" hidden></div>
+      <button id="locoBtn" hidden>🚂 Construire la locomotive !</button>
       <div id="tools">
         <button data-mode="voir" class="on"><span>✋</span>Voir</button>
         <button data-mode="voie"><span>🛤️</span>Voie</button>
@@ -102,7 +118,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 </div>
 <div id="intro">
   <div class="card">
-    <small>PROTOTYPE · v0.3 · on teste si c'est amusant</small>
+    <small>PROTOTYPE · v0.4 · on teste si c'est amusant</small>
     <h1>Mégasonique</h1>
     <p class="pitch">Un jour, ton train ira plus vite que le son.<br><b>Pour l'instant, tu as une draisine.</b></p>
     <p style="font-size:14px;line-height:1.45;margin:0 0 14px">Ouvre des mines dans le désert, pose une fonderie et trace des voies au doigt. Tes trains transportent tout seuls le charbon, le fer et l'acier jusqu'aux Ateliers. Objectif : construire ta première locomotive à vapeur.</p>
@@ -564,7 +580,7 @@ let lastPanel='';
 function renderPanel(){
   const st=Math.floor(S.stock.steel),co=Math.floor(S.stock.coal);
   const k=[st,co,S.loco,S.lines.length,S.b.length].join('|');if(!dirtyPanel&&k===lastPanel)return;lastPanel=k;dirtyPanel=false;
-  let h='';
+  let h='<div class="sheetHead"><b>📋 Ton usine</b><button data-act="close" aria-label="Fermer">✕</button></div>';
   if(!S.loco){const ok=st>=LOCO.steel&&co>=LOCO.coal;
     h+=`<section class="card goal"><h3>🚂 Objectif : la locomotive à vapeur</h3><p>Livre l’acier et le charbon aux Ateliers, puis construis-la. Elle remplacera toutes tes draisines.</p>
       <div class="lbl"><span>🔩 Acier</span><b>${Math.min(st,LOCO.steel)} / ${LOCO.steel}</b></div><div class="bar"><i style="width:${Math.min(100,st/LOCO.steel*100)}%"></i></div>
@@ -576,17 +592,24 @@ function renderPanel(){
     <p style="font-size:12px;opacity:.75;margin:0">Prix : mine ${COST.mine} 🔩 · fonderie ${COST.fonderie} 🔩 · voie ${COST.line} 🔩 + ${COST.rail} 🔩 par case · wagon ${COST.wagon} 🔩</p></section>`;
   h+=`<section class="card"><h3>🗺️ La route du mégasonique</h3><ul class="eras">${ERAS.map((e,i)=>{const done=i===0&&S.loco,cur=(i===0&&!S.loco)||(i===1&&S.loco);return`<li class="${cur?'cur':done?'':'lock'}"><span>${done?'✅':cur?e[0]:'🔒'}</span><span><b>${e[1]}</b> — ${e[2]}</span></li>`;}).join('')}</ul></section>`;
   h+=`<section class="card"><h3>❓ Comment jouer</h3><p>Ouvre des mines sur les gisements, pose des fonderies, et trace des voies entre deux bâtiments : un petit train y fait la navette tout seul et transporte ce que l’un produit et l’autre utilise. Touche une voie pour ajouter des wagons.</p></section>`;
-  h+=`<div class="foot"><button data-act="reset">Recommencer</button></div>`;
+  h+=`<div class="foot"><button data-act="mute" class="mobi">${muted?'🔇 Son coupé':'🔊 Son'}</button><button data-act="reset">Recommencer</button></div>`;
   elPanel.innerHTML=h;
 }
+function sheet(o){elPanel.classList.toggle('open',o);}
+$('#cGoal').addEventListener('click',()=>{ensureAudio();dirtyPanel=true;renderPanel();sheet(!elPanel.classList.contains('open'));});
+$('#locoBtn').addEventListener('click',()=>{ensureAudio();buildLoco();});
 let confirmReset=false;
 elPanel.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
-  if(b.dataset.act==='loco')buildLoco();
+  if(b.dataset.act==='loco'){buildLoco();sheet(false);}
+  else if(b.dataset.act==='close')sheet(false);
+  else if(b.dataset.act==='mute'){muted=!muted;$('#bMute').textContent=muted?'🔇':'🔊';if(!muted)ensureAudio();}
   else if(b.dataset.act==='reset'){if(confirmReset){begin(fresh());confirmReset=false;toast('Nouvelle partie, nouveau désert.');}else{confirmReset=true;toast('Touche encore « Recommencer » pour tout effacer.');setTimeout(()=>confirmReset=false,4000);}}
   dirtyPanel=true;renderPanel();});
 
 let shownSteel=null;
 function updateHUD(){
+  const gp=S.loco?1:(Math.min(1,S.stock.steel/LOCO.steel)+Math.min(1,S.stock.coal/LOCO.coal))/2;$('#vGoal').style.width=Math.round(gp*100)+'%';
+  $('#locoBtn').hidden=S.loco||S.stock.steel<LOCO.steel||S.stock.coal<LOCO.coal;
   const st=Math.floor(S.stock.steel);if(shownSteel!=null&&st!==shownSteel){const c=$('#cSteel');c.classList.remove('up','down');void c.offsetWidth;c.classList.add(st>shownSteel?'up':'down');}shownSteel=st;
   $('#vSteel').textContent=st;$('#vCoal').textContent=Math.floor(S.stock.coal);
   const h=hint();if(h!==elHint.textContent){elHint.textContent=h;elHint.classList.remove('new');void elHint.offsetWidth;elHint.classList.add('new');}
@@ -602,7 +625,7 @@ function clampCam(){cam.z=clamp(cam.z,.3,2.2);cam.x=clamp(cam.x,0,MW*TS);cam.y=c
 function homeCam(){let cx=10,cy=10.5;if(S&&S.deps.length>=2){const h=S.b[0];cx=(h.x+1.5+S.deps[0].x+1+S.deps[1].x+1)/3;cy=(h.y+1.5+S.deps[0].y+1+S.deps[1].y+1)/3;}cam.x=cx*TS;cam.y=cy*TS*K;cam.z=clamp(Math.min(W/(TS*(W<600?13:21)),H/(TS*(W<600?10:15))),.45,1.4);clampCam();}
 function toTile(cx,cy){const r=cvs.getBoundingClientRect(),sx=(cx-r.left-W/2)/cam.z+cam.x,sy=(cy-r.top-H/2)/cam.z+cam.y;return[sx/TS,sy/(TS*K)];}
 const ptrs=new Map();let downX=0,downY=0,moved=false,lastDist=0,panning=false;
-cvs.addEventListener('pointerdown',e=>{ensureAudio();cvs.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+cvs.addEventListener('pointerdown',e=>{ensureAudio();if(elPanel.classList.contains('open')){sheet(false);}cvs.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===1){downX=e.clientX;downY=e.clientY;moved=false;panning=true;
     if(mode==='voie'){const t=toTile(e.clientX,e.clientY),tx=Math.floor(t[0]),ty=Math.floor(t[1]);if(occB.has(key(tx,ty))){draw={tiles:[[tx,ty]]};panning=false;sel=null;}}}
   else{draw=null;panning=true;const[a,b]=[...ptrs.values()];lastDist=Math.hypot(a.x-b.x,a.y-b.y);}});
