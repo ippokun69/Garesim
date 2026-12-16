@@ -69,6 +69,12 @@ Plus tard : électrification des voies du joueur (domaine de Mehmet : alimentati
 - v0.3 : caméra inclinée (sol écrasé à 78 %, hauteurs plus marquées) et objets penchés vers la gauche pour voir leur flanc droit ; brume légère en haut de l'écran ; vue de départ centrée sur les Ateliers et les premiers gisements.
 - v0.4 : au téléphone, le panneau du bas devient un **tiroir** caché : le terrain prend tout l'écran. Une jauge 🚂 dans la barre du haut montre l'avancement et ouvre le tiroir ; un bouton « Construire la locomotive ! » apparaît sur le terrain quand c'est payable. Le son se coupe depuis le tiroir.
 - v0.5 « croisements » : Mehmet veut que les trains ne se rentrent plus dedans. Une case partagée par deux voies = un croisement avec un feu (vert/rouge). Un train réserve d'un coup les croisements trop proches pour s'arrêter entre eux, et n'attend jamais posé dessus (pas de collision ni de blocage, vérifié sur 15 cartes chargées). Les **quais** (bandes blanches au bout des voies, longueur = le train) n'acceptent aucun croisement : tracé refusé « sors du bâtiment par une autre case », et wagon refusé si le quai toucherait un croisement.
+- Nuit du 16/12 (Mehmet dort, consigne : « améliore le gameplay de base, essaie, teste, recommence ») :
+  - Lisibilité : débit /min sous l'acier et le charbon (HUD), bulles d'état sur les bâtiments (📦 plein, ⚠️ manque ⚫/🟤/🛢️, 🛤️ relie-moi, ⏳ s'épuise, 🪨 épuisée), explication dans la barre de sélection, débit par voie.
+  - v0.6 « jalons » : chaque livraison aux Ateliers remplit une barre dorée (en haut). Pleine → pause et choix d'1 amélioration parmi 3 (mines, fours, roues, grue de quai, ridelles, entrepôts, rails d'occasion, ferraille, filon riche). Une carte toutes les ~45-70 s.
+  - Gisements finis : 240 près des Ateliers, 600 plus loin ; alerte à 25 %, mine « épuisée » ensuite. Des prospecteurs trouvent un nouveau gisement quand un type n'a plus de filon libre (pas de blocage possible).
+  - v0.7 « diesel » : après la vapeur, découverte du pétrole (flaques, anneau doré), puits (chevalet de pompage), raffinerie (2 🛢️ → 1 ⛽), objectif locomotive diesel (200 🔩 + 100 ⛽) → trains jaunes encore plus rapides. Chip ⛽ remplace ⚫ au téléphone.
+  - Joueur auto complet (8 cartes) : vapeur ~4-8 min, diesel ~10-18 min (médiane 14) avec une seule fonderie ; l'acier est le frein à la fin (astuce « 2ᵉ fonderie »).
 - Joueur auto : locomotive en ~5 min à vitesse ×1 avec l'installation minimale (1 mine de chaque, 1 fonderie, 4 voies).
 
 ## Technique visée pour la version finale
