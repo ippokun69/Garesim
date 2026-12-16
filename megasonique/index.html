@@ -133,7 +133,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 </div>
 <div id="intro">
   <div class="card">
-    <small>PROTOTYPE · v0.7 · on teste si c'est amusant</small>
+    <small>PROTOTYPE · v0.8 · on teste si c'est amusant</small>
     <h1>Mégasonique</h1>
     <p class="pitch">Un jour, ton train ira plus vite que le son.<br><b>Pour l'instant, tu as une draisine.</b></p>
     <p style="font-size:14px;line-height:1.45;margin:0 0 14px">Ouvre des mines dans le désert, pose une fonderie et trace des voies au doigt. Tes trains transportent tout seuls le charbon, le fer et l'acier jusqu'aux Ateliers. Objectif : construire ta première locomotive à vapeur.</p>
@@ -305,6 +305,7 @@ const carS=(l,k)=>{const T=l.tr,f=T.dir>0?T.s+span(l):T.s;return f-T.dir*k*SP;};
 function newTrain(){return{s:0,dir:-1,st:'stop',wait:.5,load:null,n:0,idle:0};}
 function tickLine(l,dt){
   const T=l.tr,A=byId(l.a),B=byId(l.b);if(!A||!B||!l._)return;
+  if(T.broken>0){T.broken-=dt;if(T.broken<=0){T.broken=0;if(S.inc&&S.inc.k==='panne')S.inc=null;toast('🔧 Le train est reparti tout seul.');}else{if(Math.random()<dt*3){const p=at(l,carS(l,0));parts.push({x:p[0],y:p[1],z:.8,vx:0,vy:0,vz:.5,life:1.4,max:1.4,r:3,c:'dark'});}return;}}
   const end=T.dir>0?B:A,other=T.dir>0?A:B;
   const eff=Math.max(0,l._.len-span(l));if(T.s>eff)T.s=eff;
   if(T.st==='run'){
@@ -320,6 +321,9 @@ function tickLine(l,dt){
           ns=T.dir>0?Math.max(T.s,Math.min(ns,stop)):Math.min(T.s,Math.max(ns,stop));T.hold=(T.hold||0)+dt;}
       }else T.hold=0;
     }
+    if(l.sand){const sp2=span(l),a=l.sand.s-.45,b=l.sand.s+.45;
+      if(T.dir>0){if(T.s+sp2+HB<=a+1e-6&&ns+sp2+HB>a){ns=Math.max(T.s,a-sp2-HB);T.hold=(T.hold||0)+dt;}}
+      else if(T.s-HB>=b-1e-6&&ns-HB<b){ns=Math.min(T.s,b+HB);T.hold=(T.hold||0)+dt;}}
     const moved=ns!==T.s;T.s=ns;releaseBehind(l);
     if(!moved&&T.hold>0)return;
     if(T.s>=eff||T.s<=0){T.s=clamp(T.s,0,eff);T.st='stop';T.wait=.5;T.idle=0;}
@@ -440,6 +444,38 @@ function discoverOil(){S.oilFound=true;const r=mulberry(S.seed+99),h=S.b[0],hc=[
     for(let a=-1;a<3&&ok;a++)for(let b=-1;b<3&&ok;b++){const k=key(x+a,y+b);if(!inMap(x+a,y+b)||occB.has(k)||occD.has(k)||occR.has(k))ok=false;}
     if(!ok)continue;S.deps.push({k:'oil',x,y,amt:n?700:400,max:n?700:400,born:S.t});rebuildOcc();n++;}
   toast('🛢️ Des prospecteurs ont trouvé du pétrole dans le désert !','big');snd('card');dirtyPanel=true;}
+
+/* ============ Imprévus (à toucher du doigt) ============ */
+const INC_LIFE={sable:60,panne:25,caisse:30};
+function incPos(){const I=S.inc;if(!I)return null;
+  if(I.k==='sable'){const l=S.lines.find(x=>x.id===I.line);if(!l||!l._||!l.sand)return null;const p=at(l,l.sand.s);return[p[0],p[1]];}
+  if(I.k==='panne'){const l=S.lines.find(x=>x.id===I.line);if(!l||!l._)return null;const p=at(l,carS(l,0));return[p[0],p[1]];}
+  return[I.x+.5,I.y+.5];}
+function endInc(ok){const I=S.inc;if(!I)return;
+  if(I.k==='sable'){const l=S.lines.find(x=>x.id===I.line);if(l)l.sand=null;}
+  if(I.k==='panne'){const l=S.lines.find(x=>x.id===I.line);if(l)l.tr.broken=0;}
+  S.inc=null;}
+function startInc(){
+  const ls=S.lines.filter(l=>l._&&l._.len>4);const r=Math.random();
+  if(r<.4&&ls.length){const l=pick(ls),T=l.tr,lo=T.s-HB-.8,hi=T.s+span(l)+HB+.8;const c=[];for(let s2=1.5;s2<l._.len-1.5;s2+=.5)if(s2<lo||s2>hi)c.push(s2);
+    if(c.length){const s2=pick(c);l.sand={s:s2,hp:3};S.inc={k:'sable',line:l.id,t:S.t};toast('🏜️ Voie ensablée !');return;}}
+  if(r<.75){const run=S.lines.filter(l=>l.tr&&l.tr.st==='run'&&!l.tr.broken);if(run.length){const l=pick(run);l.tr.broken=INC_LIFE.panne;S.inc={k:'panne',line:l.id,t:S.t};toast('🔧 Un train est en panne !');return;}}
+  const h=S.b[0];for(let i=0;i<200;i++){const x=h.x-3+Math.floor(Math.random()*9),y=h.y-3+Math.floor(Math.random()*9),k=key(x,y);if(!inMap(x,y)||occB.has(k)||occD.has(k)||occR.has(k))continue;
+    S.inc={k:'caisse',x,y,t:S.t};toast('🎁 Une caisse d’acier perdue !');return;}}
+function tickInc(dt){
+  if(!S.inc){S.incT=(S.incT==null?80:S.incT)-dt;if(S.incT<=0&&S.lines.length>=2&&S.t>100){S.incT=60+Math.random()*50;startInc();}return;}
+  if(S.t-S.inc.t>INC_LIFE[S.inc.k]){if(S.inc.k==='sable')toast('🌬️ Le vent a fini par dégager la voie.');if(S.inc.k==='caisse')toast('🎁 La caisse a disparu dans le sable…');endInc(false);}}
+function hitInc(){const I=S.inc;if(!I)return false;const p=incPos();if(!p)return false;const bonus=Math.round(8*(1+era()*.5));
+  if(I.k==='sable'){const l=S.lines.find(x=>x.id===I.line);l.sand.hp--;for(let i=0;i<10;i++)parts.push({x:p[0]+rnd(-.3,.3),y:p[1]+rnd(-.3,.3),z:.2,vx:rnd(-.6,.6),vy:rnd(-.6,.6),vz:rnd(.5,1.2),life:.8,max:.8,r:3,c:'dust'});snd('tick');
+    if(l.sand.hp<=0){endInc(true);S.stock.steel+=bonus;floaters.push({x:p[0],y:p[1],z:1,text:'Dégagé ! +'+bonus+' 🔩',life:2,col:'#2f7d32'});snd('build');}return true;}
+  if(I.k==='panne'){endInc(true);S.stock.steel+=bonus;floaters.push({x:p[0],y:p[1],z:1.2,text:'Réparé ! +'+bonus+' 🔩',life:2,col:'#2f7d32'});snd('build');return true;}
+  if(I.k==='caisse'){const g=Math.round(25*(1+era()*.5));endInc(true);S.stock.steel+=g;floaters.push({x:p[0],y:p[1],z:1,text:'+'+g+' 🔩',life:2,col:'#2f7d32'});snd('drop');return true;}
+  return false;}
+function drawInc(){const I=S.inc;if(!I)return;const p=incPos();if(!p)return;
+  if(I.k==='sable'){const l=S.lines.find(x=>x.id===I.line);pile(p[0],p[1],.42,.12+.08*l.sand.hp,'#d9b77c');}
+  if(I.k==='caisse'){box(I.x+.25,I.y+.3,.5,.45,.4,'#a8794a');box(I.x+.25,I.y+.48,.5,.08,.41,'#6b4a2e');}
+  const left=Math.max(0,INC_LIFE[I.k]-(S.t-I.t));
+  bubble(({sable:'🏜️',panne:'🔧',caisse:'🎁'})[I.k]+' 👆 '+Math.ceil(left)+'s',p[0],p[1],I.k==='caisse'?1.6:1.9,'#b5543a');}
 
 /* nouveaux gisements quand un type n'a plus de filon libre */
 function prospect(){for(const k of S.oilFound?['coal','ore','oil']:['coal','ore']){
@@ -716,8 +752,9 @@ function render(){
   for(const[k,a]of XS){const x=a[0].x,y=a[0].y;if(vis(x+.5,y+.5))add(y+.18+x*.002,()=>drawSignal(x,y,lockOwner.has(k)));}
   for(const l of S.lines){if(!l._||!l.tr)continue;for(let k=0;k<=l.cars;k++){const p=at(l,carS(l,k));add(p[1]+.3+p[0]*.002,()=>drawCar(l,k));}}
   E.sort((a,b)=>a[0]-b[0]);for(const e of E)e[1]();zoff=0;
+  if(S.inc)drawInc();
   {const g=ctx.createLinearGradient(0,0,0,H*.45);g.addColorStop(0,'rgba(255,238,205,.32)');g.addColorStop(1,'rgba(255,238,205,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H*.45);}
-  for(const p of parts){const[sx,sy]=P(p.x,p.y,p.z),a=Math.max(0,p.life/p.max);ctx.fillStyle=`rgba(238,232,222,${Math.min(1,(1-a)*5)*a*.6})`;ctx.beginPath();ctx.arc(sx,sy,p.r*cam.z,0,7);ctx.fill();}
+  for(const p of parts){const[sx,sy]=P(p.x,p.y,p.z),a=Math.max(0,p.life/p.max);const al=Math.min(1,(1-a)*5)*a*.6;ctx.fillStyle=p.c==='dark'?`rgba(60,55,50,${al})`:p.c==='dust'?`rgba(217,183,124,${al*1.4})`:`rgba(238,232,222,${al})`;ctx.beginPath();ctx.arc(sx,sy,p.r*cam.z,0,7);ctx.fill();}
   // ombre légère des textes flottants
   ctx.lineJoin='round';for(const f of floaters){const[sx,sy]=P(f.x,f.y,f.z);ctx.globalAlpha=Math.min(1,f.life*1.5);ctx.font='800 16px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4.5;ctx.strokeStyle='#fff8ec';ctx.strokeText(f.text,sx,sy);ctx.fillStyle=f.col;ctx.fillText(f.text,sx,sy);ctx.globalAlpha=1;}
   for(const c of confetti){ctx.save();ctx.translate(c.sx,c.sy);ctx.rotate(c.rot);ctx.globalAlpha=Math.min(1,c.life);ctx.fillStyle=c.col;ctx.fillRect(-3,-2,6,4);ctx.restore();}ctx.globalAlpha=1;
@@ -735,6 +772,7 @@ function hint(){
   const has=t=>S.b.some(b=>b.type==='mine'&&b.out===t),fon=S.b.some(b=>b.type==='fonderie');
   const link=(f,t)=>S.lines.some(l=>{const a=byId(l.a),b=byId(l.b);return(f(a)&&t(b))||(f(b)&&t(a));});
   const isM=k=>b=>b.type==='mine'&&b.out===k,isF=b=>b.type==='fonderie',isH=b=>b.type==='hq';
+  if(S.inc&&mode==='voir')return({sable:'🏜️ Voie ensablée : touche le tas de sable (3 fois) pour la dégager.',panne:'🔧 Un train est en panne : touche-le pour le réparer.',caisse:'🎁 Une caisse d’acier traîne près des Ateliers : touche-la !'})[S.inc.k];
   if(S.diesel)return'🎉 Bravo ! La suite (l’électrique) au prochain prototype.';
   if(draw)return'🛤️ '+(evalDraw().why||'Lâche pour poser la voie.');
   if(mode==='voie')return'🛤️ Glisse le doigt d’un bâtiment à un autre.';
@@ -775,7 +813,7 @@ function renderSel(){
     h=`<div class="t"><b>${bTitle(b)}</b><br>${info2}</div>`+(b.type!=='hq'?`<button class="buy red" data-sel="demo">Démolir</button>`:'')+`<button class="buy ghost" data-sel="close">✕</button>`;}
   else if(sel&&sel.k==='l'){const l=S.lines.find(x=>x.id===sel.id);if(!l){sel=null;return renderSel();}
     let a=byId(l.a),b=byId(l.b);if(!flowItem(a,b))[a,b]=[b,a];const it=flowItem(a,b),T=l.tr;
-    const st=T.blocked?'🚧 attend de la place':T.hold>.3?'🚦 attend au croisement':T.st==='run'?'🚂 roule':'⏳ à quai';
+    const st=T.broken?'🔧 en panne':l.sand?'🏜️ voie ensablée':T.blocked?'🚧 attend de la place':T.hold>.3?'🚦 attend au croisement':T.st==='run'?'🚂 roule':'⏳ à quai';
     h=`<div class="t"><b>🛤️ ${bName(a)} → ${bName(b)}</b><br>${ITEMS[it].ic} ${ITEMS[it].n} · ≈ ${Math.round(rateLine(l))}/min · ${l.cars} wagon${l.cars>1?'s':''} (${capOf(l)} places) · ${st}</div>`+
       (l.cars<4?`<button class="buy" data-sel="wagon" ${S.stock.steel<COST.wagon?'disabled':''}>+ Wagon · ${COST.wagon} 🔩</button>`:'')+`<button class="buy red" data-sel="dline">Démolir</button><button class="buy ghost" data-sel="close">✕</button>`;}
   const k=h;if(k!==elSel._k){elSel.innerHTML=h;elSel._k=k;}elSel.hidden=!h;
@@ -866,6 +904,8 @@ cvs.addEventListener('pointerup',endPtr);cvs.addEventListener('pointercancel',e=
 cvs.addEventListener('wheel',e=>{e.preventDefault();cam.z*=e.deltaY<0?1.1:1/1.1;clampCam();},{passive:false});
 $('#zIn').onclick=()=>{cam.z*=1.25;clampCam();};$('#zOut').onclick=()=>{cam.z/=1.25;clampCam();};$('#zHome').onclick=()=>homeCam();
 function tap(cx,cy){
+  if(S.inc&&mode==='voir'){const p=incPos();if(p){const r=cvs.getBoundingClientRect(),x=cx-r.left,y=cy-r.top,a=P(p[0],p[1],0),b=P(p[0],p[1],1.9);
+    if(Math.min(Math.hypot(x-a[0],y-a[1]),Math.hypot(x-b[0],y-b[1]))<46){hitInc();return;}}}
   const t=toTile(cx,cy),x=Math.floor(t[0]),y=Math.floor(t[1]),k=key(x,y);
   if(mode==='fonderie'||mode==='raff'){buildFonderie(Math.round(t[0]-1),Math.round(t[1]-1),mode);return;}
   if(mode==='voie'){toast('🛤️ Commence le glissé sur un bâtiment.');return;}
@@ -883,6 +923,7 @@ function update(dt){
   dt*=S.speed;if(dt<=0)return;S.t+=dt;
   if(S.loco&&!S.oilFound&&S.t-S.locoT>4)discoverOil();
   if(Math.floor(S.t/10)!==Math.floor((S.t-dt)/10))prospect();
+  tickInc(dt);
   tickBuildings(dt);for(const l of S.lines)tickLine(l,dt);pruneFlow();checkMilestone();for(const x of S.b)if(x.type!=='hq')x._st=bStatus(x);updateFx(dt);
 }
 function frame(now){
@@ -904,7 +945,7 @@ $('#bCont').onclick=()=>{ensureAudio();begin(saved);};
 // décor d'accueil : une partie vierge derrière l'écran titre
 resize();S=fresh(12345);makeDecor();rebuildOcc();homeCam();
 requestAnimationFrame(frame);
-window.__m={get S(){return S;},choose,UP,msTh,canGoal,byId,demolishB,addWagon:l=>{if(l.cars>=4||(l._.xs||[]).some(x=>nearQuai(l,x.s,l.cars+1))||S.stock.steel<COST.wagon)return false;S.stock.steel-=COST.wagon;l.cars++;gDirty=true;return true;},begin,fresh,buildMine,buildFonderie,evalDraw,finishDraw,addDrawTile,setDraw:t=>{draw={tiles:t};},tickLine,update,render,occB:()=>occB,occD:()=>occD,cam,P,homeCam,buildLoco,toTile,isoP,XS:()=>XS,lock:()=>lockOwner,span,HB,RX,rebuildOcc,draftCrossings,occR:()=>occR};
+window.__m={get S(){return S;},hitInc,startInc,incPos,choose,UP,msTh,canGoal,byId,demolishB,addWagon:l=>{if(l.cars>=4||(l._.xs||[]).some(x=>nearQuai(l,x.s,l.cars+1))||S.stock.steel<COST.wagon)return false;S.stock.steel-=COST.wagon;l.cars++;gDirty=true;return true;},begin,fresh,buildMine,buildFonderie,evalDraw,finishDraw,addDrawTile,setDraw:t=>{draw={tiles:t};},tickLine,update,render,occB:()=>occB,occD:()=>occD,cam,P,homeCam,buildLoco,toTile,isoP,XS:()=>XS,lock:()=>lockOwner,span,HB,RX,rebuildOcc,draftCrossings,occR:()=>occR};
 })();
 </script>
 </body>
