@@ -260,9 +260,10 @@ function buildCrossings(){
   for(const[k,a]of m)for(const e of a)e.l._.xs.push({k,s:e.s});
   for(const l of S.lines)l._.xs.sort((p,q)=>p.s-q.s);
   lockOwner=new Map();
-  for(const l of S.lines){const T=l.tr;if(!T)continue;T.res=(T.res||[]).filter(k=>XS.has(k)&&!lockOwner.has(k));T.res.forEach(k=>lockOwner.set(k,l.id));}
-  for(const l of S.lines){const T=l.tr;if(!T)continue;const lo=T.s-HB,hi=T.s+span(l)+HB;
-    for(const x of l._.xs)if(x.s+RX>lo&&x.s-RX<hi&&!lockOwner.has(x.k)){lockOwner.set(x.k,l.id);T.res.push(x.k);}}
+  for(const l of S.lines){const T=l.tr;if(!T)continue;T.res=T.out?[]:(T.res||[]).filter(k=>XS.has(k)&&!lockOwner.has(k));T.res.forEach(k=>lockOwner.set(k,l.id));}
+  for(const l of S.lines){const T=l.tr;if(!T||T.out)continue;const lo=T.s-HB,hi=T.s+span(l)+HB,over=l._.xs.filter(x=>x.s+RX>lo&&x.s-RX<hi);
+    if(over.some(x=>lockOwner.has(x.k)&&lockOwner.get(x.k)!==l.id)){toDepot(l);continue;}
+    for(const x of over)if(!lockOwner.has(x.k)){lockOwner.set(x.k,l.id);T.res.push(x.k);}}
 }
 /* croisements d'une voie en projet avec les voies existantes */
 function draftCrossings(path){
@@ -277,6 +278,12 @@ function draftCrossings(path){
 /* croisements à réserver d'un coup à partir de « first » */
 function clusterFrom(l,first,dir){const xs=l._.xs,g=span(l)+2*HB+2*RX+.05,out=[first.k];let prev=first.s;
   for(let j=xs.indexOf(first)+dir;j>=0&&j<xs.length;j+=dir){if(Math.abs(xs[j].s-prev)<g){out.push(xs[j].k);prev=xs[j].s;}else break;}return out;}
+/* un croisement est libre pour ce train s'il n'est tenu par personne d'autre
+   et qu'aucun autre train ne l'attend depuis plus longtemps (priorité au plus ancien) */
+function freeFor(l,k){const o=lockOwner.get(k);if(o!=null&&o!==l.id)return false;
+  const my=l.tr.wantK&&l.tr.wantK.includes(k)?(l.tr.hold||0):-1;
+  return!S.lines.some(m=>m!==l&&m.tr&&m.tr.wantK&&m.tr.wantK.includes(k)&&(m.tr.hold||0)>my);}
+function toDepot(l){const T=l.tr;for(const k of T.res||[])if(lockOwner.get(k)===l.id)lockOwner.delete(k);T.res=[];T.out=true;T.hold=0;T.wantK=null;}
 function releaseBehind(l){const T=l.tr;if(!T.res||!T.res.length)return;const lo=T.s-HB,hi=T.s+span(l)+HB;
   T.res=T.res.filter(k=>{const x=l._.xs.find(e=>e.k===k);const gone=!x||(T.dir>0?x.s+RX<=lo:x.s-RX>=hi)||(x.s+RX<=lo||x.s-RX>=hi)&&T.st!=='run';
     if(gone&&lockOwner.get(k)===l.id)lockOwner.delete(k);return!gone;});}
@@ -305,6 +312,9 @@ const carS=(l,k)=>{const T=l.tr,f=T.dir>0?T.s+span(l):T.s;return f-T.dir*k*SP;};
 function newTrain(){return{s:0,dir:-1,st:'stop',wait:.5,load:null,n:0,idle:0};}
 function tickLine(l,dt){
   const T=l.tr,A=byId(l.a),B=byId(l.b);if(!A||!B||!l._)return;
+  if(T.out){const lo=T.s-HB,hi=T.s+span(l)+HB,ks=(l._.xs||[]).filter(x=>x.s+RX>lo&&x.s-RX<hi).map(x=>x.k);
+    if(!ks.every(k=>freeFor(l,k))){T.wantK=ks;T.hold=(T.hold||0)+dt;return;}
+    T.res=T.res||[];for(const k of ks){lockOwner.set(k,l.id);if(!T.res.includes(k))T.res.push(k);}T.out=false;T.hold=0;T.wantK=null;}
   if(T.broken>0){T.broken-=dt;if(T.broken<=0){T.broken=0;if(S.inc&&S.inc.k==='panne')S.inc=null;toast('🔧 Le train est reparti tout seul.');}else{if(Math.random()<dt*3){const p=at(l,carS(l,0));parts.push({x:p[0],y:p[1],z:.8,vx:0,vy:0,vz:.5,life:1.4,max:1.4,r:3,c:'dark'});}return;}}
   const end=T.dir>0?B:A,other=T.dir>0?A:B;
   const eff=Math.max(0,l._.len-span(l));if(T.s>eff)T.s=eff;
@@ -316,10 +326,14 @@ function tickLine(l,dt){
       const enter=xs.filter(x=>!T.res.includes(x.k)&&x.s+RX>lo&&x.s-RX<hi);
       if(enter.length){
         const first=T.dir>0?enter[0]:enter[enter.length-1],cl=clusterFrom(l,first,T.dir);
-        if(cl.every(k=>!lockOwner.has(k)||lockOwner.get(k)===l.id)){for(const k of cl)if(!T.res.includes(k)){T.res.push(k);lockOwner.set(k,l.id);}T.hold=0;}
+        if(cl.every(k=>freeFor(l,k))){for(const k of cl)if(!T.res.includes(k)){T.res.push(k);lockOwner.set(k,l.id);}T.hold=0;T.wantK=null;}
         else{const stop=T.dir>0?first.s-RX-sp-HB-.01:first.s+RX+HB+.01;
-          ns=T.dir>0?Math.max(T.s,Math.min(ns,stop)):Math.min(T.s,Math.max(ns,stop));T.hold=(T.hold||0)+dt;}
-      }else T.hold=0;
+          /* s'il resterait posé sur un croisement qu'il tient, il ne bouge pas (il attend là où il est) */
+          const lo2=stop-HB,hi2=stop+sp+HB,stuck=T.res.some(k=>{const x=xs.find(e=>e.k===k);return x&&x.s+RX>lo2&&x.s-RX<hi2;});
+          ns=stuck?T.s:T.dir>0?Math.max(T.s,Math.min(ns,stop)):Math.min(T.s,Math.max(ns,stop));T.hold=(T.hold||0)+dt;T.wantK=cl;
+          /* bloqué en tenant un croisement : il rentre au dépôt pour laisser passer (évite tout blocage) */
+          if(T.res.length&&(T.hold>10||T.hold>6&&(T.s<=1e-6||T.s>=eff-1e-6))){toDepot(l);return;}}
+      }else{T.hold=0;T.wantK=null;}
     }
     if(l.sand){const sp2=span(l),a=l.sand.s-.45,b=l.sand.s+.45;
       if(T.dir>0){if(T.s+sp2+HB<=a+1e-6&&ns+sp2+HB>a){ns=Math.max(T.s,a-sp2-HB);T.hold=(T.hold||0)+dt;}}
@@ -332,6 +346,13 @@ function tickLine(l,dt){
   }
   // à quai : on décharge, puis on charge
   if(T.wait>0){T.wait-=dt;return;}
+  /* un autre train attend un croisement sous ce train à quai : il cède le passage */
+  if(T.res&&T.res.length){const want=T.res.filter(k=>S.lines.some(o=>o!==l&&o.tr&&o.tr.wantK&&o.tr.wantK.includes(k)));
+    if(want.length&&!(T.n>0&&accepts(end,T.load)&&room(end,T.load)>=1)){
+      /* voie trop courte : même à l'autre bout il resterait sur le croisement → il rentre au dépôt */
+      const s2=T.dir>0?0:Math.max(0,l._.len-span(l)),lo=s2-HB,hi=s2+span(l)+HB;
+      if(want.some(k=>{const x=(l._.xs||[]).find(e=>e.k===k);return x&&x.s+RX>lo&&x.s-RX<hi;})){toDepot(l);return;}
+      T.st='run';T.dir=-T.dir;T.idle=0;T.blocked=false;return;}}
   if(T.n>0&&accepts(end,T.load)){
     const r=Math.min(T.n,room(end,T.load));
     if(r>=1){const k=Math.min(r,1);T.n-=k;T.wait=loadT();logFlow(l,T.load,k,end.type==='hq');
@@ -423,7 +444,6 @@ function evalDraw(){
   const a=byId(A),b=byId(B);
   if(!flowItem(a,b)&&!flowItem(b,a))return{ok:false,path,why:`${bName(a)} et ${bName(b)} n’ont rien à s’échanger.`.replace(/^./,c=>c.toUpperCase())};
   const xs=draftCrossings(path);
-  if(xs.some(x=>x.bad))return{ok:false,path,xs,why:'Pas de croisement sur un quai : sors du bâtiment par une autre case.'};
   const cost=lineCost(path,A,B);
   return{ok:S.stock.steel>=cost,path,xs,A,B,cost,why:S.stock.steel>=cost?'':'Il te manque '+Math.ceil(cost-S.stock.steel)+' 🔩.'};
 }
@@ -749,7 +769,7 @@ function render(){
   if(draw){const e=evalDraw(),col=e.ok?'rgba(79,160,75,.55)':e.open?'rgba(224,160,33,.5)':'rgba(201,80,60,.55)';
     for(const t of draw.tiles)poly([P(t[0]+.1,t[1]+.1,.02),P(t[0]+.9,t[1]+.1,.02),P(t[0]+.9,t[1]+.9,.02),P(t[0]+.1,t[1]+.9,.02)],col);
     if(e.path&&e.path.length>1){const fake={path:e.path};prepLine(fake);drawRails(fake,.75);}
-    for(const x of e.xs||[]){const[a,b]=P(x.x+.5,x.y+.5,.05);ctx.fillStyle=x.bad?'#c9503c':'#e0a021';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(a,b,7*Math.max(.7,cam.z),0,7);ctx.fill();ctx.stroke();}
+    for(const x of e.xs||[]){const[a,b]=P(x.x+.5,x.y+.5,.05);ctx.fillStyle='#e0a021';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(a,b,7*Math.max(.7,cam.z),0,7);ctx.fill();ctx.stroke();}
     const last=draw.tiles[draw.tiles.length-1];const label=e.ok?`${e.cost} 🔩`:e.why;text(label,last[0]+.5,last[1]+.5,1.4,13,e.ok?'#2f7d32':'#8a2a1a','#fff8ec');}
   if((mode==='fonderie'||mode==='raff')&&hover){const ok=fonderieOk(hover[0],hover[1]);poly([P(hover[0],hover[1],.02),P(hover[0]+2,hover[1],.02),P(hover[0]+2,hover[1]+2,.02),P(hover[0],hover[1]+2,.02)],ok?'rgba(79,160,75,.4)':'rgba(201,80,60,.4)',ok?'#2f7d32':'#a03020',2);}
   // sélection
@@ -762,7 +782,7 @@ function render(){
   for(const d of S.deps){if(S.b.some(b=>b.type==='mine'&&b.x===d.x&&b.y===d.y))continue;add(d.y+1.9+d.x*.002,()=>drawDeposit(d));}
   for(const b of S.b){const n=SIZE[b.type];add(b.y+n+b.x*.002,()=>drawBuilding(b));}
   for(const[k,a]of XS){const x=a[0].x,y=a[0].y;if(vis(x+.5,y+.5))add(y+.18+x*.002,()=>drawSignal(x,y,lockOwner.has(k)));}
-  for(const l of S.lines){if(!l._||!l.tr)continue;for(let k=0;k<=l.cars;k++){const p=at(l,carS(l,k));add(p[1]+.3+p[0]*.002,()=>drawCar(l,k));}}
+  for(const l of S.lines){if(!l._||!l.tr||l.tr.out)continue;for(let k=0;k<=l.cars;k++){const p=at(l,carS(l,k));add(p[1]+.3+p[0]*.002,()=>drawCar(l,k));}}
   E.sort((a,b)=>a[0]-b[0]);for(const e of E)e[1]();zoff=0;
   if(S.inc)drawInc();
   {const g=ctx.createLinearGradient(0,0,0,H*.45);g.addColorStop(0,'rgba(255,238,205,.32)');g.addColorStop(1,'rgba(255,238,205,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H*.45);}
@@ -825,7 +845,7 @@ function renderSel(){
     h=`<div class="t"><b>${bTitle(b)}</b><br>${info2}</div>`+(b.type!=='hq'?`<button class="buy red" data-sel="demo">Démolir</button>`:'')+`<button class="buy ghost" data-sel="close">✕</button>`;}
   else if(sel&&sel.k==='l'){const l=S.lines.find(x=>x.id===sel.id);if(!l){sel=null;return renderSel();}
     let a=byId(l.a),b=byId(l.b);if(!flowItem(a,b))[a,b]=[b,a];const it=flowItem(a,b),T=l.tr;
-    const st=T.broken?'🔧 en panne':l.sand?'🏜️ voie ensablée':T.blocked?'🚧 attend de la place':T.hold>.3?'🚦 attend au croisement':T.st==='run'?'🚂 roule':'⏳ à quai';
+    const st=T.out?'🏠 au dépôt, attend que le croisement se libère':T.broken?'🔧 en panne':l.sand?'🏜️ voie ensablée':T.blocked?'🚧 attend de la place':T.hold>.3?'🚦 attend au croisement':T.st==='run'?'🚂 roule':'⏳ à quai';
     h=`<div class="t"><b>🛤️ ${bName(a)} → ${bName(b)}</b><br>${ITEMS[it].ic} ${ITEMS[it].n} · ≈ ${Math.round(rateLine(l))}/min · ${l.cars} wagon${l.cars>1?'s':''} (${capOf(l)} places) · ${st}</div>`+
       (l.cars<4?`<button class="buy" data-sel="wagon" ${S.stock.steel<COST.wagon?'disabled':''}>+ Wagon · ${COST.wagon} 🔩</button>`:'')+`<button class="buy red" data-sel="dline">Démolir</button><button class="buy ghost" data-sel="close">✕</button>`;}
   const k=h;if(k!==elSel._k){elSel.innerHTML=h;elSel._k=k;}elSel.hidden=!h;
@@ -835,8 +855,7 @@ elSel.addEventListener('click',e=>{const b=e.target.closest('[data-sel]');if(!b|
   else if(a==='mine')buildMine(sel.d);
   else if(a==='demo'){const x=byId(sel.id);if(x)demolishB(x);}
   else if(a==='wagon'){const l=S.lines.find(x=>x.id===sel.id);
-    if(l&&l.cars<4&&(l._.xs||[]).some(x=>nearQuai(l,x.s,l.cars+1))){toast('🚦 Le quai serait trop long : il toucherait un croisement.');snd('no');}
-    else if(l&&l.cars<4&&spend(COST.wagon)){l.cars++;gDirty=true;snd('build');}}
+    if(l&&l.cars<4&&spend(COST.wagon)){l.cars++;rebuildOcc();snd('build');}}
   else if(a==='dline'){const l=S.lines.find(x=>x.id===sel.id);if(l)removeLine(l);}
   renderSel();dirtyPanel=true;});
 
@@ -949,7 +968,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 function begin(s){S=s;for(const d of S.deps)if(d.amt==null){d.amt=d.max=400;}S.stock.fuel=S.stock.fuel||0;S.delivered.fuel=S.delivered.fuel||0;for(const l of S.lines)if(!l.tr)l.tr=newTrain();makeDecor();rebuildOcc();
-  let trimmed=false;for(const l of S.lines)while(l.cars>1&&(l._.xs||[]).some(x=>nearQuai(l,x.s,l.cars))){l.cars--;S.stock.steel+=COST.wagon;trimmed=true;}if(trimmed)rebuildOcc();sel=null;draw=null;mode='voir';setMode('voir');homeCam();started=true;$('#intro').hidden=true;if(S.choice)showCards();else hideCards();dirtyPanel=true;shownSteel=null;
+sel=null;draw=null;mode='voir';setMode('voir');homeCam();started=true;$('#intro').hidden=true;if(S.choice)showCards();else hideCards();dirtyPanel=true;shownSteel=null;
   document.querySelectorAll('.ctrl [data-speed]').forEach(x=>x.classList.toggle('on',+x.dataset.speed===S.speed));save();}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 window.addEventListener('pagehide',save);
@@ -959,7 +978,7 @@ $('#bCont').onclick=()=>{ensureAudio();begin(saved);};
 // décor d'accueil : une partie vierge derrière l'écran titre
 resize();S=fresh(12345);makeDecor();rebuildOcc();homeCam();
 requestAnimationFrame(frame);
-window.__m={get S(){return S;},hitInc,startInc,incPos,choose,UP,msTh,canGoal,byId,demolishB,addWagon:l=>{if(l.cars>=4||(l._.xs||[]).some(x=>nearQuai(l,x.s,l.cars+1))||S.stock.steel<COST.wagon)return false;S.stock.steel-=COST.wagon;l.cars++;gDirty=true;return true;},begin,fresh,buildMine,buildFonderie,evalDraw,finishDraw,addDrawTile,setDraw:t=>{draw={tiles:t};},tickLine,update,render,occB:()=>occB,occD:()=>occD,cam,P,homeCam,buildLoco,toTile,isoP,XS:()=>XS,lock:()=>lockOwner,span,HB,RX,rebuildOcc,draftCrossings,occR:()=>occR};
+window.__m={get S(){return S;},hitInc,startInc,incPos,choose,UP,msTh,canGoal,byId,demolishB,addWagon:l=>{if(l.cars>=4||S.stock.steel<COST.wagon)return false;S.stock.steel-=COST.wagon;l.cars++;rebuildOcc();return true;},begin,fresh,buildMine,buildFonderie,evalDraw,finishDraw,addDrawTile,setDraw:t=>{draw={tiles:t};},tickLine,update,render,occB:()=>occB,occD:()=>occD,cam,P,homeCam,buildLoco,toTile,isoP,XS:()=>XS,lock:()=>lockOwner,span,HB,RX,rebuildOcc,draftCrossings,occR:()=>occR};
 })();
 </script>
 </body>
