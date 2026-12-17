@@ -133,7 +133,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 </div>
 <div id="intro">
   <div class="card">
-    <small>PROTOTYPE · v0.9 · on teste si c'est amusant</small>
+    <small>PROTOTYPE · v1.0 · on teste si c'est amusant</small>
     <h1>Mégasonique</h1>
     <p class="pitch">Un jour, ton train ira plus vite que le son.<br><b>Pour l'instant, tu as une draisine.</b></p>
     <p style="font-size:14px;line-height:1.45;margin:0 0 14px">Ouvre des mines dans le désert, pose une fonderie et trace des voies au doigt. Tes trains transportent tout seuls le charbon, le fer et l'acier jusqu'aux Ateliers. Objectif : construire ta première locomotive à vapeur.</p>
@@ -271,7 +271,7 @@ function draftCrossings(path){
   for(const t of path){const k=key(t[0],t[1]);if(!occB.has(k))set.set(k,t);}
   const out=[];
   for(const[k,t]of set){let bad=false,hit=false;
-    for(const l of S.lines){if(!l._||!l.path.some(q=>q[0]===t[0]&&q[1]===t[1]))continue;hit=true;if(nearQuai(l,sOfTile(l,t[0],t[1]),l.cars))bad=true;}
+    for(const l of S.lines){if(l.id===editLine||!l._||!l.path.some(q=>q[0]===t[0]&&q[1]===t[1]))continue;hit=true;if(nearQuai(l,sOfTile(l,t[0],t[1]),l.cars))bad=true;}
     if(hit){if(nearQuai(fake,sOfTile(fake,t[0],t[1]),1))bad=true;out.push({x:t[0],y:t[1],bad});}}
   return out;
 }
@@ -444,14 +444,21 @@ function evalDraw(){
   const a=byId(A),b=byId(B);
   if(!flowItem(a,b)&&!flowItem(b,a))return{ok:false,path,why:`${bName(a)} et ${bName(b)} n’ont rien à s’échanger.`.replace(/^./,c=>c.toUpperCase())};
   const xs=draftCrossings(path);
-  const cost=lineCost(path,A,B);
-  return{ok:S.stock.steel>=cost,path,xs,A,B,cost,why:S.stock.steel>=cost?'':'Il te manque '+Math.ceil(cost-S.stock.steel)+' 🔩.'};
+  let cost=lineCost(path,A,B),back=0;const ed=editLine!=null&&S.lines.find(x=>x.id===editLine);
+  if(ed){const d=cost-lineCost(ed.path,ed.a,ed.b);cost=Math.max(0,d);back=d<0?Math.floor(-d/2):0;}
+  return{ok:S.stock.steel>=cost,path,xs,A,B,cost,back,ed,why:S.stock.steel>=cost?'':'Il te manque '+Math.ceil(cost-S.stock.steel)+' 🔩.'};
 }
 function finishDraw(){
   const e=evalDraw();draw=null;
   if(!e.path||e.path.length<2){return;}
   if(!e.ok){toast('🛤️ '+e.why);snd('no');return;}
   S.stock.steel-=e.cost;
+  if(e.ed){const l=e.ed;S.stock.steel+=e.back;
+    if(S.inc&&S.inc.line===l.id)endInc(true);
+    for(const k of l.tr.res||[])if(lockOwner.get(k)===l.id)lockOwner.delete(k);
+    l.path=e.path;l.a=e.A;l.b=e.B;l.tr=newTrain();l.sand=null;rebuildOcc();snd('build');
+    setMode('voir');sel={k:'l',id:l.id};
+    toast('✏️ Voie modifiée'+(e.cost?` · −${e.cost} 🔩`:e.back?` · +${e.back} 🔩 rendus`:'')+(e.xs.length?` · ${e.xs.length} croisement${e.xs.length>1?'s':''} 🚦`:''));return;}
   const l={id:S.nextId++,a:e.A,b:e.B,path:e.path,cars:1,born:S.t};l.tr=newTrain();S.lines.push(l);rebuildOcc();snd('build');
   const a=byId(e.A),b=byId(e.B),it=flowItem(a,b)||flowItem(b,a);
   toast(`🛤️ Voie posée : ${ITEMS[it].ic} ${ITEMS[it].n}`+(e.xs.length?` · ${e.xs.length} croisement${e.xs.length>1?'s':''} 🚦`:''));
@@ -766,11 +773,12 @@ function render(){
   const g=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.75);g.addColorStop(0,'#b98a55');g.addColorStop(1,'#8a6238');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   drawGround();
   // aperçu du tracé
+  if(editLine!=null){const l=S.lines.find(x=>x.id===editLine);if(l)drawRails(l,.9,draw?'rgba(90,150,230,.4)':'rgba(90,150,230,.75)');}
   if(draw){const e=evalDraw(),col=e.ok?'rgba(79,160,75,.55)':e.open?'rgba(224,160,33,.5)':'rgba(201,80,60,.55)';
     for(const t of draw.tiles)poly([P(t[0]+.1,t[1]+.1,.02),P(t[0]+.9,t[1]+.1,.02),P(t[0]+.9,t[1]+.9,.02),P(t[0]+.1,t[1]+.9,.02)],col);
     if(e.path&&e.path.length>1){const fake={path:e.path};prepLine(fake);drawRails(fake,.75);}
     for(const x of e.xs||[]){const[a,b]=P(x.x+.5,x.y+.5,.05);ctx.fillStyle='#e0a021';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(a,b,7*Math.max(.7,cam.z),0,7);ctx.fill();ctx.stroke();}
-    const last=draw.tiles[draw.tiles.length-1];const label=e.ok?`${e.cost} 🔩`:e.why;text(label,last[0]+.5,last[1]+.5,1.4,13,e.ok?'#2f7d32':'#8a2a1a','#fff8ec');}
+    const last=draw.tiles[draw.tiles.length-1];const label=e.ok?(e.ed?(e.cost?`+${e.cost} 🔩`:e.back?`rend ${e.back} 🔩`:'même prix'):`${e.cost} 🔩`):e.why;text(label,last[0]+.5,last[1]+.5,1.4,13,e.ok?'#2f7d32':'#8a2a1a','#fff8ec');}
   if((mode==='fonderie'||mode==='raff')&&hover){const ok=fonderieOk(hover[0],hover[1]);poly([P(hover[0],hover[1],.02),P(hover[0]+2,hover[1],.02),P(hover[0]+2,hover[1]+2,.02),P(hover[0],hover[1]+2,.02)],ok?'rgba(79,160,75,.4)':'rgba(201,80,60,.4)',ok?'#2f7d32':'#a03020',2);}
   // sélection
   if(sel&&sel.k==='l'){const l=S.lines.find(x=>x.id===sel.id);if(l)drawRails(l,.9,'rgba(224,160,33,.8)');}
@@ -795,8 +803,8 @@ function render(){
 /* ============ Interface ============ */
 const elPanel=$('#panel'),elHint=$('#hint'),elSel=$('#selbar'),elToasts=$('#toasts');
 function toast(msg,cls){const d=document.createElement('div');d.className='toast'+(cls?' '+cls:'');d.textContent=msg;elToasts.appendChild(d);while(elToasts.children.length>3)elToasts.removeChild(elToasts.firstChild);setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),360);},cls==='big'?6000:4200);}
-let mode='voir',sel=null,hover=null,dirtyPanel=true;
-function setMode(m){mode=m;sel=null;draw=null;document.querySelectorAll('#tools [data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+let editLine=null,mode='voir',sel=null,hover=null,dirtyPanel=true;
+function setMode(m){mode=m;sel=null;draw=null;editLine=null;document.querySelectorAll('#tools [data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
 }
 document.querySelectorAll('#tools [data-mode]').forEach(b=>b.addEventListener('click',()=>{ensureAudio();setMode(mode===b.dataset.mode&&b.dataset.mode!=='voir'?'voir':b.dataset.mode);}));
 
@@ -807,6 +815,7 @@ function hint(){
   if(S.inc&&mode==='voir')return({sable:'🏜️ Voie ensablée : touche le tas de sable (3 fois) pour la dégager.',panne:'🔧 Un train est en panne : touche-le pour le réparer.',caisse:'🎁 Une caisse d’acier traîne près des Ateliers : touche-la !'})[S.inc.k];
   if(S.diesel)return'🎉 Bravo ! La suite (l’électrique) au prochain prototype.';
   if(draw)return'🛤️ '+(evalDraw().why||'Lâche pour poser la voie.');
+  if(mode==='voie'&&editLine!=null)return'✏️ Redessine la voie (en bleu) d’un bâtiment à un autre. Touche 🛤️ pour annuler.';
   if(mode==='voie')return'🛤️ Glisse le doigt d’un bâtiment à un autre.';
   if(mode==='fonderie')return`🏭 Touche le sol (2×2 cases libres) pour poser la fonderie · ${COST.fonderie} 🔩`;
   if(mode==='raff')return`⚗️ Touche le sol (2×2 cases libres) pour poser la raffinerie · ${COST.raff} 🔩`;
@@ -847,7 +856,7 @@ function renderSel(){
     let a=byId(l.a),b=byId(l.b);if(!flowItem(a,b))[a,b]=[b,a];const it=flowItem(a,b),T=l.tr;
     const st=T.out?'🏠 au dépôt, attend que le croisement se libère':T.broken?'🔧 en panne':l.sand?'🏜️ voie ensablée':T.blocked?'🚧 attend de la place':T.hold>.3?'🚦 attend au croisement':T.st==='run'?'🚂 roule':'⏳ à quai';
     h=`<div class="t"><b>🛤️ ${bName(a)} → ${bName(b)}</b><br>${ITEMS[it].ic} ${ITEMS[it].n} · ≈ ${Math.round(rateLine(l))}/min · ${l.cars} wagon${l.cars>1?'s':''} (${capOf(l)} places) · ${st}</div>`+
-      (l.cars<4?`<button class="buy" data-sel="wagon" ${S.stock.steel<COST.wagon?'disabled':''}>+ Wagon · ${COST.wagon} 🔩</button>`:'')+`<button class="buy red" data-sel="dline">Démolir</button><button class="buy ghost" data-sel="close">✕</button>`;}
+      (l.cars<4?`<button class="buy" data-sel="wagon" ${S.stock.steel<COST.wagon?'disabled':''}>+ Wagon · ${COST.wagon} 🔩</button>`:'')+`<button class="buy" data-sel="edit">✏️ Modifier</button><button class="buy red" data-sel="dline">Démolir</button><button class="buy ghost" data-sel="close">✕</button>`;}
   const k=h;if(k!==elSel._k){elSel.innerHTML=h;elSel._k=k;}elSel.hidden=!h;
 }
 elSel.addEventListener('click',e=>{const b=e.target.closest('[data-sel]');if(!b||b.disabled)return;const a=b.dataset.sel;
@@ -856,6 +865,7 @@ elSel.addEventListener('click',e=>{const b=e.target.closest('[data-sel]');if(!b|
   else if(a==='demo'){const x=byId(sel.id);if(x)demolishB(x);}
   else if(a==='wagon'){const l=S.lines.find(x=>x.id===sel.id);
     if(l&&l.cars<4&&spend(COST.wagon)){l.cars++;rebuildOcc();snd('build');}}
+  else if(a==='edit'){const l=S.lines.find(x=>x.id===sel.id);if(l){setMode('voie');editLine=l.id;toast('✏️ Redessine la voie en bleu, d’un bâtiment à l’autre.');}}
   else if(a==='dline'){const l=S.lines.find(x=>x.id===sel.id);if(l)removeLine(l);}
   renderSel();dirtyPanel=true;});
 
@@ -978,7 +988,7 @@ $('#bCont').onclick=()=>{ensureAudio();begin(saved);};
 // décor d'accueil : une partie vierge derrière l'écran titre
 resize();S=fresh(12345);makeDecor();rebuildOcc();homeCam();
 requestAnimationFrame(frame);
-window.__m={get S(){return S;},hitInc,startInc,incPos,choose,UP,msTh,canGoal,byId,demolishB,addWagon:l=>{if(l.cars>=4||S.stock.steel<COST.wagon)return false;S.stock.steel-=COST.wagon;l.cars++;rebuildOcc();return true;},begin,fresh,buildMine,buildFonderie,evalDraw,finishDraw,addDrawTile,setDraw:t=>{draw={tiles:t};},tickLine,update,render,occB:()=>occB,occD:()=>occD,cam,P,homeCam,buildLoco,toTile,isoP,XS:()=>XS,lock:()=>lockOwner,span,HB,RX,rebuildOcc,draftCrossings,occR:()=>occR};
+window.__m={setSel:v=>{sel=v;renderSel();},ed:()=>editLine,get S(){return S;},hitInc,startInc,incPos,choose,UP,msTh,canGoal,byId,demolishB,addWagon:l=>{if(l.cars>=4||S.stock.steel<COST.wagon)return false;S.stock.steel-=COST.wagon;l.cars++;rebuildOcc();return true;},begin,fresh,buildMine,buildFonderie,evalDraw,finishDraw,addDrawTile,setDraw:t=>{draw={tiles:t};},tickLine,update,render,occB:()=>occB,occD:()=>occD,cam,P,homeCam,buildLoco,toTile,isoP,XS:()=>XS,lock:()=>lockOwner,span,HB,RX,rebuildOcc,draftCrossings,occR:()=>occR};
 })();
 </script>
 </body>
