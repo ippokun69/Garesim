@@ -14,7 +14,7 @@ Jeu de Mehmet, fait en vibe coding : Claude code, Mehmet teste et décide. Il ne
 - **Pitch :** construis le chemin de fer du Far West vers l'Ouest : extrais, fabrique, et pousse ta ligne jusqu'au Clou d'or. Un Factorio sur une seule voie ferrée, jouable au téléphone tenu vertical.
 - **Piliers :** une seule grande ligne (la place est rare), tout se fabrique, le Far West a un prix.
 - **Boucle :** extraire → fabriquer → transporter → avancer (le chantier pose les rails livrés, le brouillard recule).
-- **Carte :** bande verticale (Est en haut, Pacifique en bas). On construit à 3 cases du rail au maximum. Voies d'évitement posées librement. Le chantier avance tout seul tant qu'il a des rails. Génération procédurale avec graine et règles de garantie.
+- **Carte :** bande verticale (Est en haut, Pacifique en bas). On construit à 5 cases du rail au maximum (3 au prototype 0, jugé trop étroit). Voies tiroirs et d'évitement posées librement. Le chantier avance tout seul tant qu'il a des rails. Génération procédurale avec graine et règles de garantie.
 - **But :** le Clou d'or, là où la ligne rejoint un rival qui monte du Pacifique. Zones : plaines → désert → terres amérindiennes → montagnes → côte.
 - **Couches, plus tard et une à la fois :** ouvriers (manger + dormir), recherche (dossiers livrés au Bureau des ingénieurs), menaces vivantes.
 - **Menaces vivantes :** les bandits d'abord, et seuls. L'argent transporté les attire, comme la pollution dans Factorio. On les voit venir (fumée, cavaliers, son, flèche radar), et on répond en construisant (fort, wagon blindé, clôtures…). Pas de pop-up « choix A/B » pour les petits événements. Seulement 2 ou 3 grands choix historiques (terres amérindiennes, prisonniers), traités sérieusement, avec des conséquences visibles dans le monde.
@@ -28,7 +28,7 @@ Jeu de Mehmet, fait en vibe coding : Claude code, Mehmet teste et décide. Il ne
   - Palette : sable #DCC18B, bois sombre #2A1D14, rouille #B5532A, crème #FBF3E0.
   - Polices : Rye (titres) et Barlow Semi Condensed.
 
-## Prototype 0 : fait (`grandeligne/index.html`, branche `grande-ligne`)
+## Prototype 0 : fait (`grandeligne/prototype0.html`, branche `grande-ligne`)
 Artifact pour le téléphone : https://claude.ai/artifact/AikxCduP7p7eJWZ137stJM
 
 Une seule zone, les Plaines, carte n°1869 générée avec une graine. 5 bâtiments + voie d'évitement. Rails à la main au début. Trains automatiques. But : km 100 avec un chrono et un record par carte. **Pas** d'ouvriers, de recherche, de bandits ni de rival.
@@ -49,8 +49,37 @@ Tests (scripts Playwright, joueur automatique) :
 - Le bot qui suit les conseils finit en **15-18 min** (un humain : sans doute 20-25 min).
 - Torture : 40 cartes, des centaines de poses et retraits au hasard, 12 trains de 4 wagons → 0 collision, 0 blocage.
 
-## Prochaine étape : faire tester le prototype 0
-2-3 personnes, sans rien expliquer. On les regarde en silence, on reprend le téléphone après 10 min, on pose 3 questions. Bons signes : ils comprennent en 2 min, ils râlent quand on reprend le téléphone, Mehmet y rejoue sans que ce soit pour tester.
+Retour de Mehmet : « un peu long ». Ce qui était long, c'étaient **les attentes**, pas la distance : on garde le km 100.
+
+## Prototype 1 : fait (`grandeligne/index.html`, branche `grande-ligne`)
+Artifact : https://claude.ai/artifact/MtTm1snL4Hz5URQrRUZV4b (le prototype 0 garde son propre lien).
+
+Demandes de Mehmet : conduire soi-même un train principal puis l'automatiser, un trajet précis par train, des wagons mixtes de plus en plus nombreux, charger sans quitter la grande ligne, optimiser les allers-retours, petits trains achetés plus tard, poser tiroirs et évitements librement, plus de place en largeur. Monnaie : pas pour l'instant (on paie en bois et en fer).
+
+Choix faits en le codant :
+- **Bande de 5 cases** de chaque côté (colonnes 2 à 12, grande ligne en colonne 7). Deux colonnes de bâtiments 2×2 par côté.
+- **Un bâtiment a besoin d'un quai :** une case de grande ligne ou de voie droite juste à côté. Un gisement loin du rail se sert donc avec un **tiroir** posé devant.
+- **Conduite : toucher un arrêt** (bâtiment, camp, dépôt, voie, case de ligne). Le train choisi y va par le chemin le plus court.
+- **Wagons mixtes à cadenas :** une marchandise va dans un seul wagon libre (sinon une mine remplit tout). Un wagon cadenassé ne charge que sa marchandise. **Le cadenas ne joue qu'au chargement** : on décharge partout où c'est accepté (sinon le stock du dépôt mourait de faim). C'est le levier d'optimisation.
+- **Répéter / Conduire / Reprendre :** « Répéter » rejoue la plus petite boucle du journal d'arrêts. « Conduire » reprend la main en gardant le trajet, « Reprendre » le relance.
+- **Charbon avec filet :** le tender se remplit aux arrêts (stock, mine de charbon, ou ses propres wagons de charbon sous 34 %). Tender vide = train lent (0,8 au lieu de 3), jamais bloqué.
+- **Les mines et les voies coûtent seulement du bois.** Sinon : pas de charbon → pas de fer → pas de mine = blocage au démarrage.
+- **Un wagon acheté s'attache au dépôt ou au camp** (le trajet automatique ne remonte jamais au dépôt).
+- **Petit train :** 12 fer + 8 bois, 2 wagons au plus, brûle moitié moins. Train principal : 6 wagons au plus.
+- **Voies :** on tire du doigt depuis la grande ligne, de côté puis le long. Si on revient sur la ligne, c'est un évitement. Un simple toucher pose un tiroir de 4 cases. Ensuite on règle avec ◀ ▶ − + et on valide ✓.
+
+Technique des trains (tests réussis) :
+- Réseau **monotone** : chaque arête change la ligne de ±1, donc un train garde son sens et tient sur W+1 lignes consécutives.
+- Plan = Dijkstra sur (case, sens, phase), avec **un seul rebroussement** permis, seulement quand la queue est sur un aiguillage. **Tout le chemin est réservé d'un coup**, puis chaque case est libérée quand la queue passe.
+- Déblocage : **refuge** (un train qui attend > 1 s se gare sur une voie de côté sur son chemin) et **esquive** (un train auto qui attend > 5 s s'écarte). Sans aucune voie de côté, deux trains face à face restent bloqués : le conseil le dit (« pose une voie d'évitement entre eux »).
+
+Tests (scripts Playwright dans le scratchpad, `p1/`) :
+- Bot qui suit les conseils : **14 à 23 min** avec cadenas, 21 à 28 min sans (4 cartes).
+- Torture (6 cartes, 5 petits trains aux trajets au hasard, voies posées et retirées au hasard) : 0 collision, 0 erreur de réservation. Il reste des blocages créés par le joueur (ex. un trajet dont tous les arrêts sont au même endroit).
+- Face à face : évitement 20 s, tiroir 33 s. Interface tactile (iPhone 13) OK. Sauvegarde puis rechargement OK. 0,07 ms par pas de simulation.
+
+## Prochaine étape : faire tester le prototype 1
+2-3 personnes, sans rien expliquer. On les regarde en silence, on reprend le téléphone après 10 min, on pose 3 questions. Bons signes : ils comprennent en 2 min, ils râlent quand on reprend le téléphone, Mehmet y rejoue sans que ce soit pour tester. À surveiller : comprend-on les cadenas ? et « Répéter » ? Les blocages face à face énervent-ils ou donnent-ils envie de poser un évitement ?
 
 ## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
 Le code peut être repris, c'est un seul fichier HTML5 canvas en JS pur :
