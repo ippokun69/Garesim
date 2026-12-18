@@ -86,6 +86,10 @@ Plus tard : électrification des voies du joueur (domaine de Mehmet : alimentati
   - Feux : avant de partir, un train réserve toutes les cases de son trajet (file d'attente par case, dans l'ordre des départs) → jamais deux trains sur une case, jamais de blocage (vérifié sur 12 réseaux au hasard avec 12 trains). Au départ il évite les rails déjà réservés : une 2ᵉ voie parallèle sert d'évitement (attente divisée par ~2). Feu dessiné sur chaque embranchement.
   - Les trains disparaissent dans les bâtiments pendant le chargement (pastille 🚂×n). Astuce « achète un train » seulement si une mine/usine déborde alors que tous les trains sont pris.
   - Joueur auto qui suit les astuces (4 trains) : vapeur 4 min 45-7 min 20, diesel 12-16 min. Anciennes sauvegardes converties (rails + un train par ancienne voie).
+- v2.1 (18/12) — retours de Mehmet sur la v2.0 : trains qui disparaissent dans les bâtiments = bien, « amusant de les regarder faire » ; mais on oublie que l'outil Voie est actif et on pose des rails sans faire exprès, et le tracé manque de précision.
+  - Tracé « en projet » : les traits s'ajoutent en bleu sans rien payer ; barre « ✓ Poser · N 🔩 / ↩︎ dernier trait / ✕ tout annuler ». Après validation, retour automatique sur « Voir ». Gomme pareil (projet rouge, « ✓ Retirer »).
+  - Cadre doré (rouge pour la Gomme) autour du terrain tant qu'un outil de tracé est actif ; zoom auto à 0,95 minimum en prenant l'outil.
+  - Précision : on ne passe à la case suivante que si le doigt est sorti de la case actuelle d'au moins 0,2 case (plus de zigzag sur les bords) ; prix affiché au-dessus du doigt ; case sous le doigt encadrée de blanc.
 - Joueur auto : locomotive en ~5 min à vitesse ×1 avec l'installation minimale (1 mine de chaque, 1 fonderie, 4 voies).
 
 ## Technique visée pour la version finale
