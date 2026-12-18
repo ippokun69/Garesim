@@ -92,5 +92,13 @@ Plus tard : électrification des voies du joueur (domaine de Mehmet : alimentati
   - Précision : on ne passe à la case suivante que si le doigt est sorti de la case actuelle d'au moins 0,2 case (plus de zigzag sur les bords) ; prix affiché au-dessus du doigt ; case sous le doigt encadrée de blanc.
 - Joueur auto : locomotive en ~5 min à vitesse ×1 avec l'installation minimale (1 mine de chaque, 1 fonderie, 4 voies).
 
+## Nouvelle direction : « La Grande Ligne » (GDD en cours, rien de codé)
+- Factorio western sur téléphone vertical : une voie principale qui descend vers l'Ouest, bâtiments à 3 cases du rail max, voies d'évitement, chantier qui avance si on lui livre des rails, brouillard en dessous.
+- But final : le Clou d'or (jonction avec une compagnie rivale qui monte du Pacifique). Zones : plaines → désert → terres amérindiennes → montagnes → côte.
+- Couches plus tard, une à la fois : ouvriers (manger + dormir), recherche (dossiers livrés au Bureau des ingénieurs), cartes de décision (terres, prisonniers…, traitées sérieusement).
+- Prototype 0 = seulement les Plaines, 5 bâtiments (scierie, mine fer, mine charbon, forge, atelier de rails), trains auto de Mégasonique v2, but km 100. Pas d'ouvriers, recherche, décisions ni rival.
+- Mehmet veut qu'on lui explique les contraintes et qu'on lui dise non quand une idée a un coût caché.
+- GDD : https://claude.ai/artifact/CZNioPSnfaxBwQRyHMxzZs · planche d'ambiance : https://claude.ai/artifact/LgeUJanygoHZC9oSCshrEL
+
 ## Technique visée pour la version finale
 Godot 4 + GDScript, modèles Blender en .glb, PC Windows (GPU AMD), Git/GitHub.
