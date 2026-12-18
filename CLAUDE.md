@@ -28,8 +28,29 @@ Jeu de Mehmet, fait en vibe coding : Claude code, Mehmet teste et décide. Il ne
   - Palette : sable #DCC18B, bois sombre #2A1D14, rouille #B5532A, crème #FBF3E0.
   - Polices : Rye (titres) et Barlow Semi Condensed.
 
-## Prochaine étape : prototype 0
-Une seule zone, les Plaines, générée avec une graine fixe. 5 bâtiments : scierie, mine de fer, mine de charbon, forge, atelier de rails. Rails fabriqués à la main au début. Trains automatiques. But : km 100, avec un chrono. **Pas** d'ouvriers, de recherche, de bandits ni de rival. Puis on fait tester à 2-3 personnes sans rien expliquer.
+## Prototype 0 : fait (`grandeligne/index.html`, branche `grande-ligne`)
+Artifact pour le téléphone : https://claude.ai/artifact/AikxCduP7p7eJWZ137stJM
+
+Une seule zone, les Plaines, carte n°1869 générée avec une graine. 5 bâtiments + voie d'évitement. Rails à la main au début. Trains automatiques. But : km 100 avec un chrono et un record par carte. **Pas** d'ouvriers, de recherche, de bandits ni de rival.
+
+Choix faits en le codant :
+- **Pas de rails dessinés au doigt.** Chaque bâtiment se branche seul sur la Grande Ligne par un petit embranchement. La seule voie posée à la main est la voie d'évitement (4 cases, une boucle à droite).
+- **Bande de 3 cases :** une seule colonne de bâtiments 2×2 de chaque côté. On ne bâtit qu'entre le dépôt et le camp.
+- **Le camp du chantier sert aussi de magasin :** le bois et le fer livrés au camp vont dans le même stock que le dépôt. Sinon tout remontait au km 0.
+- **Le dépôt garde une réserve :** sous 20 fer ou 20 bois, il est servi en priorité, sinon on ne pouvait jamais acheter de 2ᵉ train.
+- **Conseils (ligne en haut), seulement s'ils sont faisables, dans cet ordre :** chaîne de base → mine épuisée → « refais une chaîne près du front » → voie d'évitement (panneaux rouges sur les trains arrêtés) → acheter un train ou un wagon.
+
+Technique des trains, vérifiée par tests :
+- Réservation **par tronçon entre deux gares** : les gares (bâtiments, camp, évitements) ont une place infinie, et un train ne part que si tout le tronçon jusqu'à la gare suivante est à lui.
+- Un train de 4 wagons tient pile dans une voie d'évitement : c'est pour ça que le maximum est de 4 wagons.
+- Poser ou retirer un évitement, ou faire avancer le camp, = un « gel » de ces cases. **Un seul gel à la fois**, sinon deux gels peuvent se bloquer (bug trouvé au test de torture).
+
+Tests (scripts Playwright, joueur automatique) :
+- Le bot qui suit les conseils finit en **15-18 min** (un humain : sans doute 20-25 min).
+- Torture : 40 cartes, des centaines de poses et retraits au hasard, 12 trains de 4 wagons → 0 collision, 0 blocage.
+
+## Prochaine étape : faire tester le prototype 0
+2-3 personnes, sans rien expliquer. On les regarde en silence, on reprend le téléphone après 10 min, on pose 3 questions. Bons signes : ils comprennent en 2 min, ils râlent quand on reprend le téléphone, Mehmet y rejoue sans que ce soit pour tester.
 
 ## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
 Le code peut être repris, c'est un seul fichier HTML5 canvas en JS pur :
