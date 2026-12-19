@@ -27,7 +27,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
 #frame{position:absolute;inset:0;border:4px solid var(--gold);box-shadow:inset 0 0 18px #e2b04a88;pointer-events:none}
 #frame[hidden]{display:none}
-#hint{position:absolute;left:52px;right:52px;top:max(6px,env(safe-area-inset-top));background:#FBF3E0f0;border:2px solid var(--line);border-radius:12px;padding:7px 11px;font-size:15px;font-weight:600;line-height:1.25;pointer-events:none;box-shadow:0 3px 0 #2a1d1422}
+#hint{position:absolute;left:52px;right:52px;top:max(6px,env(safe-area-inset-top));background:rgba(251,243,224,.2);border:0;border-radius:12px;padding:7px 11px;font-size:15px;font-weight:700;line-height:1.25;pointer-events:none;color:#2A1D14;text-shadow:0 0 2px #FBF3E0,0 0 4px #FBF3E0,0 0 7px #FBF3E0}
 #hint[hidden]{display:none}#hint.new{animation:hin .35s ease-out}@keyframes hin{from{transform:translateY(-6px);opacity:.3}}
 #banner{position:absolute;left:52px;right:52px;top:max(6px,env(safe-area-inset-top));background:var(--wood);color:#F4E4BC;border-radius:12px;padding:6px 6px 6px 12px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;line-height:1.2}
 #banner[hidden]{display:none}#banner span{flex:1}
@@ -776,7 +776,7 @@ function buyWagon(T){
 function buySmall(){
   if(!canPay(C_SMALL)){toast(missTxt(C_SMALL)+'.');snd('no');return null;}
   pay(C_SMALL);const T=newTrain(S,'small');S.trains.push(T);snd('build');jlog('t+');
-  sel={k:'t',id:T.id};closeSheet();updSelbar();goTo(minCam());
+  sel={k:'t',id:T.id};closeSheet();updSelbar();goTo(depCam());
   toast(tName(T)+' est au dépôt. Touche un bâtiment pour l’y envoyer.');S.f.small=1;return T;
 }
 function startRes(k){
@@ -989,7 +989,7 @@ function begin(s){
   RIV=new Set(S.rivers);
   netBuild();groundChunks.clear();placing=null;routing=null;FX.length=0;
   sel={k:'t',id:mainT().id};
-  camY=minCam();vel=0;closeSheet();updSelbar();lastHint='';
+  camY=depCam();vel=0;closeSheet();updSelbar();lastHint='';
 }
 
 /* =================== rendu =================== */
@@ -999,7 +999,8 @@ const K=.8,ZF=.5,CH=16;
 const X=x=>(x-7.5)*ts+W/2,Y=(y,z)=>(y-camY)*th+H/2-(z||0)*ts*ZF;
 const groundChunks=new Map();
 function resize(){const r=cvs.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);W=Math.max(100,r.width);H=Math.max(100,r.height);cvs.width=Math.round(W*DPR);cvs.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);ts=W/13.6;th=ts*K;groundChunks.clear();if(S)clampCam();}
-const minCam=()=>H/2/th-2.2;
+/* On peut monter 6 rangées au-dessus du dépôt, pour le voir sous les conseils. */
+const minCam=()=>H/2/th-8.2,depCam=()=>H/2/th-4.6;
 function maxCam(){return Math.max(minCam(),S.R+FOG+2-H/2/th);}
 function clampCam(){camY=clamp(camY,minCam(),maxCam());}
 function dirtyGround(d){for(const t of d.tiles)groundChunks.delete(Math.floor(rowOf(t)/CH));}
@@ -1197,7 +1198,7 @@ function goalPt(g){
 function render(){
   ctx.clearRect(0,0,W,H);if(!S)return;
   const top=Math.floor(camY-H/2/th)-1,bot=Math.ceil(camY+H/2/th)+1;
-  for(let ci=Math.max(0,Math.floor(top/CH));ci*CH<=bot;ci++){const c=chunk(ci);ctx.drawImage(c,0,Math.round(Y(ci*CH)),W,CH*th);}
+  for(let ci=Math.floor(top/CH);ci*CH<=bot;ci++){const c=chunk(ci);ctx.drawImage(c,0,Math.round(Y(ci*CH)),W,CH*th);}
   drawRails(top,bot);drawQuais(top,bot);
   const sT=selTrain();
   if(sT&&sT.mv){const m=sT.mv,pts=[];const hd=m.legs[m.li].d>0?sT.trail[sT.trail.length-1]:sT.trail[0];pts.push(unkey(hd));for(let i=m.li;i<m.legs.length;i++){const L=m.legs[i];for(let j=i===m.li?m.k:0;j<L.path.length;j++)pts.push(unkey(L.path[j]));}
@@ -1582,7 +1583,7 @@ document.addEventListener('click',e=>{
   else if(a==='sbmin'){sbMin=!sbMin;try{localStorage.setItem('grandeligne-sbmin',sbMin?'1':'0');}catch(e){}updSelbar();}
   else if(a==='rok')okRoute();
   else if(a==='rback'){if(routing){routing.st.pop();updSelbar();}}
-  else if(a==='see'){if(T){jlog('menu','train '+tn(T));closeSheet();sel={k:'t',id:T.id};const c=carsOf(T)[0];goTo(c?c.y:minCam());updSelbar();}}
+  else if(a==='see'){if(T){jlog('menu','train '+tn(T));closeSheet();sel={k:'t',id:T.id};const c=carsOf(T)[0];goTo(c?c.y:depCam());updSelbar();}}
   else if(a==='rep'){if(T)repeat(T);updSelbar();}
   else if(a==='resume'){if(T)repeat(T,1);updSelbar();}
   else if(a==='drive'){if(T)drive(T);updSelbar();}
@@ -1607,7 +1608,7 @@ document.addEventListener('click',e=>{
 });
 $('#bBatir').onclick=()=>{ensureAudio();if(sheetK==='batir')closeSheet();else openSheet('batir');};
 $('#bTrains').onclick=()=>{ensureAudio();if(sheetK==='trains')closeSheet();else openSheet('trains');};
-$('#bGo').onclick=()=>{ensureAudio();closeSheet();const C=camp();const near=Math.abs(camY-(C.y+1))<H/th*.35;goTo(near?minCam():C.y+1);};
+$('#bGo').onclick=()=>{ensureAudio();closeSheet();const C=camp();const near=Math.abs(camY-(C.y+1))<H/th*.35;goTo(near?depCam():C.y+1);};
 $('#radar').onclick=()=>goTo(camp().y+1);
 $('#bFull').onclick=()=>{
   const d=document,e=d.documentElement,no=()=>toast('Le plein écran est bloqué ici. Ouvre le jeu dans le navigateur (Chrome), puis réessaie.');

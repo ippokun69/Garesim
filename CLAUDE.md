@@ -200,6 +200,8 @@ Mehmet a validé 6 points ; j'en ai ajouté un 7e, petit.
   - le menu du bas (feuille) a une croix ✕.
   - Résultat : 21,5 rangées visibles au-dessus du panneau du train au lieu de 15,4 (+40 %) sur un iPhone 13.
 - **Panneau du train repliable** (Mehmet : oui, et « les boutons pour l'envoyer quelque part, c'est nul en vrai »). Les boutons « Aller à » sont retirés du panneau ; ils restent seulement pendant « Tracer ». Replié (par défaut, mémorisé) : nom + wagons, 97 px, 24,5 rangées visibles. Déplié (toucher le nom) : + état, nombre de wagons, trajet noté.
+- **Conseils transparents** (demande de Mehmet : fond à 20 % d'opacité, car ils cachaient le dépôt). Texte gras avec un halo clair pour rester lisible.
+- **On peut monter 6 rangées au-dessus du dépôt** (`minCam`), pour le voir sous les conseils. La vue « Dépôt » (début de partie, bouton Dépôt) le place juste sous les conseils (`depCam`). Le sol est peint aussi au-dessus du dépôt (rangées négatives).
 - **Bouton Plein écran** : Fullscreen API, puis verrouillage en portrait si possible. Mehmet a un téléphone Android (il installait des APK). Dans l'appli Claude, le cadre de l'artifact peut refuser le plein écran : un message propose alors d'ouvrir le jeu dans Chrome. Pas vérifié sur un vrai téléphone.
 
 ## Prochaine étape (proposée à Mehmet, pas encore tranchée)
