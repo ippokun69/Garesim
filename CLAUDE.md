@@ -296,6 +296,15 @@ Artifact : https://claude.ai/artifact/T5qFLqsRjgHy8hAnRtq33W (slug d33a504d-67f2
 - **Rendu** (`drawTracks`) : traverses puis rails, comme la grande ligne ; virages arrondis (quart d'ellipse) quand une case a 2 liaisons perpendiculaires ; butoir rouge au bout d'une voie.
 - **Quai** (remplace la gare) : 1 case de large, 3 de long, posé le long de la grande ligne (colonne 15 ou 17). Les petits trains déposent du côté extérieur, le train principal charge de l'autre. 6 bois.
 
+**Retour de Mehmet n°2 : « un gros travail sur l'ergonomie, un système de navigation et de menus simple, qui peut accueillir les nouveautés ».** Fait :
+- **Barre du haut** fine (`#topbar`) : bois, fer, charbon au dépôt, km, menu ☰. Le plein écran est passé dans le menu.
+- **Barre d'outils en bas** (`#dock`), 3 boutons au pouce : Construire, Voies (entre directement dans le tracé), Trains.
+- **Catalogue « Construire » par familles** (Extraction, Fabrication, Logistique), avec icône, prix et une phrase. Les cartes trop chères sont grisées. Pour ajouter un bâtiment plus tard : une entrée dans `BT` avec `cat`, et une icône dans `cardIcon`. Une nouvelle famille (Énergie…) apparaît d'elle-même.
+- **Mini-carte verticale** sur le bord droit (`#minimap`, `drawMini`) : la ligne du dépôt au chantier, les bâtiments à gauche ou à droite, les trains, et le cadre de ce qu'on voit. Toucher ou glisser dessus = y aller. Elle s'arrête au-dessus du panneau du bas.
+- **Onglets ‹ › sur les bords** pour changer de côté (le glissement marche toujours). Tuiles un peu plus grandes (`ts=W/12.4`) pour la précision.
+- **Ramassage à la main** (Mehmet : « si je me loupe au début, sans bois, la partie est morte ») : rester appuyé sur une forêt ou un gisement libre. Un anneau se remplit au-dessus du doigt, et ça va **au dépôt** : forêt → bois (0,5 s), charbon → charbon (1 s), minerai → fer (1,6 s). Conseil quand le bois manque.
+- Question de Mehmet en attente de sa réponse : laisser le train principal aller sur les voies secondaires ?
+
 **Tests (Playwright, iPhone 13)** : gestes réels (glisser pour changer de côté, poser une foreuse avec sa zone, tracer une voie au doigt, poser un petit train, tracer sa tournée) ; une usine complète (2 foreuses → fabricateur « Fer » → gare) tourne seule ; train principal gare → chantier, le chantier avance ; sauvegarde et rechargement. Aucune erreur.
 
 **Pas encore fait / à voir avec Mehmet** : équilibre (rien de réglé), esquive entre petits trains, énergie, acier et ponts, journal complet, et les sources séparées (`patch/p2-*.js` dans le scratchpad, assemblées en un seul fichier).
