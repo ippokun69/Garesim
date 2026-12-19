@@ -60,10 +60,10 @@ Choix faits en le codant :
 - **Bande de 5 cases** de chaque côté (colonnes 2 à 12, grande ligne en colonne 7). Deux colonnes de bâtiments 2×2 par côté.
 - **Un bâtiment a besoin d'un quai :** une case de grande ligne ou de voie droite juste à côté. Un gisement loin du rail se sert donc avec un **tiroir** posé devant.
 - **Conduite : toucher un arrêt** (bâtiment, camp, dépôt, voie, case de ligne). Le train choisi y va par le chemin le plus court.
-- **Wagons mixtes à cadenas :** une marchandise va dans un seul wagon libre (sinon une mine remplit tout). Un wagon cadenassé ne charge que sa marchandise. **Le cadenas ne joue qu'au chargement** : on décharge partout où c'est accepté (sinon le stock du dépôt mourait de faim). C'est le levier d'optimisation.
+- **Wagons mixtes** (version 1.1, voir plus bas). On décharge partout où la marchandise est acceptée.
 - **Répéter / Conduire / Reprendre :** « Répéter » rejoue la plus petite boucle du journal d'arrêts. « Conduire » reprend la main en gardant le trajet, « Reprendre » le relance.
 - **Charbon avec filet :** le tender se remplit aux arrêts (stock, mine de charbon, ou ses propres wagons de charbon sous 34 %). Tender vide = train lent (0,8 au lieu de 3), jamais bloqué.
-- **Les mines et les voies coûtent seulement du bois.** Sinon : pas de charbon → pas de fer → pas de mine = blocage au démarrage.
+- **Les mines coûtent seulement du bois.** Sinon : pas de charbon → pas de fer → pas de mine = blocage au démarrage.
 - **Un wagon acheté s'attache au dépôt ou au camp** (le trajet automatique ne remonte jamais au dépôt).
 - **Petit train :** 12 fer + 8 bois, 2 wagons au plus, brûle moitié moins. Train principal : 6 wagons au plus.
 - **Voies :** on tire du doigt depuis la grande ligne, de côté puis le long. Si on revient sur la ligne, c'est un évitement. Un simple toucher pose un tiroir de 4 cases. Ensuite on règle avec ◀ ▶ − + et on valide ✓.
@@ -78,8 +78,35 @@ Tests (scripts Playwright dans le scratchpad, `p1/`) :
 - Torture (6 cartes, 5 petits trains aux trajets au hasard, voies posées et retirées au hasard) : 0 collision, 0 erreur de réservation. Il reste des blocages créés par le joueur (ex. un trajet dont tous les arrêts sont au même endroit).
 - Face à face : évitement 20 s, tiroir 33 s. Interface tactile (iPhone 13) OK. Sauvegarde puis rechargement OK. 0,07 ms par pas de simulation.
 
-## Prochaine étape : faire tester le prototype 1
-2-3 personnes, sans rien expliquer. On les regarde en silence, on reprend le téléphone après 10 min, on pose 3 questions. Bons signes : ils comprennent en 2 min, ils râlent quand on reprend le téléphone, Mehmet y rejoue sans que ce soit pour tester. À surveiller : comprend-on les cadenas ? et « Répéter » ? Les blocages face à face énervent-ils ou donnent-ils envie de poser un évitement ?
+### Version 1.1 (après la 1re partie de Mehmet)
+Sa 1re partie : km 100 en 33:40, 2 trains, 8 bâtiments, 2 voies. Ses retours :
+- les voies sont trop limitées (formes + geste au doigt), et elles devraient coûter des rails ;
+- il n'a trouvé ni « Répéter » ni les cadenas ;
+- **trop de ressources en quantité.** Le bot le confirme : 156 fer inutilisés à la fin, alors que le bois manque tout le temps ;
+- il ne comprenait pas qu'un 2ᵉ wagon refuse la même marchandise. Selon lui, des wagons dédiés à une marchandise viendront plus tard, avec la recherche.
+
+Changements :
+- **Plus de cadenas.** À la main, les wagons se remplissent librement, plusieurs wagons avec la même marchandise. En automatique, le train **attribue ses wagons** : un par marchandise de son trajet (une marchandise compte si un arrêt la produit et qu'un autre arrêt du trajet la prend), puis les wagons en plus vont aux rails, puis au charbon. Un wagon vide montre sa marchandise en grisé. S'il manque des wagons, le conseil le dit.
+- **En automatique, on ne charge pas ce que personne sur le trajet ne peut prendre** (stock plein, usine pleine). Sinon un wagon reste bouché pour toujours.
+- **Bouton « Vider »** (la cargaison est perdue). Il apparaît si le train est plein, à l'arrêt, sans échange depuis 4 s, ou si personne ne veut sa cargaison (avec un conseil). Raison : à la main, un train garé à une mine remplit tous ses wagons de minerai, la forge est pleine sans charbon, et il n'y a plus de place pour le charbon = blocage total.
+- **Les voies se paient en rails :** 1 par case + 1 par aiguillage. On prend d'abord les rails du chantier, puis ceux du dépôt. Le chantier pose ses rails tout de suite, donc en pratique on **fabrique les rails au dépôt** (2 fer + 2 bois → 4 rails), et les messages le disent.
+- **Économie plus serrée :**
+  - la forge donne 1 fer (au lieu de 2) toutes les 1,6 s ;
+  - les gisements font 200 (au lieu de 300) ;
+  - départ avec 34 bois, 22 fer, 12 charbon ;
+  - **la 1re scierie est offerte**, pour qu'on ne puisse pas se bloquer sans bois.
+- **Carte :** un gisement de fer et un de charbon **collés au rail** au moins toutes les 30 lignes (vérifié sur 300 cartes). Sinon : mine épuisée → tiroir → rails → fer → charbon = blocage (le bot l'a trouvé).
+- Les records repartent à zéro (`grandeligne-p1b-rec`), car la carte et les règles ont changé. La sauvegarde passe en v:3.
+
+Tests 1.1 :
+- **Bot : 10 cartes, 16 à 24 min (vers 19 min en général).** Les stocks restent bas : 0 à 46 fer au lieu de 156.
+- Le bot conduit maintenant à la main comme un joueur raisonnable jusqu'à 5 wagons : livrer ce qu'il porte, sinon aller chercher ce qui manque. Il fait aussi des allers-retours bois et fer, fabrique des rails pour les tiroirs et vide ses wagons si besoin.
+- Torture : 0 collision, 0 erreur. Sauvegarde puis rechargement OK.
+
+## Prochaine étape (proposée à Mehmet, pas encore tranchée)
+1. Il teste la 1.1.
+2. **Les voies plus libres.** C'est son 1er reproche, et ça revient depuis 3 prototypes. Il doit d'abord dessiner sur une capture ce qu'il voulait faire. Contrainte : le réseau « monotone » (chaque pas change de ligne) garantit l'absence de blocage ; des formes libres = réécrire le cœur des trains. Garder le pilier « une seule grande ligne ».
+3. **Remplacer « Répéter » par un tracé de trajet** : on touche les arrêts 1, 2, 3 sur la carte, on valide. Je le recommande : plus visible, et c'est la planification qui est amusante (comme Mini Metro).
 
 ## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
 Le code peut être repris, c'est un seul fichier HTML5 canvas en JS pur :

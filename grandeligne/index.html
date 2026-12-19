@@ -53,8 +53,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .sbs .g{color:var(--soft)}
 .wg{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
 .wc{height:34px;min-width:46px;border-radius:9px;background:var(--paper);border:2px solid var(--line);display:inline-flex;align-items:center;justify-content:center;gap:3px;padding:0 6px;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+.wc .pl{opacity:.4;display:inline-flex}
 .wc svg{width:17px;height:17px;flex:none}
-.wc.lk{border-color:var(--rust);background:#F5DCC6}
 .wc .li{width:11px;height:11px;color:var(--rust)}
 .wc.pend{opacity:.55;border-style:dashed}
 .fuel{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-size:13px;font-weight:700;color:var(--soft)}
@@ -158,8 +158,8 @@ const sstep=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const LINE=7,B0=2,B1=12,ROW0=12,GOAL=100,ROWS=ROW0+GOAL+14,FOG=8,COLS=15,DEP0=-8;
 const VMAX=3,VSLOW=.8,ACC=3,WCAP=10,TENDER=30,XFER=.06,REVC=4;
 const KIND={main:{n:'Train principal',w0:2,maxW:6,burn:.15},small:{n:'Petit train',w0:1,maxW:2,burn:.08}};
-const LAY=2.5,RPK=2,LEAD=6,MOVEAT=4,CAMPCAP=60,INCAP=24,OUTCAP=30,STORECAP=300,DEPAMT=300;
-const SEED0=1869,SAVE='grandeligne-p1',REC='grandeligne-p1-rec';
+const LAY=2.5,RPK=2,LEAD=6,MOVEAT=4,CAMPCAP=60,INCAP=24,OUTCAP=30,STORECAP=300,DEPAMT=200;
+const SEED0=1869,SAVE='grandeligne-p1',REC='grandeligne-p1b-rec';
 const ITEMS={bois:{n:'bois'},minerai:{n:'minerai'},charbon:{n:'charbon'},fer:{n:'fer'},rails:{n:'rails'}};
 const ITL=['bois','minerai','charbon','fer','rails'];
 const du=it=>it==='rails'?'des rails':'du '+it;
@@ -167,11 +167,11 @@ const BT={
   scierie:{n:'Scierie',cost:{bois:6},out:'bois',rate:.55,dep:'foret'},
   mineF:{n:'Mine de fer',cost:{bois:10},out:'minerai',rate:.5,dep:'fer'},
   mineC:{n:'Mine de charbon',cost:{bois:10},out:'charbon',rate:.5,dep:'charbon'},
-  forge:{n:'Forge',cost:{bois:12,fer:6},inp:['minerai','charbon'],out:'fer',outN:2,cycle:2.4},
+  forge:{n:'Forge',cost:{bois:12,fer:6},inp:['minerai','charbon'],out:'fer',outN:1,cycle:1.6},
   atelier:{n:'Atelier de rails',cost:{bois:12,fer:8},inp:['fer','bois'],out:'rails',outN:2,cycle:2},
 };
 const ORDER=['scierie','mineF','mineC','forge','atelier'];
-const BDESC={scierie:'sur une forêt',mineF:'sur du fer',mineC:'sur du charbon',forge:'minerai + charbon → 2 fer',atelier:'fer + bois → 2 rails'};
+const BDESC={scierie:'sur une forêt',mineF:'sur du fer',mineC:'sur du charbon',forge:'minerai + charbon → fer',atelier:'fer + bois → 2 rails'};
 const C_SMALL={fer:12,bois:8},C_WAGON={fer:5,bois:3},C_CRAFT={fer:2,bois:2},CRAFT_N=4,CRAFT_T=4;
 const DEPNAME={fer:'gisement de fer',charbon:'gisement de charbon',foret:'forêt'};
 
@@ -197,12 +197,18 @@ function gen(seed){
   for(let a=0;a<40&&!blob('foret',sxN(s1),4.6+r()*1.2,2.1,1);a++);
   for(let a=0;a<40&&!blob('fer',sxN(-s1),5.4+r()*1.6,1.6,1);a++);
   for(let a=0;a<40&&!blob('charbon',sxN(s1),8.8+r()*.8,1.6,1);a++);
+  /* Garantie : un gisement de fer et un de charbon collés au rail au moins toutes les 30 lignes environ.
+     Sinon une mine épuisée peut demander une voie tiroir, donc des rails, donc du fer, donc du charbon : blocage. */
   const last={fer:7,charbon:9};let y=ROW0+6;
   while(y<ROWS-5){
-    const k=y-last.fer>28?'fer':y-last.charbon>28?'charbon':(r()<.38?'foret':r()<.5?'fer':'charbon');
+    for(const kf of['fer','charbon'])if(y-last[kf]>16){
+      let ok=false;for(let a=0;a<30&&!ok;a++)ok=blob(kf,sxN(r()<.5?-1:1),y+r()*3,1.6,1);
+      if(ok)last[kf]=y;
+    }
+    const k=r()<.38?'foret':r()<.5?'fer':'charbon';
     const s=r()<.5?-1:1,nr=r()<.55;
-    if(blob(k,(nr?sxN:sxF)(s),y+r()*2,k==='foret'?2.1:1.6,nr)&&k!=='foret')last[k]=y;
-    if(r()<.65){const k2=k==='foret'?(r()<.5?'fer':'charbon'):'foret',n2=r()<.5;if(blob(k2,(n2?sxN:sxF)(-s),y+2+r()*3,k2==='foret'?2.1:1.6,n2)&&k2!=='foret')last[k2]=y;}
+    if(blob(k,(nr?sxN:sxF)(s),y+r()*2,k==='foret'?2.1:1.6,nr)&&nr&&k!=='foret')last[k]=y;
+    if(r()<.65){const k2=k==='foret'?(r()<.5?'fer':'charbon'):'foret',n2=r()<.5;if(blob(k2,(n2?sxN:sxF)(-s),y+2+r()*3,k2==='foret'?2.1:1.6,n2)&&n2&&k2!=='foret')last[k2]=y;}
     y+=8+Math.floor(r()*6);
   }
   return{deps,rivers};
@@ -217,15 +223,15 @@ const tById=id=>S.trains.find(t=>t.id===id);
 function depotTrail(W){const o=[];for(let r=2-W;r<=2;r++)o.push(key(7,r));return o;}
 function newTrain(s,kind){
   const K=KIND[kind],n=kind==='main'?0:(s.nSmall=(s.nSmall||0)+1);
-  return{id:s.nextId++,kind,n,wag:Array.from({length:K.w0},()=>({it:null,n:0,lock:null})),pendW:0,tender:TENDER,inDepot:true,trail:depotTrail(K.w0),locoTop:false,
+  return{id:s.nextId++,kind,n,wag:Array.from({length:K.w0},()=>({it:null,n:0})),pendW:0,tender:TENDER,inDepot:true,trail:depotTrail(K.w0),locoTop:false,
     mode:'man',route:[],ri:0,log:[],tgt:null,mv:null,st:'park',retry:0,wt:0,dwell:0,xq:0,xNew:{},idleX:0,dodge:null,dodgeCD:0,blkBy:null,unreach:0};
 }
 function fresh(seed){
   const g=gen(seed);
-  const s={v:2,seed,t:0,speed:1,R:ROW0,stock:{bois:52,fer:34,charbon:20,rails:0},deps:g.deps,rivers:g.rivers,b:[],tk:[],trains:[],nextId:1,craft:{q:0,p:0},done:0,RES:[],f:{}};
+  const s={v:3,seed,t:0,speed:1,R:ROW0,stock:{bois:34,fer:22,charbon:12,rails:0},deps:g.deps,rivers:g.rivers,b:[],tk:[],trains:[],nextId:1,craft:{q:0,p:0},done:0,RES:[],f:{}};
   s.b.push({id:s.nextId++,type:'depot',x:6,y:0,w:3,h:3,buf:{}});
   s.b.push({id:s.nextId++,type:'camp',x:7,y:ROW0-1,w:1,h:2,buf:{rails:8},prog:0,lay:0});
-  const T=newTrain(s,'main');T.wag[0]={it:'rails',n:10,lock:null};s.trains.push(T);
+  const T=newTrain(s,'main');T.wag[0]={it:'rails',n:10};s.trains.push(T);
   return s;
 }
 function trackTiles(t){
@@ -400,11 +406,11 @@ function maybeDodge(T){
 /* Un wagon acheté s'attache au dépôt, ou au chantier si la case derrière le train est libre. */
 function attachW(T){
   if(!T.pendW||T.mv)return;
-  if(T.inDepot){for(;T.pendW>0;T.pendW--)T.wag.push({it:null,n:0,lock:null});T.trail=depotTrail(T.wag.length);}
+  if(T.inDepot){for(;T.pendW>0;T.pendW--)T.wag.push({it:null,n:0});T.trail=depotTrail(T.wag.length);}
   else{
     const C=camp(),Q=QB.get(C.id)||[];if(!T.trail.some(k=>Q.includes(k)))return;
     let n=0;
-    while(T.pendW>0){const e=T.trail[0],up=(ADJ.get(e)||[]).filter(m=>rowOf(m)===rowOf(e)-1&&rowOf(m)>2&&!RES.has(m)&&!(TT.has(m)&&TBYID.get(TT.get(m)).del));if(!up.length)break;const m=up.find(k=>colOf(k)===7)||up[0];T.trail.unshift(m);RES.set(m,T.id);T.wag.push({it:null,n:0,lock:null});T.pendW--;n++;}
+    while(T.pendW>0){const e=T.trail[0],up=(ADJ.get(e)||[]).filter(m=>rowOf(m)===rowOf(e)-1&&rowOf(m)>2&&!RES.has(m)&&!(TT.has(m)&&TBYID.get(TT.get(m)).del));if(!up.length)break;const m=up.find(k=>colOf(k)===7)||up[0];T.trail.unshift(m);RES.set(m,T.id);T.wag.push({it:null,n:0});T.pendW--;n++;}
     if(!n)return;
   }
   toast(tName(T)+' : '+T.wag.length+' wagons.');
@@ -427,13 +433,44 @@ function outOf(b){if(b.type==='depot')return'rails';const t=BT[b.type];return t&
 function availOut(b,it){return b.type==='depot'?(S.stock.rails||0):(b.buf[it]||0);}
 function put(b,it){if(isStoreB(b)&&it!=='rails')S.stock[it]=(S.stock[it]||0)+1;else b.buf[it]=(b.buf[it]||0)+1;}
 function takeOut(b,it){if(b.type==='depot')S.stock.rails--;else b.buf[it]--;}
-/* Un wagon réservé (cadenas) ne prend que sa marchandise. Sans réservation pour elle,
-   une marchandise va dans UN seul wagon libre : le train garde de la place pour le reste. */
-function pickWagon(T,it){
-  if(T.wag.some(w=>w.lock===it))return T.wag.find(w=>w.lock===it&&w.n<WCAP&&(!w.n||w.it===it))||null;
-  const h=T.wag.find(w=>!w.lock&&w.it===it&&w.n>0);if(h)return h.n<WCAP?h:null;
-  return T.wag.find(w=>!w.lock&&!w.n)||null;
+/* Un wagon porte une seule marchandise, mais plusieurs wagons peuvent porter la même.
+   Conduit à la main : les wagons se remplissent librement.
+   Sur un trajet automatique : chaque marchandise chargée sur le trajet reçoit ses wagons
+   (wagon 1 → la 1re, wagon 2 → la 2e…, puis on recommence). Sinon la mine de fer remplit tout
+   et la forge n'a jamais de charbon. */
+function routeBs(T){
+  if(T.mode!=='auto'||!T.route.length)return null;
+  const sig=T.route.map(g=>g.t+(g.id||'')).join();
+  if(T._riS!==sig){T._riS=sig;T._rb=T.route.map(g=>g.t==='depot'?depot():g.t==='b'?BYID.get(g.id):null).filter(Boolean);}
+  return T._rb;
 }
+/* Les marchandises du trajet : celles qu'un arrêt produit ET qu'un autre arrêt du trajet prend. */
+function takesT(b,it){if(isStoreB(b))return it==='rails'?b.type==='camp':it==='bois'||it==='fer'||it==='charbon';const t=BT[b.type];return!!(t&&t.inp&&t.inp.includes(it));}
+function routeItems(T){const L=routeBs(T);if(!L)return[];const o=[];for(const b of L){const it=outOf(b);if(it&&!o.includes(it)&&L.some(c=>c!==b&&takesT(c,it)))o.push(it);}return o;}
+/* Un wagon par marchandise du trajet ; les wagons en plus vont d'abord aux rails (2 par km), puis au charbon (la forge et le tender). */
+const XPRI=['rails','charbon','minerai','bois','fer'];
+function wagPlan(T){const R=routeItems(T);if(R.length<2)return null;const X=XPRI.filter(i=>R.includes(i));return T.wag.map((w,i)=>i<R.length?R[i]:X[(i-R.length)%X.length]);}
+/* On ne charge pas une marchandise que personne sur le trajet ne peut prendre (stock plein, usine pleine). */
+function routeWants(T,it){const L=routeBs(T);if(!L||!L.length)return true;return L.some(b=>accepts(b,it));}
+function pickWagon(T,it){
+  const P=wagPlan(T),ok=i=>!P||P[i]===it;
+  const h=T.wag.find((w,i)=>ok(i)&&w.it===it&&w.n>0&&w.n<WCAP);if(h)return h;
+  return T.wag.find((w,i)=>ok(i)&&!w.n)||null;
+}
+function canLoad(T,it){return routeWants(T,it)?pickWagon(T,it):null;}
+/* Cargaison coincée : le train est plein et personne sur la carte ne veut ce qu'il porte (forge pleine faute de charbon…).
+   Sans place libre, il ne peut plus rien chercher : « Vider » jette la cargaison. */
+function stuckCargo(T){
+  if(T.mv||T.wag.some(w=>!w.n)||(T.stk||0)<6)return null;
+  return stuckNow(T);
+}
+function stuckNow(T){
+  if(T.mv||T.wag.some(w=>!w.n))return null;
+  const its=[...new Set(T.wag.map(w=>w.it))];
+  return its.every(it=>!S.b.some(b=>accepts(b,it)))?its:null;
+}
+function dump(T){let n=0;for(const w of T.wag){n+=w.n;w.n=0;w.it=null;}snd('no');toast(tName(T)+' a jeté '+n+' marchandises.');}
+function missingW(T){const R=routeItems(T);return R.length>T.wag.length?R.slice(T.wag.length):null;}
 function xferStep(T,stops){
   if(T.tender<=TENDER-1){
     for(const b of stops){
@@ -443,10 +480,10 @@ function xferStep(T,stops){
     if(T.tender<TENDER*.34){const w=T.wag.find(w=>w.it==='charbon'&&w.n>0);if(w){w.n--;if(!w.n)w.it=null;T.tender=Math.min(TENDER,T.tender+1);return'f';}}
   }
   for(const w of T.wag){if(!w.n)continue;for(const b of stops)if(accepts(b,w.it)){const it=w.it;put(b,it);w.n--;if(!w.n)w.it=null;noteX(b,it,1);if(b.type==='camp'&&it==='rails')S.f.del1=1;return'u';}}
-  for(const b of stops){const it=outOf(b);if(!it||availOut(b,it)<1)continue;const w=pickWagon(T,it);if(w){takeOut(b,it);w.it=it;w.n++;noteX(b,it,-1);return'l';}}
+  for(const b of stops){const it=outOf(b);if(!it||availOut(b,it)<1)continue;const w=canLoad(T,it);if(w){takeOut(b,it);w.it=it;w.n++;noteX(b,it,-1);return'l';}}
   return null;
 }
-function canMore(T,stops){for(const b of stops){const it=outOf(b);if(it&&pickWagon(T,it))return true;}return false;}
+function canMore(T,stops){for(const b of stops){const it=outOf(b);if(it&&canLoad(T,it))return true;}return false;}
 function exchange(T,dt){
   const st=stopsAt(T);if(!st.length){T.idleX+=dt;return;}
   T.xq+=dt;let did=false;
@@ -507,11 +544,15 @@ function onKm(){
 function tickTracks(){let ch=false;for(let i=S.tk.length-1;i>=0;i--){const t=S.tk[i];if(!t.del)continue;const tt=trackTiles(t);if([...tt.str,...tt.con].some(k=>RES.has(k)))continue;S.tk.splice(i,1);ch=true;}if(ch)netBuild();}
 
 /* =================== construction =================== */
-const canPay=c=>Object.entries(c).every(([k,v])=>(S.stock[k]||0)>=v);
-const pay=c=>{for(const[k,v]of Object.entries(c))S.stock[k]-=v;};
+const railsAvail=()=>(camp().buf.rails||0)+(S.stock.rails||0);
+const have=k=>k==='rails'?railsAvail():(S.stock[k]||0);
+const canPay=c=>Object.entries(c).every(([k,v])=>have(k)>=v);
+const pay=c=>{for(const[k,v]of Object.entries(c)){if(k==='rails'){const C=camp(),a=Math.min(v,C.buf.rails||0);C.buf.rails=(C.buf.rails||0)-a;S.stock.rails-=v-a;}else S.stock[k]-=v;}};
+/* La première scierie est offerte : sans bois ni scierie, on serait bloqué pour toujours. */
+const bCost=t=>t==='scierie'&&!S.b.some(b=>b.type==='scierie')?{}:BT[t].cost;
 const costTxt=c=>Object.entries(c).map(([k,v])=>v+' '+ITEMS[k].n).join(' · ');
-function missTxt(c){const m=Object.entries(c).filter(([k,v])=>(S.stock[k]||0)<v).map(([k,v])=>Math.ceil(v-(S.stock[k]||0))+' '+ITEMS[k].n);return m.length?'Il manque '+m.join(' et '):'';}
-function refund(c,f){for(const[k,v]of Object.entries(c))S.stock[k]+=Math.floor(v*f);}
+function missTxt(c){const m=Object.entries(c).filter(([k,v])=>have(k)<v).map(([k,v])=>Math.ceil(v-have(k))+' '+ITEMS[k].n+(k==='rails'?' : fabrique-les au dépôt (« Bâtir », en bas)':''));return m.length?'Il manque '+m.join(' et '):'';}
+function refund(c,f){for(const[k,v]of Object.entries(c)){if(k==='rails'){const C=camp();C.buf.rails=(C.buf.rails||0)+Math.floor(v*f);}else S.stock[k]+=Math.floor(v*f);}}
 function spot2(type,bx,by,free){
   const C=camp(),t=BT[type],o={k:'b',type,bx,by,ok:false},bad=r=>(o.reason=r,o);
   if(bx<B0||bx+1>B1||bx===6||bx===7)return bad('Pas sur le rail.');
@@ -530,7 +571,7 @@ function spot2(type,bx,by,free){
   const q=[];for(const c of[bx-1,bx+2])for(const r of[by,by+1]){const k=key(c,r);if(isQuai(k))q.push(k);}
   if(!q.length&&!free)return bad('Colle-la au rail ou à une voie tiroir.');
   o.q=q;o.geo=true;
-  if(!canPay(t.cost))return bad(missTxt(t.cost)+'.');
+  const cs=bCost(type);if(!canPay(cs))return bad(missTxt(cs)+'.');
   o.ok=true;return o;
 }
 function spotAt(type,tx,ty){
@@ -560,7 +601,8 @@ function findTrackFor(type,near,minY){
   }
   return best;
 }
-function trackCost(tt){return{bois:tt.path.length+2*tt.sw.length};}
+/* Une voie se paie en rails : une case = un rail, un aiguillage = un rail de plus. */
+function trackCost(tt){return{rails:tt.path.length+tt.sw.length};}
 function spotTrack(t){
   const o={k:'trk',t,ok:false,geo:false},C=camp(),bad=r=>(o.reason=r,o);
   if(t.c<B0||t.c>B1||t.c===7)return bad('Choisis une colonne à côté du rail.');
@@ -588,13 +630,13 @@ function findTrackSpot(near){
 function build(o){
   if(!o||!o.ok)return null;
   if(o.k==='trk'){pay(o.cost);const t={id:S.nextId++,c:o.t.c,a:o.t.a,b:o.t.b,top:o.t.top?1:0,bot:o.t.bot?1:0,del:0,born:S.t};S.tk.push(t);netBuild();snd('build');return t;}
-  const t=BT[o.type];pay(t.cost);
-  const b={id:S.nextId++,type:o.type,x:o.bx,y:o.by,w:2,h:2,buf:{},prog:0,dep:o.dep,born:S.t,st2:''};
+  const t=BT[o.type];pay(bCost(o.type));
+  const b={id:S.nextId++,type:o.type,x:o.bx,y:o.by,w:2,h:2,buf:{},prog:0,dep:o.dep,born:S.t,st2:''};if(!Object.keys(bCost(o.type)).length)b.free=1;
   S.b.push(b);netBuild();snd('build');puff(b.x+1,b.y+1);return b;
 }
 function demolish(b){
   if(b.type==='depot'||b.type==='camp')return;
-  S.b.splice(S.b.indexOf(b),1);refund(BT[b.type].cost,.5);
+  S.b.splice(S.b.indexOf(b),1);if(!b.free)refund(BT[b.type].cost,.5);
   const isB=g=>g&&g.t==='b'&&g.id===b.id;
   for(const T of S.trains){
     T.log=T.log.filter(g=>!isB(g));
@@ -657,6 +699,7 @@ function farTarget(){
 }
 function tickHints(dt){
   HN.cT-=dt;if(HN.cT>0)return;HN.cT=1;
+  for(const T of S.trains)T.stk=stuckNow(T)?(T.stk||0)+1:0;
   HN.far=farTarget();
   const lw=['mineF','mineC'].find(t=>S.b.some(b=>b.type===t&&dead(b))&&!S.b.some(b=>b.type===t&&!dead(b)));
   HN.low=lw?{t:lw,trk:!findSpot(lw,camp().y-3)&&!!findTrackFor(lw,camp().y-3,3)}:null;
@@ -682,12 +725,15 @@ function hintText(){
   if(M.tender<TENDER*.2&&!M.mv)return'Le train principal n’a presque plus de charbon : arrête-le au camp, au dépôt ou à une mine de charbon.';
   for(const t of ORDER)if(!has(t)){
     const nm={scierie:'une scierie sur la forêt',mineF:'une mine sur le gisement de fer (pierres rouille)',mineC:'une mine sur le gisement de charbon (pierres noires)',forge:'une forge : minerai + charbon donnent du fer',atelier:'un atelier de rails : fer + bois donnent des rails'}[t];
-    if(!canPay(BT[t].cost)){if(!has('scierie'))return'';return'Pour bâtir '+ARTN[t]+', il te faut du bois et du fer : charge-les et dépose-les au chantier.';}
+    if(!canPay(bCost(t))){return'Pour bâtir '+ARTN[t]+', il te faut du bois et du fer : charge-les et dépose-les au chantier.';}
     return'Touche « Bâtir » et pose '+nm+', collée au rail.';
   }
-  if(HN.low)return'Ta '+(HN.low.t==='mineF'?'mine de fer':'mine de charbon')+' est épuisée : '+(HN.low.trk?'le gisement suivant est loin du rail, pose d’abord une voie tiroir à côté, puis la mine contre elle.':'pose-en une autre.');
-  if(HN.far)return HN.far.trk?'Pour poser '+ARTN[HN.far.t]+' près du front, le gisement est loin du rail : pose d’abord une voie tiroir à côté, puis la mine contre elle.':'Le chantier est loin de tes usines : pose '+ARTN[HN.far.t]+' plus bas, près du front.';
+  if(HN.low)return'Ta '+(HN.low.t==='mineF'?'mine de fer':'mine de charbon')+' est épuisée : '+(HN.low.trk?'le gisement suivant est loin du rail, pose d’abord une voie tiroir à côté (elle se paie en rails, fabriqués au dépôt), puis la mine contre elle.':'pose-en une autre.');
+  if(HN.far)return HN.far.trk?'Pour poser '+ARTN[HN.far.t]+' près du front, le gisement est loin du rail : pose d’abord une voie tiroir à côté (elle se paie en rails, fabriqués au dépôt), puis la mine contre elle.':'Le chantier est loin de tes usines : pose '+ARTN[HN.far.t]+' plus bas, près du front.';
   if(HN.blk){const T=HN.blk,B=T.blkBy!=null?tById(T.blkBy):null;if(B&&B.mode==='man'&&!B.mv&&!B.tgt)return tName(B,1,1)+' bloque '+tName(T,1)+' : déplace-le, ou pose une voie pour qu’ils se croisent.';if(B)return tName(T,1,1)+' attend : '+tName(B,1)+' lui barre la voie. Pose une voie d’évitement entre eux, ou un tiroir pour l’un des deux.';return'Des trains se gênent : pose une voie d’évitement ou un tiroir pour qu’ils se croisent.';}
+  for(const T of S.trains){const k=stuckCargo(T);if(k)return'Les wagons '+(T.kind==='main'?'du train principal':'du '+tName(T,1))+' sont pleins de '+k.map(i=>ITEMS[i].n).join(' et ')+', et personne n’en veut pour l’instant. Touche le train puis « Vider » pour jeter la cargaison.';}
+  for(const T of S.trains){const m=missingW(T);if(!m)continue;const R=routeItems(T),K=KIND[T.kind];
+    return'Le trajet '+(T.kind==='main'?'du train principal':'du '+tName(T,1))+' charge '+R.length+' marchandises, mais il n’a que '+T.wag.length+' wagon'+(T.wag.length>1?'s':'')+' : '+m.map(i=>ITEMS[i].n).join(', ')+(m.length>1?' restent':' reste')+' à quai. '+(R.length<=K.maxW&&T.kind==='main'?'Ajoute des wagons (« Trains ») ou raccourcis le trajet.':'Raccourcis le trajet, ou partage-le avec un autre train.');}
   if(M.pendW&&!M.inDepot)return'Un wagon neuf attend : arrête le train principal au chantier ou au dépôt.';
   if(M.mode==='man'&&!S.f.rep){if(loopOf(M.log)&&M.log.length>=4)return'Ton trajet se répète ? Touche le train puis « Répéter » : il le refera tout seul.';if(!M.mv&&M.st==='park')return coach(M);}
   if(S.f.rep&&M.wag.length+M.pendW<4){if(canPay(C_WAGON))return'Ajoute un wagon au train principal (« Trains ») : plus de charge par voyage.';
@@ -698,7 +744,7 @@ function hintText(){
 
 /* =================== sauvegarde =================== */
 function save(){if(!S)return;try{S.RES=[...RES.entries()];localStorage.setItem(SAVE,JSON.stringify(S));}catch(e){}}
-function load(){try{const o=JSON.parse(localStorage.getItem(SAVE));if(o&&o.v===2)return o;}catch(e){}return null;}
+function load(){try{const o=JSON.parse(localStorage.getItem(SAVE));if(o&&o.v===3)return o;}catch(e){}return null;}
 function recs(){try{return JSON.parse(localStorage.getItem(REC))||{};}catch(e){return{};}}
 function begin(s){
   S=s;RES=new Map(S.RES||[]);XACC.clear();HN.cT=0;
@@ -886,7 +932,7 @@ function drawCar(c){
     ctx.fillStyle='#F6D36A';ctx.beginPath();ctx.arc(L/2-2,0,Math.max(1.5,Wd*.1),0,7);ctx.fill();
   }else{
     const w=T.wag[c.k-1]||{n:0};
-    ctx.fillStyle=w.lock?'#B5532A':'#5a3c25';rr(-L/2,-Wd/2,L,Wd,3);ctx.fill();
+    ctx.fillStyle='#5a3c25';rr(-L/2,-Wd/2,L,Wd,3);ctx.fill();
     ctx.fillStyle='#3a2a1e';ctx.fillRect(-L/2+2,-Wd/2+2,L-4,Wd-4);
     if(w.n>0){const it=w.it,lw=(L-6)*Math.max(.25,w.n/WCAP),lh=Wd-6,x0=-(L-6)/2;
       if(it==='bois'){ctx.fillStyle='#a97a48';for(let i=0;i<3;i++)ctx.fillRect(x0,-lh/2+i*lh/3+.5,lw,lh/3-1.5);}
@@ -1017,14 +1063,14 @@ function openSheet(k){if(placing)stopPlace();sel=null;updSelbar();sheetK=k;const
   if(k==='batir'){
     b.innerHTML=`<div class="sh"><h2>Bâtir</h2><span>à 5 cases du rail au maximum</span></div>
     <div class="inv">${['bois','fer','charbon','rails'].map(i=>`<div><b>${ICON[i]}<span data-v="${i}"></span></b><small>${i==='rails'?'RAILS AU DÉPÔT':i.toUpperCase()}</small></div>`).join('')}</div>
-    <div class="grid">${ORDER.map(t=>`<button class="card" data-build="${t}"><i data-ic="${t}"></i><b>${BT[t].n}</b><small data-c="${t}"></small></button>`).join('')}<button class="card" data-build="voie"><i data-ic="voie"></i><b>Voie</b><small>tiroir ou évitement</small></button></div>
+    <div class="grid">${ORDER.map(t=>`<button class="card" data-build="${t}"><i data-ic="${t}"></i><b>${BT[t].n}</b><small data-c="${t}"></small></button>`).join('')}<button class="card" data-build="voie"><i data-ic="voie"></i><b>Voie</b><small>se paie en rails</small></button></div>
     <div class="sep"></div><div class="h3">Fabriquer à la main</div>
     <div class="row"><span style="width:34px;height:34px;display:block">${ICON.rails}</span><div class="grow"><b>${CRAFT_N} rails <span data-v="cq" style="color:var(--rust)"></span></b><small>${costTxt(C_CRAFT)} · ${CRAFT_T} s · à prendre au dépôt avec un train</small><div class="prog"><i data-v="cp"></i></div></div><button class="btn" data-act="craft" style="min-width:56px">+1</button></div>`;
     b.querySelectorAll('[data-ic]').forEach(i=>i.replaceWith(cardIcon(i.dataset.ic)));
   }else if(k==='trains'){
     b.innerHTML=`<div class="sh"><h2>Trains</h2><span>chacun son trajet</span></div><div id="tlist"></div>
     <button class="btn" data-act="buys" style="width:100%;min-height:50px;margin-top:4px">Acheter un petit train · ${costTxt(C_SMALL)}</button>
-    <p class="note">Un wagon porte ${WCAP} unités d’une seule marchandise. Un wagon acheté s’attache au dépôt. Le petit train : 2 wagons au plus, il brûle moitié moins de charbon.</p>`;
+    <p class="note">Un wagon porte ${WCAP} unités d’une seule marchandise ; plusieurs wagons peuvent porter la même. Sur un trajet automatique, le train partage ses wagons entre ce qu’il charge. Un wagon acheté s’attache au dépôt ou au chantier. Le petit train : 2 wagons au plus, il brûle moitié moins de charbon.</p>`;
   }
   b._k=k;updSheet();$('#sheet').classList.add('open');
 }
@@ -1033,7 +1079,7 @@ function updSheet(){
   const b=$('#sheetBody');
   if(sheetK==='batir'){
     b.querySelectorAll('[data-v]').forEach(e=>{const v=e.dataset.v;if(v==='cq')e.textContent=S.craft.q?'· en cours ×'+S.craft.q:'';else if(v==='cp')e.style.width=(S.craft.p*100).toFixed(0)+'%';else e.textContent=Math.floor(S.stock[v]);});
-    b.querySelectorAll('[data-c]').forEach(e=>{const t=e.dataset.c,ok=canPay(BT[t].cost);e.textContent=costTxt(BT[t].cost);e.parentNode.classList.toggle('no',!ok);});
+    b.querySelectorAll('[data-c]').forEach(e=>{const t=e.dataset.c,cs=bCost(t),ok=canPay(cs);e.textContent=costTxt(cs)||'offerte';e.parentNode.classList.toggle('no',!ok);});
   }else if(sheetK==='trains'){
     const L=$('#tlist');const h=S.trains.map(T=>{const K=KIND[T.kind],nw=T.wag.length+T.pendW;return`<div class="row"><div class="grow"><b>${tName(T)} · ${nw} wagon${nw>1?'s':''}</b><small>${T.mode==='auto'?'Tournée : '+routeTxt(T.route):'Conduit à la main.'}${T.pendW?' · wagon au dépôt':''}</small></div><button class="btn ghost sm" data-act="see" data-id="${T.id}">Voir</button><button class="btn ghost sm" data-act="wagon" data-id="${T.id}" ${nw>=K.maxW||!canPay(C_WAGON)?'disabled':''}>+ Wagon</button></div>`;}).join('')+`<p class="note" style="margin:0 2px 10px">Wagon : ${costTxt(C_WAGON)}</p>`;
     if(L._h!==h){L.innerHTML=h;L._h=h;}
@@ -1041,12 +1087,12 @@ function updSheet(){
   }
 }
 /* --- barre du bas --- */
-const chipHTML=w=>(w.n?ICON[w.it]+'<span>'+w.n+'</span>':w.lock?ICON[w.lock]+'<span>0</span>':'<span style="color:var(--soft)">vide</span>')+(w.lock?ICON.lock:'');
+const chipHTML=(w,p)=>w.n?ICON[w.it]+'<span>'+w.n+'</span>':p?'<span class="pl">'+ICON[p]+'</span><span style="color:var(--soft)">0</span>':'<span style="color:var(--soft)">vide</span>';
 function updChips(wg,T){
   const sig=T.id+'|'+T.wag.length+'|'+T.pendW;
-  if(wg._sig!==sig){wg._sig=sig;wg.innerHTML=T.wag.map((w,i)=>`<button class="wc" data-act="lock" data-id="${T.id}" data-i="${i}" aria-label="Wagon ${i+1}"></button>`).join('')+'<span class="wc pend">dépôt</span>'.repeat(T.pendW)+`<span class="fuel" title="Charbon du tender">${ICON.charbon}<i><b></b></i></span>`;}
-  const bs=wg.querySelectorAll('button.wc');
-  T.wag.forEach((w,i)=>{const b=bs[i];if(!b)return;const h=chipHTML(w),c='wc'+(w.lock?' lk':'');if(b._h!==h){b.innerHTML=h;b._h=h;}if(b.className!==c)b.className=c;});
+  if(wg._sig!==sig){wg._sig=sig;wg.innerHTML=T.wag.map((w,i)=>`<span class="wc" data-w="${i}" aria-label="Wagon ${i+1}"></span>`).join('')+'<span class="wc pend">dépôt</span>'.repeat(T.pendW)+`<span class="fuel" title="Charbon du tender">${ICON.charbon}<i><b></b></i></span>`;}
+  const bs=wg.querySelectorAll('.wc[data-w]');
+  const P=wagPlan(T);T.wag.forEach((w,i)=>{const b=bs[i];if(!b)return;const h=chipHTML(w,P&&P[i]),c='wc';if(b._h!==h){b.innerHTML=h;b._h=h;}if(b.className!==c)b.className=c;});
   const f=wg.querySelector('.fuel'),c='fuel'+(T.tender<TENDER*.25?' low':'');if(f.className!==c)f.className=c;f.querySelector('b').style.width=Math.round(T.tender/TENDER*100)+'%';
 }
 function tStatus(T){
@@ -1071,7 +1117,7 @@ function updSelbar(){
     }else{
       const t=BT[placing.type];key='pl'+placing.type;
       sk=`<div class="t" data-f="tx"></div><div class="acts"><button class="btn" data-act="pok">✓ Construire</button></div>`;
-      parts.tx=`<b>${t.n}</b>${o?(o.ok?'Ici, c’est bon · '+costTxt(t.cost):'<span class="bad">'+o.reason+'</span>'):'Touche un emplacement près du rail.'}`;
+      parts.tx=`<b>${t.n}</b>${o?(o.ok?'Ici, c’est bon'+(costTxt(bCost(placing.type))?' · '+costTxt(bCost(placing.type)):' · offerte'):'<span class="bad">'+o.reason+'</span>'):'Touche un emplacement près du rail.'}`;
     }
     after=()=>{const b=el.querySelector('[data-act=pok]');if(b)b.disabled=!(o&&o.ok);};
   }else if(sel){
@@ -1084,8 +1130,9 @@ function updSelbar(){
       else if(T.saved&&T.saved.length>1)tip='<span class="g">« Reprendre » relance :</span> '+routeTxt(T.saved);
       else tip='<span class="g">Touche un bâtiment, le chantier ou une voie pour l’y envoyer.</span>';
       const sv=T.saved&&T.saved.length>1,acts=T.mode==='auto'?`<button class="btn dark sm" data-act="drive" data-id="${T.id}">Conduire</button>`:`${T.log.length&&!sv?`<button class="btn ghost sm" data-act="clog" data-id="${T.id}" aria-label="Effacer le trajet noté">↺</button>`:''}${sv?`<button class="btn ghost sm" data-act="resume" data-id="${T.id}">Reprendre</button>`:''}<button class="btn sm" data-act="rep" data-id="${T.id}" ${loopOf(T.log)?'':'disabled'}>Répéter</button>`;
-      key='t'+T.id+acts;
-      sk=`<div class="sbh"><div class="nm" data-f="nm"></div>${acts}</div><div class="wg" data-f="wgx"></div><div class="sbs" data-f="st"></div>`;
+      const stk=stuckCargo(T)||(!T.mv&&T.st==='park'&&T.wag.every(w=>w.n>0)&&T.idleX>4),acts2=(stk?`<button class="btn dark sm" data-act="dump" data-id="${T.id}">Vider</button>`:'')+acts;
+      key='t'+T.id+acts2;
+      sk=`<div class="sbh"><div class="nm" data-f="nm"></div>${acts2}</div><div class="wg" data-f="wgx"></div><div class="sbs" data-f="st"></div>`;
       parts.nm=`${tName(T)} <small>· ${T.mode==='auto'?'automatique':'à la main'} · ${T.wag.length}/${K.maxW} wagons</small>`;
       parts.st=tStatus(T)+'<br>'+tip;
       after=()=>updChips(el.querySelector('[data-f=wgx]'),T);
@@ -1209,7 +1256,7 @@ function modal(h){const m=$('#modal');m.innerHTML=`<div class="mcard">${h}</div>
 function closeModal(){$('#modal').hidden=true;}
 function showIntro(){
   const sv=load();const r=recs()[SEED0];
-  modal(`<div class="over">PROTOTYPE 1 · LE TRAIN PRINCIPAL</div><h1>La Grande Ligne</h1>
+  modal(`<div class="over">PROTOTYPE 1.1 · LE TRAIN PRINCIPAL</div><h1>La Grande Ligne</h1>
   <p>Pousse ta voie ferrée vers l’Ouest jusqu’au <b>km 100</b>.</p>
   <p style="font-size:15px">Tu conduis le train principal : touche un bâtiment ou le chantier, il y va. À chaque arrêt, il charge et décharge tout seul.</p>
   <p style="font-size:15px">Quand ton trajet est au point, « Répéter » le rend automatique.</p>
@@ -1239,10 +1286,10 @@ document.addEventListener('click',e=>{
   else if(a==='buys')buySmall();
   else if(a==='wagon'){if(T)buyWagon(T);updSheet();}
   else if(a==='see'){if(T){closeSheet();sel={k:'t',id:T.id};const c=carsOf(T)[0];goTo(c?c.y:minCam());updSelbar();}}
-  else if(a==='lock'){if(T){const w=T.wag[+t.dataset.i];if(w){const L=[null,...ITL];let i=L.indexOf(w.lock);i=(w.lock==null&&w.it)?L.indexOf(w.it):(i+1)%L.length;w.lock=L[i];toast('Wagon '+(+t.dataset.i+1)+(w.lock?' réservé '+(w.lock==='rails'?'aux rails':'au '+w.lock):' libre : il prend ce qui vient')+'.');snd('click');updSelbar();}}}
   else if(a==='rep'){if(T)repeat(T);updSelbar();}
   else if(a==='resume'){if(T)repeat(T,1);updSelbar();}
   else if(a==='drive'){if(T)drive(T);updSelbar();}
+  else if(a==='dump'){if(T)dump(T);updSelbar();}
   else if(a==='clog'){if(T){T.log=[];updSelbar();}}
   else if(a==='demo'){const b=sel&&BYID.get(sel.id);if(b)demolish(b);updSelbar();}
   else if(a==='rmt'){const tk=sel&&TBYID.get(sel.id);if(tk)removeTrack(tk);updSelbar();}
@@ -1306,7 +1353,7 @@ if(HOT&&HOT.ready)HOT.ready(boot);else boot(HOT&&HOT.data||{});
 requestAnimationFrame(frame);
 /* =================== accès pour les tests =================== */
 window.__g={get S(){return S;},get RES(){return RES;},get HN(){return HN;},get TT(){return TT;},get QB(){return QB;},get SWR(){return SWR;},
-  update,netBuild,fresh,begin,plan,findTrackFor,farTarget,save,load,setGoal,tryGo,atGoal,stopsAt,spot2,spotAt,findSpot,spotTrack,findTrackSpot,trackTiles,build,demolish,removeTrack,buyWagon,buySmall,craft,repeat,drive,loopOf,
+  update,netBuild,fresh,begin,plan,findTrackFor,farTarget,save,load,setGoal,tryGo,atGoal,stopsAt,spot2,spotAt,findSpot,spotTrack,findTrackSpot,trackTiles,build,demolish,removeTrack,buyWagon,buySmall,craft,repeat,drive,dump,stuckCargo,loopOf,
   hintText,camp,depot,mainT,km,render,updHUD,tap,toTile,setCam:y=>{camY=y;clampCam();},carsOf,startPlace,confirmPlace,trackCtl,get placing(){return placing;},openSheet,closeSheet,
   get lastCars(){return lastCars;},get sel(){return sel;},set sel(v){sel=v;updSelbar();},X,Y,get ts(){return ts;},get th(){return th;},get camY(){return camY;}};
 })();
