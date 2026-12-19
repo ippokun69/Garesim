@@ -149,6 +149,14 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .bcard b{display:block;font-size:15px}.bcard small{display:block;font-size:12px;color:var(--soft);line-height:1.2}
 .bcard .cost{color:var(--ink);font-weight:700}
 .bcard.no{opacity:.55}
+.hgrab{width:46px;height:5px;border-radius:3px;background:#F4E4BC55;margin:0 auto 5px}
+#hotbar{background:var(--wood);padding:5px 6px max(6px,env(safe-area-inset-bottom));touch-action:none;z-index:3}
+.hslots{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.hslot{height:50px;background:var(--wood2);border-radius:10px;position:relative;display:flex;align-items:center;justify-content:center;color:#F4E4BC;padding:0}
+.hslot svg{width:30px;height:30px}.hslot b{position:absolute;right:4px;bottom:2px;font-size:12px}.hslot.on{background:var(--rust)}
+.tabs{display:flex;gap:6px;margin:2px 46px 10px 0}.tabs .btn{flex:1;min-height:40px}.tabs .btn.on{background:var(--rust);color:var(--cream)}
+.slot.sel{outline:3px solid var(--rust)}.slot.hot{background:#e9d3ad}
+#ivm{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}#ivm b{flex-basis:100%;font-size:15px}#ivm .btn{flex:1;min-height:40px}
 .tacts{display:flex;gap:6px;flex-wrap:wrap}.tacts .btn{flex:1;min-width:0}
 .slots{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
 .slot{aspect-ratio:1;background:var(--paper);border-radius:9px;position:relative;display:flex;align-items:center;justify-content:center;padding:0}
@@ -177,6 +185,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
     <div id="selbar" hidden></div>
     <div id="sheet"><div class="grab"></div><button id="sheetX" aria-label="Fermer">✕</button><div id="sheetBody"></div></div>
   </div>
+  <div id="hotbar"><div class="hgrab"></div><div class="hslots" id="hslots"></div></div>
   <div id="modal" hidden></div>
 </div>
 <script>
@@ -682,12 +691,12 @@ function hintText(){
   const has=t=>S.b.some(b=>b.type===t),M=mainT(),small=S.trains.filter(T=>T.kind!=='main');
   if(have('bois')<6&&!S.b.some(b=>b.type==='scierie'&&!b.st2))return'Plus assez de bois ? Reste appuyé sur une forêt : tu coupes du bois à la main, il va dans ton inventaire. Ça marche aussi sur le charbon et le minerai de fer (lent).';
   if(!S.f.side&&view===1)return'Glisse l’écran vers la gauche ou la droite (ou touche les onglets ‹ › sur les bords) : tes usines se construisent sur les côtés. La barre à droite montre toute la ligne : touche-la pour t’y déplacer.';
-  if(!S.b.some(b=>b.type==='foreuse'&&zoneOre(b).minerai))return'Ouvre ton inventaire (🎒 en haut), fabrique une foreuse, puis touche-la pour la poser sur les cailloux rouille (minerai de fer). Sa zone d’extraction s’affiche.';
+  if(!S.b.some(b=>b.type==='foreuse'&&zoneOre(b).minerai))return'Fabrique une foreuse (glisse la barre du bas vers le haut → Artisanat), puis touche-la dans ta barre de raccourcis pour la poser sur les cailloux rouille (minerai de fer). Sa zone d’extraction s’affiche.';
   if(!S.b.some(b=>b.type==='foreuse'&&zoneOre(b).charbon))return'Pose une 2ᵉ foreuse sur les cailloux noirs (charbon).';
   if(!has('fab'))return'Fabrique un fabricateur (🎒), puis pose-le entre tes foreuses. Il transformera minerai + charbon en fer.';
   if(S.b.some(b=>b.type==='fab'&&!b.rec))return'Touche ton fabricateur et choisis ce qu’il fabrique (par exemple « Fer »).';
   if(!has('quai'))return'Fabrique un quai (🎒) et pose-le le long de la grande ligne. Tes petits trains y déposent d’un côté, le train principal y charge de l’autre.';
-  if(Object.keys(S.tk).length<4)return'Dans ton inventaire (🎒), touche les rails : trace au doigt une voie qui passe le long de tes foreuses, du fabricateur et du quai. 1 rail par case.';
+  if(Object.keys(S.tk).length<4)return'Touche les rails dans ta barre du bas : trace au doigt une voie qui passe le long de tes foreuses, du fabricateur et du quai. 1 rail par case.';
   if(!small.length)return'Fabrique un petit train (🎒), touche-le, puis touche ta voie pour l’y poser.';
   if(small.every(T=>T.mode!=='auto'))return'Touche ton petit train, puis « Tracer » : touche ses arrêts dans l’ordre (foreuses → fabricateur → quai).';
   if(!has('scierie'))return'Pour les traverses, il faut du bois : pose une scierie sur une forêt, et un fabricateur réglé sur « Traverses ».';
@@ -703,7 +712,7 @@ function updHUD(){
   {const tb=$('#toasts'),base=$('#topbar').offsetHeight,tp=(base+(!el.hidden?el.offsetHeight+14:!$('#banner').hidden?$('#banner').offsetHeight+14:6))+'px';if(tb.style.top!==tp)tb.style.top=tp;}
   const ov=!!sheetK;$('#edgeL').hidden=ov||view===0;$('#edgeR').hidden=ov||view===2;$('#minimap').hidden=ov;
   {const sb=$('#selbar'),mb=(sb.hidden?12:sb.offsetHeight+18)+'px',mm=$('#minimap');if(mm.style.bottom!==mb)mm.style.bottom=mb;}
-  if(sheetK)updSheet();updSelbar();
+  drawHot();if(sheetK)updSheet();updSelbar();
 }
 function region(el,f,h){const n=el.querySelector('[data-f="'+f+'"]');if(n&&n._h!==h){n.innerHTML=h;n._h=h;}}
 const chipHTML=w=>(w.n?'<span class="ic"></span>'+'<span>'+w.n+' '+(INAME[w.it]||'')+'</span>':w.ld&&w.ld!=='<'?'<span style="color:var(--soft)">→ '+INAME[w.ld]+'</span>':'<span style="color:var(--soft)">vide</span>')+(w.ld?'<span class="ldm">'+(w.ld==='<'?'↓':'+')+'</span>':'');
@@ -745,9 +754,10 @@ function updSelbar(){
 }
 function openSheet(k){if(placing)stopPlace();if(routing)stopRoute();sel=null;sheetK=k;jlog('menu',k);const b=$('#sheetBody');
   if(k==='inv'){
-    b.innerHTML=`<div class="sh"><h2>Inventaire</h2><span id="ivcnt"></span></div><div class="slots" id="ivg"></div>
-    <div class="cat">ARTISANAT · À LA MAIN</div><div id="cqg"></div><div class="crafts">${Object.entries(HCRAFT).map(([r,R])=>`<button class="crow" data-act="craft" data-r="${r}">${ICON[Object.keys(R.out)[0]]||''}<span><b>${R.n}${Object.values(R.out)[0]>1?' ×'+Object.values(R.out)[0]:''}</b><small>${costTxt(R.in)} · ${R.t} s</small></span></button>`).join('')}</div>
-    <p class="note"><b>Touche un objet de ton inventaire pour le poser :</b> un bâtiment, des rails (pour tracer une voie secondaire, 1 rail par case) ou un petit train. Tes bâtiments se fabriquent ici. À la main, c’est plus lent qu’un fabricateur. Pour prendre ou poser dans un bâtiment, un wagon ou le dépôt : touche-le, puis « Ouvrir ».</p>`;
+    b.innerHTML=`<div class="tabs"><button class="btn ghost" data-act="tab" data-t="inv">Inventaire</button><button class="btn ghost" data-act="tab" data-t="craft">Artisanat</button></div>
+    <div id="tabInv"><div class="sh" style="margin-bottom:6px;gap:10px"><span class="g">1ʳᵉ rangée = ta barre du bas</span><span id="ivcnt"></span></div><div class="slots" id="ivg"></div><div id="ivm"></div></div>
+    <div id="tabCraft"><div id="cqg"></div><div class="crafts">${Object.entries(HCRAFT).map(([r,R])=>`<button class="crow" data-act="craft" data-r="${r}">${ICON[Object.keys(R.out)[0]]||''}<span><b>${R.n}${Object.values(R.out)[0]>1?' ×'+Object.values(R.out)[0]:''}</b><small>${costTxt(R.in)} · ${R.t} s</small></span></button>`).join('')}</div>
+    <p class="note">À la main, c’est plus lent qu’un fabricateur. Ce que tu fabriques arrive dans ton inventaire.</p></div>`;
   }else if(k==='box'){
     b.innerHTML=`<div class="sh"><h2 id="bxt"></h2><span>touche une pile pour la déplacer</span></div><div class="cat">CONTENU</div><div class="slots" id="bxg"></div><div class="cat">TON INVENTAIRE</div><div class="slots" id="ivg"></div>`;
   }else if(k==='batir'){
@@ -766,12 +776,22 @@ function openSheet(k){if(placing)stopPlace();if(routing)stopRoute();sel=null;she
 function slotH(s,act,i){return`<button class="slot${s?'':' e'}" data-act="${act}" data-i="${i}">${s&&s.it?(ICON[s.it]||'')+'<b>'+s.n+'</b>':''}${s&&!s.it?'<small>vide</small>':''}</button>`;}
 function updSheet(){
   const set=(id,h)=>{const G=$(id);if(G&&G._h!==h){G.innerHTML=h;G._h=h;}};
-  if($('#ivg'))set('#ivg',S.inv.map((s,i)=>slotH(s,sheetK==='box'?'iv':'ivi',i)).join(''));
+  if($('#ivg'))set('#ivg',S.inv.map((s,i)=>slotH(s,sheetK==='box'?'iv':'ivi',i).replace('class="slot','class="slot'+(i<6?' hot':'')+(i===invSel||i===invMove?' sel':''))).join(''));
+  if($('#tabInv')){$('#tabInv').hidden=invTab!=='inv';$('#tabCraft').hidden=invTab!=='craft';document.querySelectorAll('[data-act=tab]').forEach(x=>x.classList.toggle('on',x.dataset.t===invTab));}
+  if($('#ivm')){const s=invSel!=null&&S.inv[invSel];set('#ivm',invMove!=null?'<b>Touche la case où le mettre.</b><button class="btn ghost" data-act="im" data-m="cancel">Annuler</button>':s?`<b>${s.n} ${INAME[s.it]||s.it}</b>${placeable(s.it)?'<button class="btn" data-act="im" data-m="place">Placer</button>':''}${s.n>1&&S.inv.some(x=>!x)?'<button class="btn ghost" data-act="im" data-m="split">Diviser</button>':''}<button class="btn ghost" data-act="im" data-m="move">Déplacer</button><button class="btn ghost" data-act="im" data-m="drop">Jeter</button>`:'');}
   if($('#ivcnt'))set('#ivcnt',S.inv.filter(Boolean).length+' / '+INVN+' cases');
   if($('#bxg'))set('#bxg',boxSlots().map((s,i)=>slotH(s,'bx',i)).join('')||'<small class="g">Vide.</small>');
   if($('#bxt'))set('#bxt',boxTitle());
   if($('#cqg'))set('#cqg',S.cq.length?'<div class="cq">'+S.cq.map((q,i)=>`<span>${ICON[Object.keys(HCRAFT[q.r].out)[0]]||''}${i===0?'<i style="width:'+Math.round(q.p*100)+'%"></i>':''}</span>`).join('')+'</div>':'');const L=$('#tlist');if(L){const h=S.trains.map(T=>`<div class="row"><div class="grow"><b>${tName(T,1)} · ${T.wag.length} wagons</b><small>${T.mode==='auto'?'En tournée':'Conduit à la main'}</small></div><button class="btn ghost sm" data-act="see" data-id="${T.id}">Voir</button><button class="btn ghost sm" data-act="wagon" data-id="${T.id}">+ Wagon</button></div>`).join('');if(L._h!==h){L.innerHTML=h;L._h=h;}}}
 function closeSheet(){sheetK=null;$('#sheet').classList.remove('open');}
+/* Barre de raccourcis : la 1re rangée de l'inventaire. Un toucher = poser. */
+let invTab='inv',invSel=null,invMove=null;
+const placeable=it=>(BITEMS.includes(it))||it==='rails';
+function placeFrom(i){const s=S.inv[i];if(!s)return false;
+  if(s.it==='ptrain'){closeSheet();startPlace('train');}else if(BITEMS.includes(s.it)){closeSheet();startPlace(s.it);}else if(s.it==='rails'){closeSheet();startPlace('voie');}
+  else{toast(s.n+' '+(INAME[s.it]||s.it)+'.');return false;}return true;}
+function drawHot(){const H=$('#hslots');if(!H)return;const pt=placing&&(placing.type==='voie'?'rails':placing.type==='train'?'ptrain':placing.type);
+  const h=S.inv.slice(0,6).map((s,i)=>`<button class="hslot${s&&s.it===pt?' on':''}" data-act="hot" data-i="${i}">${s?(ICON[s.it]||'')+'<b>'+s.n+'</b>':''}</button>`).join('');if(H._h!==h){H.innerHTML=h;H._h=h;}}
 /* Coffre : un bâtiment, un wagon ou le dépôt, ouvert comme dans Minecraft. Le chantier reste réservé au train principal. */
 let boxT=null;
 function boxTitle(){if(!boxT)return'';if(boxT.k==='t'){const T=tById(boxT.id);return T?tName(T,1):'';}const b=BYID.get(boxT.id);return b?(b.type==='depot'?'Dépôt':BT[b.type].n):'';}
@@ -943,12 +963,18 @@ document.addEventListener('click',e=>{
   else if(a==='box'){boxT=T?{k:'t',id:T.id}:sel&&sel.k==='b'?{k:'b',id:sel.id}:null;if(boxT)openSheet('box');}
   else if(a==='bx'){boxTake(+t.dataset.i);updSheet();}
   else if(a==='iv'){boxPut(+t.dataset.i);updSheet();}
-  else if(a==='ivi'){const s=S.inv[+t.dataset.i];if(!s)return;
-    /* Toucher un objet de l'inventaire : le poser. */
-    if(BITEMS.includes(s.it)&&s.it!=='ptrain'){closeSheet();startPlace(s.it);}
-    else if(s.it==='ptrain'){closeSheet();startPlace('train');}
-    else if(s.it==='rails'){closeSheet();startPlace('voie');}
-    else toast(s.n+' '+(INAME[s.it]||s.it)+'.');}
+  else if(a==='ivi'){const k=+t.dataset.i;
+    if(invMove!=null){const a2=S.inv[invMove];S.inv[invMove]=S.inv[k];S.inv[k]=a2;invMove=null;invSel=null;snd('click');updSheet();return;}
+    invSel=S.inv[k]?k:null;snd('click');updSheet();}
+  else if(a==='im'){const m=t.dataset.m,s=S.inv[invSel];
+    if(m==='cancel'){invMove=null;}
+    else if(s&&m==='place'){const k=invSel;invSel=null;placeFrom(k);}
+    else if(s&&m==='split'){const e=S.inv.findIndex(x=>!x);if(e>=0){const h=Math.floor(s.n/2);s.n-=h;S.inv[e]={it:s.it,n:h};snd('click');}invSel=null;}
+    else if(s&&m==='move'){invMove=invSel;invSel=null;}
+    else if(s&&m==='drop'){S.inv[invSel]=null;toast(s.n+' '+(INAME[s.it]||s.it)+' jeté'+(s.n>1?'s':'')+'.');snd('drop');invSel=null;}
+    updSheet();}
+  else if(a==='tab'){invTab=t.dataset.t;invSel=null;invMove=null;updSheet();}
+  else if(a==='hot'){if(performance.now()-hotSw<400)return;const s=S.inv[+t.dataset.i];if(!s)return;const pt=placing&&(placing.type==='voie'?'rails':placing.type==='train'?'ptrain':placing.type);if(pt===s.it){stopPlace();return;}if(routing)stopRoute();placeFrom(+t.dataset.i);updHUD();}
   else if(a==='wagon'){if(T){if(!canPay(C_WAGON)){toast('Un wagon : '+costTxt(C_WAGON)+' de ton inventaire.');snd('no');return;}if(T.wag.length>=(T.kind==='main'?6:4)){toast('Pas plus de wagons pour ce train.');return;}if(!canPay(C_WAGON)){toast(missTxt(C_WAGON)+'.');snd('no');return;}if(T.st!=='park'){toast('Arrête d’abord le train.');return;}
     if(T.kind==='main'){if(!T.trail.some(k=>rowOf(k)<=2)){toast('Le wagon s’attache au dépôt : fais-y passer le train principal.');return;}pay(C_WAGON);T.wag.push({it:null,n:0});const top=Math.min(...T.trail.map(rowOf));T.trail.push(key(MC,top-1));}
     else{const tail=T.trail[T.trail.length-1],n=nbrs(T,tail).find(q=>!RES.has(q)&&!T.trail.includes(q));if(!n){toast('Il faut une case de voie libre derrière le train.');return;}pay(C_WAGON);T.wag.push({it:null,n:0});T.trail.push(n);RES.set(n,T.id);}
@@ -971,7 +997,12 @@ document.addEventListener('click',e=>{
   else if(a==='full'){closeModal();fullScreen();}
   else if(a==='jlcopy'){const ta=$('#jlTa');ta.select();let ok=false;try{ok=document.execCommand('copy');}catch(_){}if(!ok&&navigator.clipboard)navigator.clipboard.writeText(ta.value).then(()=>$('#jlSt').textContent='Copié !');else $('#jlSt').textContent=ok?'Copié !':'Sélectionne le texte et copie-le.';}
 });
-$('#inv').onclick=()=>{ensureAudio();if(placing)stopPlace();if(sheetK==='inv')closeSheet();else openSheet('inv');updHUD();};
+$('#inv').onclick=()=>{ensureAudio();if(placing)stopPlace();if(sheetK==='inv')closeSheet();else{invTab='inv';invSel=null;invMove=null;openSheet('inv');}updHUD();};
+/* Glisser la barre de raccourcis vers le haut : ouvrir l'inventaire. */
+let hotSw=0;{const hb=$('#hotbar');let y0=null;
+ hb.addEventListener('pointerdown',e=>{y0=e.clientY;});
+ hb.addEventListener('pointermove',e=>{if(y0!=null&&y0-e.clientY>28){y0=null;hotSw=performance.now();if(placing)stopPlace();invTab='inv';invSel=null;invMove=null;openSheet('inv');updHUD();}});
+ hb.addEventListener('pointerup',()=>{y0=null;});hb.addEventListener('pointercancel',()=>{y0=null;});}
 $('#edgeL').onclick=()=>setView(Math.max(0,view-1));
 $('#edgeR').onclick=()=>setView(Math.min(2,view+1));
 {const mm=$('#minimap');let on=false;const go=e=>{const r=mm.getBoundingClientRect(),[a,b]=mmRange();camY=clamp(a+(e.clientY-r.top)/r.height*(b-a),minCam(),maxCam());vel=0;goAnim=null;};
