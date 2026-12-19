@@ -174,11 +174,18 @@ Mehmet joue la 1.2 et fait **une grande liste** d'idées ; on la traitera ensuit
    - Code prévu : compter les unités chargées par l'ordre (`w.lq` = 10, −1 à chaque chargement, l'ordre finit à 0).
    - Sauvegarde compatible : un vieil ordre sans `lq` compte comme 10.
 
-10. **Traverser une rivière = une nouvelle mécanique** (idée de Mehmet). Aujourd'hui les 2 rivières (vers km 24-32 et km 58-68) sont un décor : le chantier pose un pont tout seul. On interdit seulement les aiguillages et les bâtiments sur l'eau.
+10. **Traverser une rivière = une nouvelle mécanique** (idée de Mehmet). **Tranché pour l'instant : version simple, le pont demande une plus grande commande au chantier.** Les poutres et la charpenterie viendront plus tard. Aujourd'hui les 2 rivières (vers km 24-32 et km 58-68) sont un décor : le chantier pose un pont tout seul. On interdit seulement les aiguillages et les bâtiments sur l'eau.
     - Ma recommandation : **le pont est un grand chantier.** Arrivé à la rivière, le chantier s'arrête et demande une commande spéciale, par exemple des **poutres** faites dans un nouveau bâtiment (charpenterie : bois + fer → poutre). Une barre montre l'avancement du pont.
     - Pourquoi : un objectif clair et court, une raison de changer sa production, et les 2 rivières découpent la partie en 3 actes (avant, entre, après). Le 2ᵉ pont peut être un pont métallique, plus cher.
     - Autres pistes, moins bonnes sur téléphone : un bac (trop compliqué), un remblai de pierres (une ressource de plus), ou une simple recherche « Ponts » (ce n'est qu'une attente).
     - Coût : un bâtiment, une marchandise, la logique du chantier, un affichage, l'équilibre et le bot à revoir. Taille moyenne.
+
+11. **Recherche payée en argent (ingénieurs), comme objectif intermédiaire**, à la façon des fioles de science de Factorio (idée de Mehmet). **Pour plus tard**, quand le cœur du jeu sera stable : c'est de la durée de vie, pas le cœur. Mon conseil : que la recherche consomme des marchandises **livrées en train** (ex. un bureau d'ingénieurs qui veut des rails et des poutres). Elle nourrit alors la boucle de transport, au lieu d'ouvrir une 2ᵉ économie. L'argent pourra venir encore après.
+
+**Principe validé avec Mehmet : d'abord un cœur de jeu stable et simple, ensuite les couches qui allongent la durée de vie.** Tri proposé (à valider par lui) :
+- Cœur, maintenant : rééquilibrer les rails (n°8), charger par dizaine (n°9), coche déchargement (n°5), poser une voie plus facilement (n°2), tracer le trajet (n°3), pont = plus grande commande (n°10, version simple).
+- Durée de vie, plus tard : zone de stockage (n°4), alimentation (n°6), ramasser à la main (n°7, va avec le n°6), recherche avec argent et « fioles » (n°11), poutres et charpenterie (n°10, version complète).
+(Numéros de ce fichier ; dans la conversation avec Mehmet, chaque numéro vaut 1 de moins.)
 
 ## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
 Le code peut être repris, c'est un seul fichier HTML5 canvas en JS pur :
