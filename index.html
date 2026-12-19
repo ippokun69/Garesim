@@ -144,7 +144,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
     <canvas id="c"></canvas>
     <div id="frame" hidden></div>
     <div id="topbar">
-      <button id="inv" aria-label="Inventaire du dépôt" style="display:flex;gap:5px;background:none;padding:0"><div class="rs" id="rBois"></div><div class="rs" id="rFer"></div><div class="rs" id="rCh"></div><div class="rs" id="rMore" style="padding:4px 6px">▾</div></button>
+      <button id="inv" aria-label="Inventaire du dépôt" style="display:flex;gap:5px;background:none;padding:0"><div class="rs" id="rBois"></div><div class="rs" id="rFer"></div><div class="rs" id="rCh"></div><div class="rs" id="rMore" style="padding:2px 7px;display:flex;align-items:center;gap:3px">▾</div></button>
       <div class="rs km" id="rKm" title="Kilomètres posés"></div>
       <button id="gear" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="#F4E4BC" stroke-width="2.4"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
@@ -658,6 +658,8 @@ function render(){
 const FX=[];function floatText(x,y,t,col){FX.push({x,y,t,col:col||'#FBF3E0',life:1.6,age:0});}
 
 /* =================== interface =================== */
+/* Icône de l'inventaire : une sacoche de selle en cuir (western). */
+const BAG='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 6q5-4 10 0" fill="none" stroke="#FBF3E0" stroke-width="1.8"/><rect x="3" y="7" width="18" height="14" rx="3" fill="#F1DDB0"/><path d="M3 10q9 6 18 0v-1q0-2-3-2H6q-3 0-3 2z" fill="#D9B97E"/><rect x="10.5" y="11" width="3" height="4" rx="1" fill="#6a3a1e"/><path d="M6 17h12" stroke="#8a5a32" stroke-width="1" stroke-dasharray="1.5 1.5"/></svg>';
 const ICON={
   four:'<svg viewBox="0 0 24 24"><rect x="15" y="2" width="4" height="8" fill="#5a3a28"/><path d="M3 21V10q9-6 18 0v11z" fill="#8a4a2c"/><path d="M8 21v-5q4-4 8 0v5z" fill="#2A1D14"/><path d="M9.5 21q2.5-5 5 0z" fill="#E2B04A"/></svg>',
   wagon:'<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="9" rx="1" fill="#8a6a45"/><rect x="3" y="7" width="18" height="2" fill="#5e4630"/><circle cx="7" cy="18" r="2" fill="#2A1D14"/><circle cx="17" cy="18" r="2" fill="#2A1D14"/></svg>',
@@ -686,19 +688,19 @@ function hintText(){
   if(!S.f.side&&view===1)return'Glisse l’écran vers la gauche ou la droite (ou touche les onglets ‹ › sur les bords) : tes usines se construisent sur les côtés. La barre à droite montre toute la ligne : touche-la pour t’y déplacer.';
   if(!S.b.some(b=>b.type==='foreuse'&&zoneOre(b).minerai))return'Fabrique une foreuse (glisse la barre du bas vers le haut → Artisanat), puis touche-la dans ta barre de raccourcis pour la poser sur les cailloux rouille (minerai de fer). Sa zone d’extraction s’affiche.';
   if(!S.b.some(b=>b.type==='foreuse'&&zoneOre(b).charbon))return'Pose une 2ᵉ foreuse sur les cailloux noirs (charbon).';
-  if(!has('four'))return'Fabrique un four (🎒), puis pose-le entre tes foreuses : il fond minerai + charbon en fer.';
-  if(!has('fab'))return'Fabrique un fabricateur (🎒) et règle-le sur « Rails » : il assemble le fer du four en rails.';
+  if(!has('four'))return'Fabrique un four (dans l’Artisanat), puis pose-le entre tes foreuses : il fond minerai + charbon en fer.';
+  if(!has('fab'))return'Fabrique un fabricateur (dans l’Artisanat) et règle-le sur « Rails » : il assemble le fer du four en rails.';
   if(S.b.some(b=>b.type==='fab'&&!b.rec))return'Touche ton fabricateur et choisis ce qu’il assemble (« Rails » ou « Traverses »).';
-  if(!has('quai'))return'Fabrique un quai (🎒) et pose-le le long de la grande ligne. Tes petits trains y déposent d’un côté, le train principal y charge de l’autre.';
+  if(!has('quai'))return'Fabrique un quai (dans l’Artisanat) et pose-le le long de la grande ligne. Tes petits trains y déposent d’un côté, le train principal y charge de l’autre.';
   if(Object.keys(S.tk).length<4)return'Touche les rails dans ta barre du bas : trace au doigt une voie qui passe le long de tes foreuses, du fabricateur et du quai. 1 rail par case.';
-  if(!small.length)return'Fabrique un petit train (🎒), touche-le, puis touche ta voie pour l’y poser.';
+  if(!small.length)return'Fabrique un petit train (dans l’Artisanat), touche-le, puis touche ta voie pour l’y poser.';
   if(small.every(T=>T.mode!=='auto'))return'Touche ton petit train, puis « Tracer » : touche ses arrêts dans l’ordre (foreuses → four → fabricateur → quai).';
   if(!has('scierie'))return'Pour les traverses, il faut du bois : pose une scierie sur une forêt, et un fabricateur réglé sur « Traverses ».';
   const C=camp();if((C.buf.rails||0)<RPK.rails||(C.buf.traverse||0)<RPK.traverse)return'Le chantier attend des rails et des traverses : charge le train principal au quai (touche le quai), puis touche le chantier.';
   return'';
 }
 function updHUD(){
-  setChip('#rBois','bois',Math.floor(have('bois')));setChip('#rFer','fer',Math.floor(have('fer')));setChip('#rCh','charbon',Math.floor(have('charbon')));setChip('#rKm','km',km()+' km');{const n=ITEMS.concat(BITEMS).filter(i=>!['bois','fer','charbon'].includes(i)&&have(i)>=1).length,t=(n?'+'+n+' ':'')+'🎒',el=$('#rMore');if(el.textContent!==t)el.textContent=t;}
+  setChip('#rBois','bois',Math.floor(have('bois')));setChip('#rFer','fer',Math.floor(have('fer')));setChip('#rCh','charbon',Math.floor(have('charbon')));setChip('#rKm','km',km()+' km');{const n=ITEMS.concat(BITEMS).filter(i=>!['bois','fer','charbon'].includes(i)&&have(i)>=1).length,t=(n?'+'+n:''),el=$('#rMore');if(el._t!==t){el._t=t;el.innerHTML='<span>'+t+'</span>'+BAG;}}
   let h=placing||routing?'':hintText();const el=$('#hint');
   if(h&&lastHint&&h!==lastHint&&perfT-hintT<3)h=lastHint;
   if(h!==lastHint){if(h)jlog('hint',h);lastHint=h;hintT=perfT;el.textContent=h;}
@@ -1026,11 +1028,16 @@ cvs.addEventListener('pointerdown',e=>{
   if(placing&&placing.type==='voie'){const[tx,ty]=toTile(e.clientX,e.clientY);if(Math.floor(tx)!==MC){ptr.tr={};trackStroke(ptr.tr,tx,ty);}}
   if(!placing&&!routing&&!sheetK){const[tx,ty]=toTile(e.clientX,e.clientY),k=key(Math.floor(tx),Math.floor(ty)),o=S.ore[k];if(o&&!BLD.has(k)&&S.tk[k]==null&&rowOf(k)<camp().y)ptr.hold={k,p:0,n:0};
     /* Appui long sur un bâtiment, puis glisser : chaque bâtiment survolé vide son contenu dans l'inventaire. */
-    const b0=hitB(tx,ty);if(b0&&b0.type!=='camp'&&b0.type!=='depot'){const P=ptr;P.sweep={on:false,got:{},seen:new Set()};P.sweep.tm=setTimeout(()=>{if(ptr!==P||P.moved)return;P.sweep.on=true;sweepAt(P,P.x,P.y);try{navigator.vibrate&&navigator.vibrate(20);}catch(_){}},380);}}
+    const b0=hitB(tx,ty);if((b0&&b0.type!=='camp'&&b0.type!=='depot')||carAt(tx,ty)){const P=ptr;P.sweep={on:false,got:{},seen:new Set()};P.sweep.tm=setTimeout(()=>{if(ptr!==P||P.moved)return;P.sweep.on=true;sweepAt(P,P.x,P.y);try{navigator.vibrate&&navigator.vibrate(20);}catch(_){}},380);}}
 });
-function sweepAt(P,cx,cy){const[tx,ty]=toTile(cx,cy),b=hitB(tx,ty);if(!b||b.type==='camp'||b.type==='depot'||P.sweep.seen.has(b.id))return;P.sweep.seen.add(b.id);
-  let any=false;for(const it of Object.keys(b.buf)){const n=Math.floor(b.buf[it]||0);if(n<1)continue;const a=invAdd(it,n);if(a>0){b.buf[it]-=a;P.sweep.got[it]=(P.sweep.got[it]||0)+a;any=true;}}
-  if(any){snd('drop');floatText(b.x+(b.w||2)/2,b.y+.3,'🎒 +'+Object.values(P.sweep.got).reduce((a,n)=>a+n,0));updHUD();}else snd('click');}
+/* Le wagon sous le doigt (la locomotive, k=0, n'a rien à vider). */
+function carAt(tx,ty){let best=null,bd=.6;for(const c of lastCars){if(c.k<1)continue;const d=Math.hypot(c.x-tx,(c.y-ty)*1.1);if(d<bd){bd=d;best=c;}}return best;}
+function sweepAt(P,cx,cy){const[tx,ty]=toTile(cx,cy),c=carAt(tx,ty);let got=0,fx,fy;
+  if(c){const w=c.T.wag[c.k-1],id='w'+c.T.id+':'+c.k;if(!w||P.sweep.seen.has(id))return;P.sweep.seen.add(id);
+    if(w.it&&w.n>=1){const a=invAdd(w.it,Math.floor(w.n));if(a>0){P.sweep.got[w.it]=(P.sweep.got[w.it]||0)+a;w.n-=a;got=a;if(w.n<=0){w.n=0;w.it=null;}}}fx=c.x;fy=c.y-.3;}
+  else{const b=hitB(tx,ty);if(!b||b.type==='camp'||b.type==='depot'||P.sweep.seen.has(b.id))return;P.sweep.seen.add(b.id);
+    for(const it of Object.keys(b.buf)){const n=Math.floor(b.buf[it]||0);if(n<1)continue;const a=invAdd(it,n);if(a>0){b.buf[it]-=a;P.sweep.got[it]=(P.sweep.got[it]||0)+a;got+=a;}}fx=b.x+(b.w||2)/2;fy=b.y+.3;}
+  if(got){snd('drop');floatText(fx,fy,'+'+got);updHUD();updSelbar();}else snd('click');}
 cvs.addEventListener('pointermove',e=>{
   if(fingers.has(e.pointerId))fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pinch){if(fingers.size<2)return;const q=pinchInfo();OPT.z=clamp(pinch.z0*q.d/pinch.d0,ZMIN,ZMAX);resize();
