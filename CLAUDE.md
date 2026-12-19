@@ -227,6 +227,20 @@ Mehmet joue la 1.2 et fait **une grande liste** d'idées ; on la traitera ensuit
 - Durée de vie, plus tard : zone de stockage (n°4), alimentation (n°6), ramasser à la main (n°7, va avec le n°6), recherche avec argent et « fioles » (n°11), poutres et charpenterie (n°10, version complète).
 (Numéros de ce fichier ; dans la conversation avec Mehmet, chaque numéro vaut 1 de moins.)
 
+**Feuille de route proposée à Mehmet (après la 1.3, pas encore validée)**
+Diagnostic : à la main, dans un bloc compact, un seul train fait tout. Automatiser, avoir plusieurs trains ou poser des voies ne sert à rien. Le cœur visé : faire suivre une logistique à un front qui s'éloigne.
+- **1.4, « le train de chantier »** :
+  - le chantier ne pose que si le train principal est à côté (il devient le train de travaux) ;
+  - les petits trains automatiques approvisionnent le front ;
+  - tracer le trajet (n°3) remplace « Répéter », puisque l'automatisation devient centrale ;
+  - des gisements plus espacés, pour qu'un bloc compact ne tienne plus dans un seul arrêt.
+  - Coût : gros (chantier, conseils, tuto, bot à refaire, équilibre). Risque : plus complexe.
+  - Effet de bord : plusieurs trains sur une seule ligne = il faut des évitements, donc **poser une voie doit devenir facile** (son reproche n°1). Version minimale : un évitement standard posé en un toucher.
+- **1.5** : zone de stockage au front (« gare de chantier » : les petits trains y déposent, le train de chantier y prend), et la coche « Déchargement auto ».
+- **1.6** : le pont, version simple (grande commande à la rivière).
+- **Plus tard** : alimentation et ramassage à la main, recherche avec « fioles », voies totalement libres.
+- Option plus légère, si la 1.4 fait peur : seulement espacer les gisements et rendre le stock du dépôt aux wagons. Moins risqué, mais ne règle pas « automatiser ne sert à rien ».
+
 ## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
 Le code peut être repris, c'est un seul fichier HTML5 canvas en JS pur :
 - **Réseau :** rails = arêtes entre cases (`ek(a,b)`), adjacence `ADJ`. Les cases d'un bâtiment sont reliées entre elles, donc les trains traversent les bâtiments.
