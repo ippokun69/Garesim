@@ -60,7 +60,7 @@ Choix faits en le codant :
 - **Bande de 5 cases** de chaque côté (colonnes 2 à 12, grande ligne en colonne 7). Deux colonnes de bâtiments 2×2 par côté.
 - **Un bâtiment a besoin d'un quai :** une case de grande ligne ou de voie droite juste à côté. Un gisement loin du rail se sert donc avec un **tiroir** posé devant.
 - **Conduite : toucher un arrêt** (bâtiment, camp, dépôt, voie, case de ligne). Le train choisi y va par le chemin le plus court.
-- **Wagons mixtes** (version 1.1, voir plus bas). On décharge partout où la marchandise est acceptée.
+- **Wagons mixtes** (versions 1.1 et 1.2, voir plus bas). On décharge partout où la marchandise est acceptée.
 - **Répéter / Conduire / Reprendre :** « Répéter » rejoue la plus petite boucle du journal d'arrêts. « Conduire » reprend la main en gardant le trajet, « Reprendre » le relance.
 - **Charbon avec filet :** le tender se remplit aux arrêts (stock, mine de charbon, ou ses propres wagons de charbon sous 34 %). Tender vide = train lent (0,8 au lieu de 3), jamais bloqué.
 - **Les mines coûtent seulement du bois.** Sinon : pas de charbon → pas de fer → pas de mine = blocage au démarrage.
@@ -103,8 +103,29 @@ Tests 1.1 :
 - Le bot conduit maintenant à la main comme un joueur raisonnable jusqu'à 5 wagons : livrer ce qu'il porte, sinon aller chercher ce qui manque. Il fait aussi des allers-retours bois et fer, fabrique des rails pour les tiroirs et vide ses wagons si besoin.
 - Torture : 0 collision, 0 erreur. Sauvegarde puis rechargement OK.
 
+### Version 1.2 (chargement à la main, recherche)
+Demandes de Mehmet : « on ne contrôle pas assez ce qui entre dans le wagon ». D'abord charger à la main, puis la recherche apporte le chargement automatique, puis une autre recherche permet de dédier un wagon à une marchandise. Il a aussi vu un petit train prendre des rails dans son wagon (ça l'a bloqué). Et il veut pouvoir ranger des rails au dépôt, à la main.
+
+Ses choix : déchargement automatique ; une mini-recherche ; avant les wagons dédiés, le chargement auto remplit tout.
+
+Changements :
+- **Charger = toucher le wagon** (pastille en bas) quand le train est à l'arrêt. Chaque toucher passe à la marchandise suivante de l'arrêt (celle du bâtiment visé d'abord), puis « on arrête ». La pastille devient pointillée, avec « + ». L'ordre s'efface quand le train repart ou que le wagon est plein.
+- **Décharger reste automatique** partout où la marchandise est acceptée. Seule exception : **le dépôt ne prend jamais les rails tout seul.** Pour les ranger, on touche le wagon de rails au dépôt (« ↓ »). Les rails rangés paient les voies.
+- **Recherches** (menu « Trains », une à la fois) :
+  - « Chargement automatique » : 10 fer + 10 bois, 20 s. Un train en trajet charge tout seul, il remplit tout. Il ne charge pas ce que personne sur le trajet ne prend, et jamais les rails du dépôt.
+  - « Wagons dédiés » : 20 fer + 20 bois, 40 s, après la 1re. Sur un train automatique, toucher un wagon lui donne une marchandise (cadenas, wagon couleur rouille).
+- « Répéter » est grisé tant que le chargement automatique n'est pas trouvé.
+- Le plan automatique de la 1.1 (wagons attribués d'office) est remplacé par ces choix du joueur.
+- Les conseils et l'écran d'accueil expliquent le chargement à la main. Records remis à zéro (`grandeligne-p1c-rec`), sauvegarde v:4.
+
+Tests 1.2 :
+- **Bot : 10 cartes, 22 à 29 min (vers 25 min en général),** contre 19 en 1.1. Phase à la main : 7 à 13 min ; le bot automatise vers 8 à 11 min. Un humain mettra sans doute 35 à 45 min. Réglable : prix et durée des recherches, wagons de départ.
+- Interface (iPhone 13) : charger à la mine (minerai dans le wagon après 6 s), lancer une recherche, ranger 8 rails au dépôt. Tout marche.
+- Torture : 0 collision, 0 erreur de réservation, 0 erreur. Il reste des blocages créés par des trajets au hasard (comme avant).
+- Sauvegarde puis rechargement OK (km 41 → 75, 0,02 ms par pas).
+
 ## Prochaine étape (proposée à Mehmet, pas encore tranchée)
-1. Il teste la 1.1.
+1. Il teste la 1.2 (surtout : la phase à la main est-elle amusante ou trop longue ?).
 2. **Les voies plus libres.** C'est son 1er reproche, et ça revient depuis 3 prototypes. Il doit d'abord dessiner sur une capture ce qu'il voulait faire. Contrainte : le réseau « monotone » (chaque pas change de ligne) garantit l'absence de blocage ; des formes libres = réécrire le cœur des trains. Garder le pilier « une seule grande ligne ».
 3. **Remplacer « Répéter » par un tracé de trajet** : on touche les arrêts 1, 2, 3 sur la carte, on valide. Je le recommande : plus visible, et c'est la planification qui est amusante (comme Mini Metro).
 
