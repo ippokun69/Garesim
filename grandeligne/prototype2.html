@@ -710,7 +710,7 @@ function updHUD(){
   if(h!==lastHint){if(h)jlog('hint',h);lastHint=h;hintT=perfT;el.textContent=h;}
   el.hidden=!h||!!sheetK||!!placing||!!routing;
   {const tb=$('#toasts'),base=$('#topbar').offsetHeight,tp=(base+(!el.hidden?el.offsetHeight+14:!$('#banner').hidden?$('#banner').offsetHeight+14:6))+'px';if(tb.style.top!==tp)tb.style.top=tp;}
-  const ov=!!sheetK;$('#edgeL').hidden=ov||view===0;$('#edgeR').hidden=ov||view===2;$('#minimap').hidden=ov;
+  const ov=!!sheetK;$('#edgeL').hidden=ov||OPT.free||view===0;$('#edgeR').hidden=ov||OPT.free||view===2;$('#minimap').hidden=ov;
   {const sb=$('#selbar'),mb=(sb.hidden?12:sb.offsetHeight+18)+'px',mm=$('#minimap');if(mm.style.bottom!==mb)mm.style.bottom=mb;}
   drawHot();if(sheetK)updSheet();updSelbar();
 }
