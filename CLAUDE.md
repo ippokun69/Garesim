@@ -136,6 +136,10 @@ Tests 1.2 :
    Piège : si les trains y déchargent tout seuls, elle avale tout et la forge n'a plus rien, comme les rails au dépôt en 1.1. Donc on y décharge sur ordre (toucher), et on y charge comme à un bâtiment.
    À savoir : le chantier sert déjà de stock pour le bois, le fer et le charbon (ils vont dans le stock commun).
 
+5. **Une coche « Déchargement auto » par train** (demande de Mehmet). Raison : il veut emmener une marchandise au dépôt, et elle se fait décharger en route. Pas encore décidé : maintenant ou plus tard ?
+   - Piège : une coche qu'on oublie donne un train qui ne livre plus rien, et on croit à un bug.
+   - À savoir : le chantier et le dépôt ont **le même stock** pour le bois, le fer et le charbon. Décharger ces marchandises au chantier, c'est déjà les mettre au dépôt.
+
 ## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
 Le code peut être repris, c'est un seul fichier HTML5 canvas en JS pur :
 - **Réseau :** rails = arêtes entre cases (`ek(a,b)`), adjacence `ADJ`. Les cases d'un bâtiment sont reliées entre elles, donc les trains traversent les bâtiments.
