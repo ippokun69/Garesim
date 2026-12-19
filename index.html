@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#2A1D14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Grande Ligne">
 <title>La Grande Ligne — prototype 2</title>
 <meta name="claude:search" content="Jeu de chemin de fer au Far West, joué au téléphone tenu vertical. Le train principal suit la grande ligne ; sur les côtés, on trace librement des voies secondaires, on pose des foreuses sur les gisements et des fabricateurs réglables, et des petits trains font circuler les matériaux jusqu’aux gares, pour pousser la ligne jusqu’au kilomètre 100.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1143,6 +1149,8 @@ resize();begin(fresh(SEED0));showIntro();requestAnimationFrame(frame);
 /* =================== accès pour les tests =================== */
 window.__g={give:o=>{for(const k in o)invAdd(k,o[k]);},invCount:k=>invCount(k),queueCraft:r=>queueCraft(r),get boxT(){return boxT;},get S(){return S;},get RES(){return RES;},update,fresh,begin,netBuild,spot,build,demolish,link,unTrack,nbrs,plan,setGoal,tryGo,stopsAt,placeTrain,startPlace,stopPlace,startRoute,okRoute,tap,toTile,orderTo,loadHere,tapWagon,hintText,updHUD,mainT,camp,depot,km,zoneOre,jText,setView,
   get ptr(){return ptr;},get routing(){return routing;},get placing(){return placing;},get sel(){return sel;},set sel(v){sel=v;updSelbar();},X,Y,get ts(){return ts;},get th(){return th;},setCam:y=>{camY=y;clampCam();},get camX(){return camX;},setTab:t=>{invTab=t;updSheet();},get camY(){return camY;},get view(){return view;}};
+/* Appli installable (PWA) : hors connexion, seulement depuis une vraie adresse web. */
+try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&window.top===window)navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
 })();
 </script>
 </body>
