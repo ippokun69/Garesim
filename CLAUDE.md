@@ -126,6 +126,7 @@ Tests 1.2 :
 - Sauvegarde puis rechargement OK (km 41 → 75, 0,02 ms par pas).
 
 ## Prochaine étape (proposée à Mehmet, pas encore tranchée)
+Mehmet joue la 1.2 et fait **une grande liste** d'idées ; on la traitera ensuite. Conseil donné : on la code par petits lots testés, pas tout d'un coup.
 1. Il teste la 1.2 (surtout : la phase à la main est-elle amusante ou trop longue ?).
 2. **Les voies plus libres.** C'est son 1er reproche, et ça revient depuis 3 prototypes. Il teste la 1.2 **sans poser de voies**, car c'est « trop pénible actuellement ». Il doit d'abord dessiner sur une capture ce qu'il voulait faire. Contrainte : le réseau « monotone » (chaque pas change de ligne) garantit l'absence de blocage ; des formes libres = réécrire le cœur des trains. Garder le pilier « une seule grande ligne ».
 3. **Remplacer « Répéter » par un tracé de trajet** : on touche les arrêts 1, 2, 3 sur la carte, on valide. Je le recommande : plus visible, et c'est la planification qui est amusante (comme Mini Metro).
@@ -136,7 +137,7 @@ Tests 1.2 :
    Piège : si les trains y déchargent tout seuls, elle avale tout et la forge n'a plus rien, comme les rails au dépôt en 1.1. Donc on y décharge sur ordre (toucher), et on y charge comme à un bâtiment.
    À savoir : le chantier sert déjà de stock pour le bois, le fer et le charbon (ils vont dans le stock commun).
 
-5. **Une coche « Déchargement auto » par train** (demande de Mehmet). Raison : il veut emmener une marchandise au dépôt, et elle se fait décharger en route. Pas encore décidé : maintenant ou plus tard ?
+5. **Une coche « Déchargement auto » par train** (demande de Mehmet). Raison : il veut emmener une marchandise au dépôt, et **une usine** la décharge en route (confirmé). À faire plus tard, avec le reste de la liste.
    - Piège : une coche qu'on oublie donne un train qui ne livre plus rien, et on croit à un bug.
    - À savoir : le chantier et le dépôt ont **le même stock** pour le bois, le fer et le charbon. Décharger ces marchandises au chantier, c'est déjà les mettre au dépôt.
 
