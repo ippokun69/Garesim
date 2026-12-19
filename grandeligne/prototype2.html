@@ -87,7 +87,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 #railR .dot{position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 2px var(--wood2)}
 #railR .dot[hidden]{display:none}
 #sheet{position:absolute;left:0;right:0;bottom:0;max-height:86%;overflow-y:auto;background:var(--cream);border-radius:20px 20px 0 0;box-shadow:0 -6px 0 #2a1d1422;padding:8px 14px 16px;transform:translateY(105%);transition:transform .25s ease-out;z-index:5}
-#sheet.open{transform:none}
+#sheet.open{transform:none}#sheet.tall{height:74%;overscroll-behavior:contain}
 .grab{width:44px;height:5px;border-radius:3px;background:#C9B58E;margin:2px auto 8px}
 .sh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
 .sh h2{margin:0;font-family:Rye,serif;font-weight:400;font-size:25px}
@@ -232,7 +232,7 @@ const BORDER=['foreuse','scierie','fab','quai'];
 const C_SMALL={fer:12,bois:8},C_WAGON={fer:4,bois:2},C_TRACK={rails:1};
 /* Inventaire : 30 cases, piles de 50 (10 pour un bâtiment). Séparé du dépôt.
    Les bâtiments sont des objets : on les fabrique dans l'inventaire, puis on les pose. */
-const BITEMS=['foreuse','scierie','fab','quai','ptrain'],INVN=30;
+const BITEMS=['foreuse','scierie','fab','quai','ptrain','wagon'],INVN=30;
 const STACK=it=>BITEMS.includes(it)?10:50;
 const HCRAFT={
   fer:{n:'Fer',in:{minerai:1,charbon:1},out:{fer:1},t:4},
@@ -243,8 +243,9 @@ const HCRAFT={
   fab:{n:'Fabricateur',in:{bois:10,fer:6},out:{fab:1},t:6},
   quai:{n:'Quai',in:{bois:6},out:{quai:1},t:3},
   ptrain:{n:'Petit train',in:{fer:12,bois:8},out:{ptrain:1},t:8},
+  wagon:{n:'Wagon',in:{fer:4,bois:2},out:{wagon:1},t:4},
 };
-Object.assign(INAME,{foreuse:'foreuse',scierie:'scierie',fab:'fabricateur',quai:'quai',ptrain:'petit train'});
+Object.assign(INAME,{foreuse:'foreuse',scierie:'scierie',fab:'fabricateur',quai:'quai',ptrain:'petit train',wagon:'wagon'});
 
 /* =================== carte ===================
    Minerai par case, comme des gisements : chaque case a une sorte et une quantité. */
@@ -675,6 +676,7 @@ const FX=[];function floatText(x,y,t,col){FX.push({x,y,t,col:col||'#FBF3E0',life
 
 /* =================== interface =================== */
 const ICON={
+  wagon:'<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="9" rx="1" fill="#8a6a45"/><rect x="3" y="7" width="18" height="2" fill="#5e4630"/><circle cx="7" cy="18" r="2" fill="#2A1D14"/><circle cx="17" cy="18" r="2" fill="#2A1D14"/></svg>',
   bois:'<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="6" rx="3" fill="#a26b3c"/><rect x="2" y="13" width="20" height="6" rx="3" fill="#8a5a32"/></svg>',
   fer:'<svg viewBox="0 0 24 24"><path d="M3 15l4-7h10l4 7z" fill="#c3cad0"/><path d="M3 15h18v3H3z" fill="#8a939b"/></svg>',
   charbon:'<svg viewBox="0 0 24 24" style="filter:brightness(2.2)"><circle cx="8" cy="15" r="5" fill="#1f1c1a"/><circle cx="16.5" cy="15" r="4.5" fill="#2d2926"/><circle cx="12" cy="9" r="4.8" fill="#4a4440"/></svg>',
@@ -731,6 +733,7 @@ function updSelbar(){
     parts.rt=L.length?L.map((id,i)=>'<b>'+(i+1)+'</b> '+bName(BYID.get(id),1)).join(' → ')+(L.length>1?' → <b>1</b>':''):'<span class="g">Touche les bâtiments dans l’ordre. Il chargera ce qu’ils produisent et déchargera là où on en veut.</span>';
   }else if(placing){
     if(placing.type==='voie'){key='voie'+placing.erase;sk=`<div class="t"><b>Voie</b>${placing.erase?'Gomme : glisse sur une voie pour la retirer.':'Pose le doigt sur la case de départ et glisse : la voie suit une ligne droite puis un virage. Rien n’est construit avant de lever le doigt. 1 rail par case (de ton inventaire).'}<br><span class="g">Pour faire défiler : glisse sur la grande ligne.</span></div><div class="acts"><button class="btn ghost sm" data-act="erase">${placing.erase?'Tracer':'Gomme'}</button><button class="btn sm" data-act="pdone">✓</button></div>`;}
+    else if(placing.type==='wagon'){const n=invCount('wagon');key='pwag'+n;sk=`<div class="t"><b>Wagon</b>Touche un train à l’arrêt pour l’accrocher · ${n} dans ton inventaire.</div>`;}
     else if(placing.type==='train'){key='ptr';sk=`<div class="t"><b>Petit train</b>Touche une de tes voies (3 cases libres d’affilée).</div>`;}
     else{const t=BT[placing.type],o=placing.o;key='pl'+placing.type;sk=`<div class="t" data-f="tx"></div><div class="acts"><button class="btn" data-act="pok">✓</button></div>`;
       parts.tx=`<b>${t.n}</b>${o?(o.ok?'Ici, c’est bon · '+invCount(placing.type)+' dans ton inventaire'+(o.zone?' · zone : '+Object.keys(o.zone).map(i=>INAME[i]).join(', '):''):'<span class="bad">'+o.reason+'</span>'):'Touche un emplacement.'}`;}
@@ -778,7 +781,8 @@ function openSheet(k){if(placing)stopPlace();if(routing)stopRoute();sel=null;she
     <button class="btn" data-act="buys" style="width:100%;min-height:50px;margin-top:6px">Acheter un petit train · ${costTxt(C_SMALL)}</button>
     <p class="note">Un wagon porte ${WCAP} marchandises d’une seule sorte. Un petit train roule sur tes voies ; touche-le puis « Tracer » pour lui donner une tournée : il charge ce que produisent ses arrêts et décharge là où on en veut.</p>`;
   }
-  $('#sheet').classList.add('open');updSheet();updSelbar();
+  /* Inventaire / Artisanat : toujours la même hauteur ; le reste se voit en glissant vers le haut dans le panneau. */
+  $('#sheet').classList.toggle('tall',k==='inv');$('#sheet').classList.add('open');updSheet();updSelbar();
 }
 function slotH(s,act,i){return`<button class="slot${s?'':' e'}" data-act="${act}" data-i="${i}">${s&&s.it?(ICON[s.it]||'')+'<b>'+s.n+'</b>':''}${s&&!s.it?'<small>vide</small>':''}</button>`;}
 function updSheet(){
@@ -793,9 +797,11 @@ function updSheet(){
 function closeSheet(){sheetK=null;$('#sheet').classList.remove('open');}
 /* Barre de raccourcis : la 1re rangée de l'inventaire. Un toucher = poser. */
 let invTab='inv',invSel=null,invMove=null;
+/* Onglets de l'inventaire, dans l'ordre du glissé. Un nouvel onglet s'ajoute ici (et dans openSheet). */
+const INVTABS=['inv','craft'];
 const placeable=it=>(BITEMS.includes(it))||it==='rails';
 function placeFrom(i){const s=S.inv[i];if(!s)return false;
-  if(s.it==='ptrain'){closeSheet();startPlace('train');}else if(BITEMS.includes(s.it)){closeSheet();startPlace(s.it);}else if(s.it==='rails'){closeSheet();startPlace('voie');}
+  if(s.it==='ptrain'){closeSheet();startPlace('train');}else if(s.it==='wagon'){closeSheet();startPlace('wagon');}else if(BITEMS.includes(s.it)){closeSheet();startPlace(s.it);}else if(s.it==='rails'){closeSheet();startPlace('voie');}
   else{toast(s.n+' '+(INAME[s.it]||s.it)+'.');return false;}return true;}
 function drawHot(){const H=$('#hslots');if(!H)return;const pt=placing&&(placing.type==='voie'?'rails':placing.type==='train'?'ptrain':placing.type);
   const h=S.inv.slice(0,6).map((s,i)=>`<button class="hslot${s&&s.it===pt?' on':''}" data-act="hot" data-i="${i}">${s?(ICON[s.it]||'')+'<b>'+s.n+'</b>':''}</button>`).join('');if(H._h!==h){H.innerHTML=h;H._h=h;}}
@@ -851,6 +857,7 @@ function drawMini(){
 function startPlace(type){closeSheet();sel=null;placing={type};jlog('pose',type);
   if(type==='voie'){placing.erase=false;placing.pv=null;$('#bannerT').textContent='Voie : glisse le doigt pour la tracer';}
   else if(type==='train')$('#bannerT').textContent='Pose ton petit train sur une voie';
+  else if(type==='wagon')$('#bannerT').textContent='Touche un train pour lui accrocher un wagon';
   else $('#bannerT').textContent='Placer : '+BT[type].n;
   $('#banner').hidden=false;$('#frame').hidden=false;updSelbar();}
 function stopPlace(){placing=null;$('#banner').hidden=true;$('#frame').hidden=true;updSelbar();}
@@ -878,6 +885,8 @@ function tap(cx,cy){
   if(sheetK){closeSheet();updSelbar();return;}
   if(placing){
     if(placing.type==='train'){placeTrain(key(Math.floor(tx),Math.floor(ty)));return;}
+    if(placing.type==='wagon'){let best=null,bd=.9;for(const c of lastCars){const d=Math.hypot(c.x-tx,(c.y-ty)*1.1);if(d<bd){bd=d;best=c.T;}}
+      if(!best){toast('Touche un train.');snd('no');return;}if(addWagon(best)&&invCount('wagon')<1)stopPlace();return;}
     if(placing.type!=='voie'){const q=placing.type==='quai',bx=q?(tx<MC+.5?MC-1:MC+1):Math.round(tx-1),by=q?Math.round(ty-1.5):Math.round(ty-1);placing.o=spot(placing.type,bx,by);updSelbar();snd('click');}
     return;
   }
@@ -983,10 +992,7 @@ document.addEventListener('click',e=>{
     updSheet();}
   else if(a==='tab'){invTab=t.dataset.t;invSel=null;invMove=null;updSheet();}
   else if(a==='hot'){if(performance.now()-hotSw<400)return;const s=S.inv[+t.dataset.i];if(!s)return;const pt=placing&&(placing.type==='voie'?'rails':placing.type==='train'?'ptrain':placing.type);if(pt===s.it){stopPlace();return;}if(routing)stopRoute();placeFrom(+t.dataset.i);updHUD();}
-  else if(a==='wagon'){if(T){if(!canPay(C_WAGON)){toast('Un wagon : '+costTxt(C_WAGON)+' de ton inventaire.');snd('no');return;}if(T.wag.length>=(T.kind==='main'?6:4)){toast('Pas plus de wagons pour ce train.');return;}if(!canPay(C_WAGON)){toast(missTxt(C_WAGON)+'.');snd('no');return;}if(T.st!=='park'){toast('Arrête d’abord le train.');return;}
-    if(T.kind==='main'){if(!T.trail.some(k=>rowOf(k)<=2)){toast('Le wagon s’attache au dépôt : fais-y passer le train principal.');return;}pay(C_WAGON);T.wag.push({it:null,n:0});const top=Math.min(...T.trail.map(rowOf));T.trail.push(key(MC,top-1));}
-    else{const tail=T.trail[T.trail.length-1],n=nbrs(T,tail).find(q=>!RES.has(q)&&!T.trail.includes(q));if(!n){toast('Il faut une case de voie libre derrière le train.');return;}pay(C_WAGON);T.wag.push({it:null,n:0});T.trail.push(n);RES.set(n,T.id);}
-    snd('build');updSheet();}}
+  else if(a==='wagon'){if(T){if(invCount('wagon')<1){if(queueCraft('wagon'))toast('Wagon en fabrication ('+HCRAFT.wagon.t+' s) : retouche « + Wagon » quand il est prêt.');return;}addWagon(T);}}
   else if(a==='see'){if(T){closeSheet();sel={k:'t',id:T.id};const c=lastCars.find(c=>c.T===T&&c.k===0);if(c){camY=clamp(c.y,minCam(),maxCam());const v=c.x<MC-1?0:c.x>MC+2?2:1;setView(v);}updSelbar();}}
   else if(a==='trace'){if(T)startRoute(T);}
   else if(a==='rok')okRoute();
@@ -1023,6 +1029,14 @@ $('#sheetX').onclick=()=>{closeSheet();updSelbar();};
 $('#bannerX').onclick=()=>{if(routing)stopRoute();else stopPlace();};
 function fullScreen(){const d=document,e=d.documentElement;if(d.fullscreenElement){d.exitFullscreen();return;}const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f){toast('Le plein écran est bloqué ici. Ouvre le jeu dans Chrome.');return;}try{const r=f.call(e);if(r&&r.catch)r.catch(()=>toast('Le plein écran est bloqué ici. Ouvre le jeu dans Chrome.'));}catch(_){}};
 document.addEventListener('fullscreenchange',()=>setTimeout(resize,60));
+/* Accrocher un wagon de l'inventaire à un train à l'arrêt. */
+function addWagon(T){
+  if(invCount('wagon')<1){toast('Pas de wagon dans ton inventaire : fabrique-le (Artisanat).');snd('no');return false;}
+  if(T.wag.length>=(T.kind==='main'?6:4)){toast('Pas plus de wagons pour ce train.');snd('no');return false;}
+  if(T.st!=='park'){toast('Arrête d’abord le train.');snd('no');return false;}
+  if(T.kind==='main'){if(!T.trail.some(k=>rowOf(k)<=2)){toast('Le wagon s’attache au dépôt : fais-y passer le train principal.');snd('no');return false;}invTake('wagon',1);T.wag.push({it:null,n:0});const top=Math.min(...T.trail.map(rowOf));T.trail.push(key(MC,top-1));}
+  else{const tail=T.trail[T.trail.length-1],n=nbrs(T,tail).find(q=>!RES.has(q)&&!T.trail.includes(q));if(!n){toast('Il faut une case de voie libre derrière le train.');snd('no');return false;}invTake('wagon',1);T.wag.push({it:null,n:0});T.trail.push(n);RES.set(n,T.id);}
+  jlog('wagon',tName(T));snd('build');toast('Wagon accroché : '+tName(T)+' a '+T.wag.length+' wagon'+(T.wag.length>1?'s':'')+'.');updSheet();updSelbar();return true;}
 let goAnim=null,xAnim=null;function goTo(y){goAnim={from:camY,to:clamp(y,minCam(),maxCam()),t:0};vel=0;velX=0;}
 function setView(v){if(v!==1&&S)S.f.side=1;view=v;velX=0;xAnim={from:camX,to:VIEWS[v],t:0};snd('click');updHUD();}
 /* =================== doigt ===================
@@ -1095,10 +1109,12 @@ $('#sheet').addEventListener('pointerdown',e=>e.stopPropagation());
 /* Glisser le panneau (inventaire, coffre…) vers le bas pour le ranger, quand il est déjà en haut de sa liste.
    Événements tactiles : ils continuent même si le navigateur commence à faire défiler. */
 {const sh=$('#sheet');let sw=null;
- const start=(x,y)=>{sw=sheetK&&sh.scrollTop<=0?{x,y}:null;};
+ const start=(x,y)=>{sw=sheetK?{x,y,top:sh.scrollTop<=0}:null;};
  const move=(x,y)=>{if(!sw||!sheetK)return;const dy=y-sw.y,dx=x-sw.x;
-   if(sh.scrollTop>0){sw=null;return;}
-   if(dy>70&&dy>Math.abs(dx)*1.5){sw=null;invSel=null;invMove=null;closeSheet();updSelbar();updHUD();}};
+   if(sh.scrollTop>0)sw.top=false;
+   if(sw.top&&dy>70&&dy>Math.abs(dx)*1.5){sw=null;invSel=null;invMove=null;closeSheet();updSelbar();updHUD();return;}
+   /* Inventaire : glisser à gauche → onglet suivant, à droite → onglet précédent (dans l'ordre de INVTABS). */
+   if(sheetK==='inv'&&Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){sw=null;const i=INVTABS.indexOf(invTab),t=INVTABS[clamp(i+(dx<0?1:-1),0,INVTABS.length-1)];if(t&&invTab!==t){invTab=t;invSel=null;invMove=null;updSheet();snd('click');}}};
  sh.addEventListener('touchstart',e=>{const t=e.touches[0];if(e.touches.length===1)start(t.clientX,t.clientY);else sw=null;},{passive:true});
  sh.addEventListener('touchmove',e=>{const t=e.touches[0];move(t.clientX,t.clientY);},{passive:true});
  sh.addEventListener('touchend',()=>{sw=null;});
