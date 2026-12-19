@@ -939,7 +939,7 @@ function showIntro(){const sv=load();
   <p style="font-size:15px">Le chantier pose 1 km avec ${RPK.rails} rails et ${RPK.traverse} traverses.</p>
   <div class="acts">${sv&&!sv.done?'<button class="btn" data-act="cont">Continuer la partie</button><button class="btn ghost" data-act="new">Nouvelle partie</button>':'<button class="btn" data-act="new">Commencer</button>'}</div>`);}
 function showMenu(){modal(`<div class="over">MENU</div><h1 style="font-size:26px">Pause</h1>
-  <div class="mlabel">CAMÉRA</div><div class="seg"><button class="btn ghost ${OPT.free?'':'on'}" data-act="camm" data-v="0">Par côtés</button><button class="btn ghost ${OPT.free?'on':''}" data-act="camm" data-v="1">Libre</button></div>
+  <div class="mlabel">CAMÉRA</div><div class="seg"><button class="btn ghost ${OPT.free?'':'on'}" data-act="camm" data-v="0">Par côtés</button><button class="btn ghost ${OPT.free===2?'on':''}" data-act="camm" data-v="2">Un axe</button><button class="btn ghost ${OPT.free===1?'on':''}" data-act="camm" data-v="1">Libre</button></div>
   <div class="mlabel">CONTENU DES BÂTIMENTS</div><div class="seg"><button class="btn ghost ${OPT.stock?'on':''}" data-act="opt" data-v="1">Affiché</button><button class="btn ghost ${OPT.stock?'':'on'}" data-act="opt" data-v="0">Caché</button></div>
   <div class="mlabel">VITESSE</div><div class="seg">${[1,2,4].map(v=>`<button class="btn ghost ${S.speed===v?'on':''}" data-act="spd" data-v="${v}">×${v}</button>`).join('')}</div>
   <p style="font-size:14px;color:var(--soft)">Temps de jeu : ${fmt(S.t)} · carte n°${S.seed}</p>
@@ -1032,15 +1032,16 @@ cvs.addEventListener('pointermove',e=>{
   const dx=e.clientX-ptr.x0,dy0=e.clientY-ptr.y0;
   if(!ptr.moved&&Math.hypot(dx,dy0)>9)ptr.moved=true;
   if(ptr.tr){const[tx,ty]=toTile(e.clientX,e.clientY);trackStroke(ptr.tr,tx,ty);return;}
-  if(!ptr.mode&&ptr.moved)ptr.mode=OPT.free?'xy':Math.abs(dx)>Math.abs(dy0)*1.3?'x':'y';
-  /* Caméra libre : on glisse la carte dans tous les sens. */
-  if(ptr.mode==='xy'){camX=clamp(camX-(e.clientX-ptr.x)/ts,W/2/ts-1,COLS+1-W/2/ts);xAnim=null;}
+  if(!ptr.mode&&ptr.moved)ptr.mode=OPT.free===1?'xy':Math.abs(dx)>Math.abs(dy0)*1.3?(OPT.free?'h':'x'):'y';
+  /* Caméra libre : on glisse la carte dans tous les sens. Un axe : seulement à l'horizontale ou à la verticale, selon le début du geste. */
+  if(ptr.mode==='xy'||ptr.mode==='h'){camX=clamp(camX-(e.clientX-ptr.x)/ts,W/2/ts-1,COLS+1-W/2/ts);xAnim=null;}
   ptr.x=e.clientX;
   if(ptr.mode==='y'||ptr.mode==='xy'){const dy=e.clientY-ptr.y,now=performance.now(),dt=Math.max(.008,(now-ptr.t)/1000);camY-=dy/th;vel=vel*.6+(-dy/th/dt)*.4;clampCam();ptr.t=now;}
   ptr.y=e.clientY;
 });
 function endPtr(e){if(!ptr||e.pointerId!==ptr.id)return;
   if(ptr.tr){trackCommit(ptr.tr);ptr=null;updSelbar();return;}
+  if(ptr.mode==='h'){ptr=null;return;}
   if(ptr.mode==='x'){const dx=e.clientX-ptr.x0;if(Math.abs(dx)>40)setView(clamp(view+(dx>0?-1:1),0,2));ptr=null;return;}
   if(ptr.hold&&ptr.hold.on){if(ptr.hold.n)jlog('main',ptr.hold.n);ptr=null;return;}
   if(!ptr.moved)tap(e.clientX,e.clientY);else if(performance.now()-ptr.t>90)vel=0;ptr=null;}
@@ -1078,7 +1079,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 resize();begin(fresh(SEED0));showIntro();requestAnimationFrame(frame);
 /* =================== accès pour les tests =================== */
 window.__g={give:o=>{for(const k in o)invAdd(k,o[k]);},invCount:k=>invCount(k),queueCraft:r=>queueCraft(r),get boxT(){return boxT;},get S(){return S;},get RES(){return RES;},update,fresh,begin,netBuild,spot,build,demolish,link,unTrack,nbrs,plan,setGoal,tryGo,stopsAt,placeTrain,startPlace,stopPlace,startRoute,okRoute,tap,toTile,orderTo,loadHere,tapWagon,hintText,updHUD,mainT,camp,depot,km,zoneOre,jText,setView,
-  get ptr(){return ptr;},get routing(){return routing;},get placing(){return placing;},get sel(){return sel;},set sel(v){sel=v;updSelbar();},X,Y,get ts(){return ts;},get th(){return th;},setCam:y=>{camY=y;clampCam();},get camX(){return camX;},get view(){return view;}};
+  get ptr(){return ptr;},get routing(){return routing;},get placing(){return placing;},get sel(){return sel;},set sel(v){sel=v;updSelbar();},X,Y,get ts(){return ts;},get th(){return th;},setCam:y=>{camY=y;clampCam();},get camX(){return camX;},get camY(){return camY;},get view(){return view;}};
 })();
 </script>
 </body>
