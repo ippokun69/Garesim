@@ -214,10 +214,10 @@ const HCRAFT={
   four:{n:'Four',in:{bois:8},out:{four:1},t:4},
   fab:{n:'Fabricateur',in:{bois:10,fer:6},out:{fab:1},t:6},
   quai:{n:'Quai',in:{bois:6},out:{quai:1},t:3},
-  ptrain:{n:'Petit train',in:{fer:12,bois:8},out:{ptrain:1},t:8},
+  ptrain:{n:'Motrice',in:{fer:12,bois:8},out:{ptrain:1},t:8},
   wagon:{n:'Wagon',in:{fer:4,bois:2},out:{wagon:1},t:4},
 };
-Object.assign(INAME,{foreuse:'foreuse',scierie:'scierie',four:'four',fab:'fabricateur',quai:'quai',ptrain:'petit train',wagon:'wagon'});
+Object.assign(INAME,{foreuse:'foreuse',scierie:'scierie',four:'four',fab:'fabricateur',quai:'quai',ptrain:'motrice',wagon:'wagon'});
 
 /* =================== carte ===================
    Minerai par case, comme des gisements : chaque case a une sorte et une quantité. */
@@ -247,7 +247,7 @@ let BYID=new Map(),BLD=new Map(),RES=new Map(),TBYID=new Map();
 const depot=()=>S.b[0],camp=()=>S.b[1],km=()=>S.R-ROW0,mainT=()=>S.trains[0];
 const tById=id=>S.trains.find(t=>t.id===id);
 function newTrain(s,kind,trail){
-  const nW=kind==='main'?2:2;
+  const nW=kind==='main'?2:0; /* petit train : une motrice seule ; on lui accroche des wagons fabriqués */
   return{id:s.nextId++,kind,n:kind==='main'?0:(s.nSmall=(s.nSmall||0)+1),trail,wag:Array.from({length:nW},()=>({it:null,n:0})),
     path:[],p:0,v:0,st:'park',tgt:null,route:[],ri:0,mode:'man',idleX:0,xq:0,wt:0,retry:0,noUnl:0,pq:null,log:[]};
 }
@@ -693,7 +693,8 @@ function hintText(){
   if(S.b.some(b=>b.type==='fab'&&!b.rec))return'Touche ton fabricateur et choisis ce qu’il assemble (« Rails » ou « Traverses »).';
   if(!has('quai'))return'Fabrique un quai (dans l’Artisanat) et pose-le le long de la grande ligne. Tes petits trains y déposent d’un côté, le train principal y charge de l’autre.';
   if(Object.keys(S.tk).length<4)return'Touche les rails dans ta barre du bas : trace au doigt une voie qui passe le long de tes foreuses, du fabricateur et du quai. 1 rail par case.';
-  if(!small.length)return'Fabrique un petit train (dans l’Artisanat), touche-le, puis touche ta voie pour l’y poser.';
+  if(!small.length)return'Fabrique une motrice (dans l’Artisanat), touche-la dans ta barre du bas, puis touche ta voie pour l’y poser.';
+  if(small.some(T=>!T.wag.length))return'Ta motrice n’a pas de wagon : fabrique un wagon (Artisanat), touche-le dans ta barre du bas, puis touche la motrice.';
   if(small.every(T=>T.mode!=='auto'))return'Touche ton petit train, puis « Tracer » : touche ses arrêts dans l’ordre (foreuses → four → fabricateur → quai).';
   if(!has('scierie'))return'Pour les traverses, il faut du bois : pose une scierie sur une forêt, et un fabricateur réglé sur « Traverses ».';
   const C=camp();if((C.buf.rails||0)<RPK.rails||(C.buf.traverse||0)<RPK.traverse)return'Le chantier attend des rails et des traverses : charge le train principal au quai (touche le quai), puis touche le chantier.';
@@ -720,7 +721,7 @@ function updSelbar(){
   }else if(placing){
     if(placing.type==='voie'){key='voie'+placing.erase;sk=`<div class="t"><b>Voie</b>${placing.erase?'Gomme : glisse sur une voie pour la retirer.':'Pose le doigt sur la case de départ et glisse : la voie suit une ligne droite puis un virage. Rien n’est construit avant de lever le doigt. 1 rail par case (de ton inventaire).'}<br><span class="g">Pour faire défiler : glisse sur la grande ligne.</span></div><div class="acts"><button class="btn ghost sm" data-act="erase">${placing.erase?'Tracer':'Gomme'}</button><button class="btn sm" data-act="pdone">✓</button></div>`;}
     else if(placing.type==='wagon'){const n=invCount('wagon');key='pwag'+n;sk=`<div class="t"><b>Wagon</b>Touche un train à l’arrêt pour l’accrocher · ${n} dans ton inventaire.</div>`;}
-    else if(placing.type==='train'){key='ptr';sk=`<div class="t"><b>Petit train</b>Touche une de tes voies (3 cases libres d’affilée).</div>`;}
+    else if(placing.type==='train'){key='ptr';sk=`<div class="t"><b>Motrice</b>Touche une case libre de tes voies.</div>`;}
     else{const t=BT[placing.type],o=placing.o;key='pl'+placing.type;sk=`<div class="t" data-f="tx"></div><div class="acts"><button class="btn" data-act="pok">✓</button></div>`;
       parts.tx=`<b>${t.n}</b>${o?(o.ok?'Ici, c’est bon · '+invCount(placing.type)+' dans ton inventaire'+(o.zone?' · zone : '+Object.keys(o.zone).map(i=>'<span class="ing" title="'+INAME[i]+'">'+(ICON[i]||INAME[i])+'</span>').join(' '):''):'<span class="bad">'+o.reason+'</span>'):'Touche un emplacement.'}`;}
   }else if(sel&&sel.k==='t'){
@@ -840,14 +841,14 @@ function stopPlace(){placing=null;$('#banner').hidden=true;$('#frame').hidden=tr
 function startRoute(T){closeSheet();routing={id:T.id,st:[]};$('#bannerT').textContent='Tournée '+(T.kind==='main'?'du train principal':'du petit train '+T.n)+' : touche ses arrêts';$('#banner').hidden=false;$('#frame').hidden=false;updSelbar();}
 function stopRoute(){routing=null;$('#banner').hidden=true;$('#frame').hidden=true;updSelbar();}
 function okRoute(){const T=tById(routing.id),L=routing.st.slice();if(!T||L.length<2){toast('Il faut au moins 2 arrêts.');return;}stopRoute();T.route=L;T.mode='auto';T.ri=0;T.pq=null;setGoal(T,{b:L[0]});jlog('trace',tName(T),L.length);snd('build');toast(tName(T,1)+' fait sa tournée.');sel={k:'t',id:T.id};updSelbar();}
-/* Poser un petit train : 3 cases de voie libres d'affilée. */
+/* Poser une motrice (petit train sans wagon) : 1 case de voie libre. */
 function placeTrain(k){
   if(S.tk[k]==null){toast('Touche une de tes voies.');snd('no');return;}
   const T0={kind:'small'},chain=[k];let prev=null,cur=k;
-  while(chain.length<3){const n=nbrs(T0,cur).filter(q=>q!==prev&&!chain.includes(q)&&!RES.has(q));if(!n.length)break;prev=cur;cur=n[0];chain.push(cur);}
-  if(chain.length<3||chain.some(q=>RES.has(q))){toast('Il faut 3 cases de voie libres d’affilée.');snd('no');return;}
+  while(chain.length<1){const n=nbrs(T0,cur).filter(q=>q!==prev&&!chain.includes(q)&&!RES.has(q));if(!n.length)break;prev=cur;cur=n[0];chain.push(cur);}
+  if(chain.some(q=>RES.has(q))){toast('Cette case de voie est occupée.');snd('no');return;}
   if(invCount('ptrain')<1){toast('Pas de petit train dans ton inventaire : fabrique-le.');snd('no');return;}
-  invTake('ptrain',1);const T=newTrain(S,'small',chain);S.trains.push(T);for(const q of chain)RES.set(q,T.id);netBuild();stopPlace();sel={k:'t',id:T.id};snd('build');toast(tName(T,1)+' est sur ta voie. Touche « Tracer ».');
+  invTake('ptrain',1);const T=newTrain(S,'small',chain);S.trains.push(T);for(const q of chain)RES.set(q,T.id);netBuild();stopPlace();sel={k:'t',id:T.id};snd('build');toast(tName(T,1)+' est sur ta voie. Accroche-lui un wagon (depuis ta barre du bas), puis « Tracer ».');
 }
 /* Toucher la carte. */
 function toTile(cx,cy){const r=cvs.getBoundingClientRect();return[(cx-r.left-W/2)/ts+camX,(cy-r.top-H/2)/th+camY];}
