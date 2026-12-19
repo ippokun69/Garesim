@@ -513,11 +513,14 @@ function loadHere(T,b,quiet){
   if(!it){toast(b.type==='camp'?'Le chantier ne donne rien : il prend les rails.':'Rien à charger ici.');snd('no');return false;}
   if(b.type==='depot'&&!((S.stock.rails||0)>0)){toast('Pas de rails au dépôt : fabrique-les avec « Bâtir », en bas.');snd('no');return false;}
   const free=w=>!w.ld&&(!w.n||(w.it===it&&w.n<WCAP));
-  let i=T.wag.findIndex(w=>free(w)&&w.n>0);if(i<0)i=T.wag.findIndex(free);
+  /* Un wagon vide qui attendait autre chose (ordre resté en plan) est libre aussi : le dernier toucher l'emporte. */
+  const idle=w=>!w.n&&w.ld&&w.ld!==it&&w.ld!=='>';
+  let i=T.wag.findIndex(w=>free(w)&&w.n>0);if(i<0)i=T.wag.findIndex(free);if(i<0)i=T.wag.findIndex(idle);
   if(i<0){
     const oc=[];T.wag.forEach((w,k)=>{if(w.n&&w.it!==it)oc.push(k);});
-    if(oc.length){toast('Pas de wagon libre pour '+du(it)+' : '+oc.map(k=>'wagon '+(k+1)+' ('+nm(T.wag[k].it,T.wag[k].n)+')').join(', ')+'. Touche un wagon en bas pour le vider.');blinkW(T,oc);}
-    else toast(T.wag.some(w=>w.ld===it)?'Tous tes wagons chargent déjà '+du(it)+'.':'Tous tes wagons sont pleins de '+(it==='rails'?'rails':it)+'.');
+    const pw=T.pendW?' (Ton wagon acheté attend au dépôt ou au chantier.)':'';
+    if(oc.length){toast('Pas de wagon libre pour '+du(it)+' : '+oc.map(k=>'wagon '+(k+1)+' ('+nm(T.wag[k].it,T.wag[k].n)+')').join(', ')+'. Touche un wagon en bas pour le vider.'+pw);blinkW(T,oc);}
+    else toast((T.wag.some(w=>w.ld===it)?'Tous tes wagons chargent déjà '+du(it)+'.':'Tous tes wagons sont pleins de '+(it==='rails'?'rails':it)+'.')+pw);
     snd('no');return false;
   }
   const w=T.wag[i];w.ld=it;w.lq=Math.min(10,WCAP-w.n);S.f.ldn=(S.f.ldn||0)+1;if(!quiet)snd('click');
