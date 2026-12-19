@@ -170,6 +170,10 @@ Mehmet joue la 1.2 et fait **une grande liste** d'idées ; on la traitera ensuit
    - **Les rails ne coûtent rien.** RPK = 2 rails par km, 1 fer → 2 rails, un gisement = 200 minerais = 400 rails, alors que les 100 km n'en demandent que 200. Un train de 6 wagons porte 60 rails = 30 km : la partie se finit en 4 voyages.
    - Proposition : (1) les chiffres d'abord, par exemple 5 rails par km et 1 fer + 1 bois → 1 rail, vérifiés au bot ; (2) écarter les gisements de départ de plus d'une longueur de train ; (3) ne pas interdire le regroupement (c'est une bonne idée de joueur), mais faire qu'il ne suffise plus.
 
+9. **Charger par dizaine** (demande de Mehmet). Un toucher = 10 unités, puis on arrête. Aujourd'hui, l'ordre ne s'arrête que quand le wagon est plein. Or dans un bloc compact, l'usine voisine vide le wagon au fur et à mesure (le déchargement passe avant le chargement dans `xferStep`). Le wagon n'est donc jamais plein, et le chargement ne s'arrête jamais : c'est le moteur du « tapis roulant » du n°8.
+   - Code prévu : compter les unités chargées par l'ordre (`w.lq` = 10, −1 à chaque chargement, l'ordre finit à 0).
+   - Sauvegarde compatible : un vieil ordre sans `lq` compte comme 10.
+
 ## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
 Le code peut être repris, c'est un seul fichier HTML5 canvas en JS pur :
 - **Réseau :** rails = arêtes entre cases (`ek(a,b)`), adjacence `ADJ`. Les cases d'un bâtiment sont reliées entre elles, donc les trains traversent les bâtiments.
