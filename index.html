@@ -502,9 +502,12 @@ const minCam=()=>H/2/th-8.2,depCam=()=>H/2/th-5.2;
 function maxCam(){return Math.max(minCam(),S.R+FOG+2-H/2/th);}
 function clampCam(){camY=clamp(camY,minCam(),maxCam());}
 function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+/* BFIT : décalage vers le bas (px) pendant le dessin d'un bâtiment, pour que son toit commence sur sa case
+   au lieu de dépasser au-dessus ; le toit est alors un peu moins haut, le bas du mur reste au bas de la case. */
+let BFIT=0;
 function box(x,y,w,h,z,top,front){
-  const x0=X(x),y0=Y(y,z),ww=w*ts,hh=h*th,zz=z*ts*ZF;
-  ctx.fillStyle='rgba(60,35,15,.2)';ctx.fillRect(x0+ts*.1,Y(y+h)-th*.05,ww,th*.22);
+  const x0=X(x),y0=Y(y,z),ww=w*ts,zz=z*ts*ZF,hh=h*th-BFIT;
+  ctx.fillStyle='rgba(60,35,15,.2)';ctx.fillRect(x0+ts*.1,Y(y+h)-th*.05-BFIT,ww,th*.22);
   ctx.fillStyle=front;ctx.fillRect(x0,y0+hh,ww,zz);
   ctx.fillStyle=top;ctx.fillRect(x0,y0,ww,hh);
 }
@@ -569,7 +572,8 @@ function drawMainLine(top,bot){
   if(S.R<bot){ctx.strokeStyle='rgba(122,82,51,.35)';ctx.setLineDash([4,6]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,Y(S.R+1));ctx.lineTo(x,Y(Math.min(ROWS,bot)));ctx.stroke();ctx.setLineDash([]);}
 }
 function bColor(t){return{quai:['#9a7448','#6b4a2e'],foreuse:['#5E5650','#3F3A36'],scierie:['#9A6A44','#6E4A2F'],fab:['#4E5D6A','#33404B'],quai:['#8a6a45','#5e4630']}[t]||['#888','#555'];}
-function drawBuilding(b){
+function drawBuilding(b){BFIT=(b.type==='depot'?.8:b.type==='quai'?.25:.55)*ts*ZF;ctx.save();ctx.translate(0,BFIT);try{drawBuilding0(b);}finally{ctx.restore();BFIT=0;}}
+function drawBuilding0(b){
   const{x,y}=b;
   if(b.type==='depot'){box(x+.12,y+.12,2.76,2.05,.8,'#A0582E','#6C3A1E');ctx.fillStyle='#F4E4BC';ctx.fillRect(X(x+.7),Y(y+1.6,.8)+2,ts*1.6,th*.5);ctx.fillStyle='#2A1D14';ctx.font=`400 ${Math.round(ts*.34)}px Rye,serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('DÉPÔT',X(x+1.5),Y(y+1.85,.8)+2);return;}
   if(b.type==='quai'){ctx.fillStyle='rgba(60,35,15,.2)';ctx.fillRect(X(x+.1),Y(y+b.h)-th*.05,ts*.9,th*.2);
