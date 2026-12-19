@@ -132,7 +132,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .slots{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
 .slot{aspect-ratio:5/4;background:var(--paper);border-radius:9px;position:relative;display:flex;align-items:center;justify-content:center;padding:0}
 .slot svg{width:62%;height:62%}.slot b{position:absolute;right:4px;bottom:2px;font-size:12px;font-weight:700}.slot.e{opacity:.5}.slot small{font-size:11px;color:var(--soft)}
-.crafts{display:grid;grid-template-columns:1fr 1fr;gap:6px}.crow{display:flex;gap:8px;align-items:center;text-align:left;background:var(--paper);border-radius:10px;padding:7px}.crow svg{width:30px;height:30px;flex:none}.crow b{display:block;font-size:14px}.crow small{display:block;font-size:12px;color:var(--soft)}.crow.no{opacity:.42}
+.crafts{display:grid;grid-template-columns:1fr 1fr;gap:6px}.crow{display:flex;gap:8px;align-items:center;text-align:left;background:var(--paper);border-radius:10px;padding:7px}.crow svg{width:30px;height:30px;flex:none}.crow b{display:block;font-size:14px}.crow small{display:block;font-size:12px;color:var(--soft)}.crow.no{opacity:.42}.cic{position:relative;flex:none;display:flex}.cn{position:absolute;right:-5px;bottom:-4px;font-style:normal;font-size:11px;font-weight:700;line-height:1;background:var(--ink);color:var(--cream);border-radius:7px;padding:1px 4px;min-width:14px;text-align:center}.cn:empty{display:none}
 .ings{display:flex!important;align-items:center;gap:6px;flex-wrap:wrap}.ing{display:inline-flex;align-items:center;gap:1px}.crow .ing svg{width:17px;height:17px}.ing i{font-style:normal;font-weight:700;color:var(--ink);font-size:12px}.ings em{font-style:normal;margin-left:auto}
 #tabInv .slots{touch-action:none}.slot.drag{opacity:.3}.slot.over{outline:3px dashed var(--rust)}#ivghost{position:fixed;z-index:50;pointer-events:none;width:56px;height:46px;border-radius:9px;background:var(--paper);box-shadow:0 6px 14px #0006;display:flex;align-items:center;justify-content:center;transform:translate(-50%,-70%) scale(1.1)}#ivghost svg{width:62%;height:62%}#ivghost b{position:absolute;right:4px;bottom:2px;font-size:12px}
 .cq{display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap}.cq span{position:relative;width:38px;height:38px;background:var(--paper);border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}.cq svg{width:26px;height:26px}.cq i{position:absolute;left:0;bottom:0;height:4px;background:var(--rust)}
@@ -733,7 +733,7 @@ function openSheet(k){if(placing)stopPlace();if(routing)stopRoute();sel=null;she
   if(k==='inv'){
     /* Pas de boutons d'onglets (demande de Mehmet) : on glisse à gauche/droite ; l'Artisanat a un fond plus foncé. */
     b.innerHTML=`<div id="tabInv"><div class="slots" id="ivg"></div><div id="ivm"></div></div>
-    <div id="tabCraft"><div id="cqg"></div><div class="crafts">${Object.entries(HCRAFT).map(([r,R])=>`<button class="crow" data-act="craft" data-r="${r}">${ICON[Object.keys(R.out)[0]]||''}<span><b>${R.n}${Object.values(R.out)[0]>1?' ×'+Object.values(R.out)[0]:''}</b><small class="ings">${ingH(R.in)}<em>${R.t} s</em></small></span></button>`).join('')}</div></div>`;
+    <div id="tabCraft"><div id="cqg"></div><div class="crafts">${Object.entries(HCRAFT).map(([r,R])=>`<button class="crow" data-act="craft" data-r="${r}"><span class="cic">${ICON[Object.keys(R.out)[0]]||''}<i class="cn"></i></span><span><b>${R.n}${Object.values(R.out)[0]>1?' ×'+Object.values(R.out)[0]:''}</b><small class="ings">${ingH(R.in)}<em>${R.t} s</em></small></span></button>`).join('')}</div></div>`;
   }else if(k==='box'){
     b.innerHTML=`<div class="sh"><h2 id="bxt"></h2><span>touche une pile pour la déplacer</span></div><div class="cat">CONTENU</div><div class="slots" id="bxg"></div><div class="cat">TON INVENTAIRE</div><div class="slots" id="ivg"></div>`;
   }
@@ -752,7 +752,9 @@ function updSheet(){
   if($('#ivm')){const s=invSel!=null&&S.inv[invSel];set('#ivm',invMove!=null?'<b>Touche la case d’arrivée.</b><button class="btn ghost" data-act="im" data-m="cancel">Annuler</button>':s?`<b>${s.n} ${INAME[s.it]||s.it}</b>${placeable(s.it)?'<button class="btn" data-act="im" data-m="place">Placer</button>':''}${s.n>1&&S.inv.some(x=>!x)?'<button class="btn ghost" data-act="im" data-m="split">Diviser</button>':''}<button class="btn ghost" data-act="im" data-m="move">Déplacer</button><button class="btn ghost" data-act="im" data-m="drop">Jeter</button>`:'');}
   if($('#bxg'))set('#bxg',boxSlots().map((s,i)=>slotH(s,'bx',i)).join('')||'<small class="g">Vide.</small>');
   if($('#bxt'))set('#bxt',boxTitle());
-  if($('#tabCraft'))for(const c of $('#tabCraft').querySelectorAll('.crow')){const no=!canPay(HCRAFT[c.dataset.r].in);if(c.classList.contains('no')!==no)c.classList.toggle('no',no);}
+  /* Artisanat : grisé si impossible, et dans le coin de l'icône, combien de fois on peut le fabriquer avec l'inventaire. */
+  if($('#tabCraft'))for(const c of $('#tabCraft').querySelectorAll('.crow')){const R=HCRAFT[c.dataset.r],n=Math.min(...Object.entries(R.in).map(([k,v])=>Math.floor(have(k)/v))),no=n<1;
+    if(c.classList.contains('no')!==no)c.classList.toggle('no',no);const e=c.querySelector('.cn'),t=n>0?String(n):'';if(e&&e.textContent!==t)e.textContent=t;}
   if($('#cqg'))set('#cqg',S.cq.length?'<div class="cq">'+S.cq.map((q,i)=>`<span>${ICON[Object.keys(HCRAFT[q.r].out)[0]]||''}${i===0?'<i style="width:'+Math.round(q.p*100)+'%"></i>':''}</span>`).join('')+'</div>':'');}
 function closeSheet(){sheetK=null;ivDragEnd(null);$('#sheet').classList.remove('open','craftbg');}
 /* Barre de raccourcis : la 1re rangée de l'inventaire. Un toucher = poser. */
