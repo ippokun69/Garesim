@@ -139,6 +139,18 @@ Mehmet voulait que je le regarde jouer. Je ne vois pas son écran, donc le jeu t
 - Partie complète du bot : environ 150 lignes, 10 000 caractères. Pas de coût mesurable (0,024 ms par pas).
 - Pour lire un journal : regarder d'abord le résumé, puis les « rien » longs, les ✗ et les touchers dans le vide.
 
+### 1re partie de la 1.2 avec la boîte noire (carte 1869)
+**Km 100 en 22:34** (1re partie de la 1.1 : 33:40). 5 bâtiments, 1 voie (posée à 15:36), un petit train à 14:21, et la recherche « Chargement automatique » seulement à 18:13. **On gagne sans jamais automatiser.**
+
+Ce que le journal montre :
+- **Trop facile, trop court** (confirme le n°8) : 4 voyages de 40 rails suffisent. De km 22 à km 59 en 2 minutes, puis km 79 à 13:00.
+- **Le pire moment : bloqué à km 79 de 12:30 à 17:42.** Mine de charbon épuisée à 10:17, mine de fer à 11:26. Plus de charbon pour le tender (train lent). 36 fer au dépôt, mais **le dépôt ne rend pas le fer ni le bois aux wagons** (seulement les rails). Il s'en sort seul : nouvelle mine de charbon à 16:31 (km 5), nouvelle mine de fer à 20:11 (km 16). À améliorer : montrer où est le prochain gisement, et pouvoir reprendre du stock au dépôt (lien avec les zones de stockage, n°4).
+- **Bug du 1er conseil** : « Ton train porte 10 rails. Touche le chantier » est resté affiché de 0:00 à 4:07, alors qu'il avait rangé ces rails au dépôt à 0:48. Et « Le train descend vers le chantier… » s'affichait à chaque départ, même vers la scierie. Ce conseil (`!S.f.del1` dans `hintText`) cachait tous les autres. À corriger : se baser sur ce que le train porte vraiment, et sur sa destination.
+- **102 sons « non »**, surtout « Plus de wagon libre » (×28 à 20:33, ×10 à 5:40) : il touche un bâtiment pour charger alors que tous les wagons sont pleins. Intention à lui demander.
+- **« Attends qu'il soit arrêté, puis touche encore… » environ 20 fois** (×8 au chantier à 4:31) : il touche pendant que le train roule. Il voudrait sans doute commander le chargement à l'avance. Petit bug aussi : ce message parle de charger au chantier, qui ne donne rien.
+- **Beaucoup de « P → Ce point de la voie »** : il place le train au case près dans son bloc compact.
+- Le jeu marche bien sur ces points : 12 touchers dans le vide sur 503 (la précision du toucher est bonne), le chargement en touchant le bâtiment est adopté tout de suite, les trains ne se bloquent presque pas entre eux (1 %).
+
 ## Prochaine étape (proposée à Mehmet, pas encore tranchée)
 Mehmet joue la 1.2 et fait **une grande liste** d'idées ; on la traitera ensuite. Conseil donné : on la code par petits lots testés, pas tout d'un coup.
 1. Il teste la 1.2 (surtout : la phase à la main est-elle amusante ou trop longue ?).
