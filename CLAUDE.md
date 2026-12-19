@@ -141,6 +141,11 @@ Mehmet joue la 1.2 et fait **une grande liste** d'idées ; on la traitera ensuit
    - Piège : une coche qu'on oublie donne un train qui ne livre plus rien, et on croit à un bug.
    - À savoir : le chantier et le dépôt ont **le même stock** pour le bois, le fer et le charbon. Décharger ces marchandises au chantier, c'est déjà les mettre au dépôt.
 
+6. **Alimenter les usines et les mines** (demande de Mehmet). Aujourd'hui, elles tournent sans arrêt tant qu'elles ont de la place ; il veut qu'elles aient besoin d'être alimentées. Il n'a pas encore dit avec quoi : charbon (vapeur), eau, nourriture des ouvriers ?
+   - Coût caché : beaucoup plus d'allers-retours, lourds tant que le chargement se fait à la main. Tout l'équilibre testé par le bot est à refaire.
+   - Piège : si la mine de charbon a besoin de charbon, une panne de charbon arrête tout. Proposition : sans alimentation, le bâtiment **tourne au ralenti** au lieu de s'arrêter, comme le tender (« charbon avec filet »).
+   - À savoir : la forge consomme déjà du charbon (minerai + charbon → fer).
+
 ## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
 Le code peut être repris, c'est un seul fichier HTML5 canvas en JS pur :
 - **Réseau :** rails = arêtes entre cases (`ek(a,b)`), adjacence `ADJ`. Les cases d'un bâtiment sont reliées entre elles, donc les trains traversent les bâtiments.
