@@ -125,6 +125,20 @@ Tests 1.2 :
 - Torture : 0 collision, 0 erreur de réservation, 0 erreur. Il reste des blocages créés par des trajets au hasard (comme avant).
 - Sauvegarde puis rechargement OK (km 41 → 75, 0,02 ms par pas).
 
+### Boîte noire (journal de partie), ajoutée pendant le test de la 1.2
+Mehmet voulait que je le regarde jouer. Je ne vois pas son écran, donc le jeu tient un journal : menu (roue) → « Journal de partie (pour Claude) » → « Copier le journal », puis il le colle dans la conversation. Le bouton est aussi sur l'écran de fin.
+- Le journal vit dans la sauvegarde (`S.jl`), rien n'est envoyé nulle part. Une vieille sauvegarde commence son journal à la reprise (« journal depuis … »).
+- Ce qu'il note :
+  - ordres donnés aux trains (`P → Mine de fer`) ;
+  - chaque arrêt d'un train conduit à la main : durée, temps passé à ne rien faire, ce qui est entré ou sorti des wagons ;
+  - messages, avec « ✗ » quand le son « non » sonne ; les répétitions sont regroupées (×n) ;
+  - conseils affichés ;
+  - constructions, voies, achats, menus ouverts, poses annulées, vitesse ;
+  - une ligne de bilan par minute : km, stocks, et répartition du temps du train principal (roule / échange / attend la production / rien / bloqué), touchers, touchers dans le vide.
+- Le début est un résumé, avec les plus longues attentes sans rien faire.
+- Partie complète du bot : environ 150 lignes, 10 000 caractères. Pas de coût mesurable (0,024 ms par pas).
+- Pour lire un journal : regarder d'abord le résumé, puis les « rien » longs, les ✗ et les touchers dans le vide.
+
 ## Prochaine étape (proposée à Mehmet, pas encore tranchée)
 Mehmet joue la 1.2 et fait **une grande liste** d'idées ; on la traitera ensuite. Conseil donné : on la code par petits lots testés, pas tout d'un coup.
 1. Il teste la 1.2 (surtout : la phase à la main est-elle amusante ou trop longue ?).
@@ -150,6 +164,11 @@ Mehmet joue la 1.2 et fait **une grande liste** d'idées ; on la traitera ensuit
    - Forme : le train s'arrête à côté d'un gisement ou d'une forêt **sans bâtiment**. **Geste choisi par Mehmet : rester appuyé dessus** (comme le clic droit maintenu de Factorio). Le wagon se remplit tant que le doigt reste posé, **lentement** (bien moins vite qu'une mine), avec un anneau de progression au-dessus du doigt. Lever le doigt arrête.
    - À régler en le codant : bouger le doigt fait défiler la carte et annule le ramassage. Bloquer le menu d'appui long d'iPhone. Vitesse : environ 5 s d'appui pour un wagon, à tester.
    - À éviter : un toucher = 1 unité. Taper 50 fois sur un téléphone, c'est pénible. Mehmet trouve déjà les attentes trop longues.
+
+8. **Rééquilibrer : trop de rails, trop vite** (constat de Mehmet, avec une capture). Deux causes :
+   - **Le train garé fait tapis roulant.** Mehmet a collé mine de fer, mine de charbon, forge, scierie et atelier autour de la ligne. Garé au milieu, le train touche tout et fait tourner la chaîne sans rouler. La carte y aide : forêt, fer et charbon sont placés exprès près du départ.
+   - **Les rails ne coûtent rien.** RPK = 2 rails par km, 1 fer → 2 rails, un gisement = 200 minerais = 400 rails, alors que les 100 km n'en demandent que 200. Un train de 6 wagons porte 60 rails = 30 km : la partie se finit en 4 voyages.
+   - Proposition : (1) les chiffres d'abord, par exemple 5 rails par km et 1 fer + 1 bois → 1 rail, vérifiés au bot ; (2) écarter les gisements de départ de plus d'une longueur de train ; (3) ne pas interdire le regroupement (c'est une bonne idée de joueur), mais faire qu'il ne suffise plus.
 
 ## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
 Le code peut être repris, c'est un seul fichier HTML5 canvas en JS pur :

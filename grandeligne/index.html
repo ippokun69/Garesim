@@ -107,6 +107,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .note{font-size:14px;color:var(--soft);margin:10px 2px 0;line-height:1.35}
 #modal{position:absolute;inset:0;background:#1c130dc4;display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
 #modal[hidden]{display:none}
+#jlTa{width:100%;height:34vh;margin:8px 0 4px;padding:8px;border:2px solid var(--line);border-radius:10px;background:#fff8;font:11px/1.35 ui-monospace,Menlo,monospace;color:var(--ink);resize:none;user-select:text;-webkit-user-select:text;white-space:pre-wrap;overflow:auto}
+#jlSt{font-size:14px;font-weight:700;color:var(--green);min-height:18px}
 .mcard{background:var(--cream);border-radius:18px;padding:20px 18px 18px;width:100%;max-width:360px;box-shadow:0 8px 0 #0004;max-height:100%;overflow-y:auto}
 .mcard h1{margin:0;font-family:Rye,serif;font-weight:400;font-size:32px;line-height:1.1}
 .mcard .over{font-size:13px;font-weight:700;letter-spacing:1.2px;color:var(--rust)}
@@ -329,6 +331,7 @@ function atGoal(T,g){
   return false;
 }
 function startPlan(T,p){
+  jStop(T);
   for(const L of p.legs)for(const k of L.path)if(rowOf(k)>2)RES.set(k,T.id);
   T.mv={legs:p.legs,li:0,s:0,k:0,v:0};T.st='move';T.inDepot=false;T.wt=0;T.blkBy=null;
 }
@@ -357,6 +360,7 @@ function onStop(T){
   if(T.tgt&&T.tgt.t==='dodge'){const rf=T.tgt.ref;T.tgt=T.dodge;T.dodge=null;T.st='wait';T.retry=rf?.3:1.2;T.wt=0;return;}
   if(T.tgt&&!atGoal(T,T.tgt)){T.st='wait';T.retry=0;return;}
   T.st='park';
+  if(T.mode==='man'){jStop(T);T._st0=S.t;T._at=T.tgt?short(T.tgt):'?';T._c0=cargo(T);T._idl=0;}
   if(T.tgt&&T.mode==='man')logStop(T,T.tgt);
   if(T.pendW)attachW(T);
   T.tgt=null;T.wt=0;
@@ -584,7 +588,8 @@ function tickCamp(dt){
 function tickCraft(dt){const c=S.craft;if(c.q<=0){c.p=0;return;}c.p+=dt/CRAFT_T;if(c.p>=1){c.p=0;c.q--;S.stock.rails+=CRAFT_N;floatText(7.5,1.2,'+'+CRAFT_N+' rails','#FBF3E0');snd('craft');}}
 function onKm(){
   const k=km();
-  if(k>=GOAL){S.done=S.t;snd('win');const r=recs(),old=r[S.seed];if(old==null||S.t<old){r[S.seed]=S.t;try{localStorage.setItem(REC,JSON.stringify(r));}catch(e){}}save();setTimeout(showEnd,900);return;}
+  if(k%5===0)jlog('km',k);
+  if(k>=GOAL){jlog('fin');S.done=S.t;snd('win');const r=recs(),old=r[S.seed];if(old==null||S.t<old){r[S.seed]=S.t;try{localStorage.setItem(REC,JSON.stringify(r));}catch(e){}}save();setTimeout(showEnd,900);return;}
   if(k%10===0){toast('Kilomètre '+k+' !','big');snd('km');}
   bumpChip('km');
 }
@@ -676,14 +681,14 @@ function findTrackSpot(near){
 }
 function build(o){
   if(!o||!o.ok)return null;
-  if(o.k==='trk'){pay(o.cost);const t={id:S.nextId++,c:o.t.c,a:o.t.a,b:o.t.b,top:o.t.top?1:0,bot:o.t.bot?1:0,del:0,born:S.t};S.tk.push(t);netBuild();snd('build');return t;}
+  if(o.k==='trk'){pay(o.cost);const t={id:S.nextId++,c:o.t.c,a:o.t.a,b:o.t.b,top:o.t.top?1:0,bot:o.t.bot?1:0,del:0,born:S.t};S.tk.push(t);netBuild();snd('build');jlog('v',tKind(t),t.b-t.a+1,o.cost.rails||0);return t;}
   const t=BT[o.type];pay(bCost(o.type));
   const b={id:S.nextId++,type:o.type,x:o.bx,y:o.by,w:2,h:2,buf:{},prog:0,dep:o.dep,born:S.t,st2:''};if(!Object.keys(bCost(o.type)).length)b.free=1;
-  S.b.push(b);netBuild();snd('build');puff(b.x+1,b.y+1);return b;
+  S.b.push(b);netBuild();snd('build');puff(b.x+1,b.y+1);jlog('b',t.n,Math.max(0,b.y-ROW0));return b;
 }
 function demolish(b){
   if(b.type==='depot'||b.type==='camp')return;
-  S.b.splice(S.b.indexOf(b),1);if(!b.free)refund(BT[b.type].cost,.5);
+  S.b.splice(S.b.indexOf(b),1);if(!b.free)refund(BT[b.type].cost,.5);jlog('d',BT[b.type].n);
   const isB=g=>g&&g.t==='b'&&g.id===b.id;
   for(const T of S.trains){
     T.log=T.log.filter(g=>!isB(g));
@@ -696,7 +701,7 @@ function removeTrack(t){
   if(t.del)return;
   const tt=trackTiles(t),str=new Set(tt.str);
   for(const b of S.b){const q=QB.get(b.id);if(q&&q.some(k=>str.has(k))){toast('Un bâtiment s’appuie sur cette voie : démolis-le d’abord.');snd('no');return;}}
-  refund(trackCost(tt),.5);t.del=1;
+  refund(trackCost(tt),.5);t.del=1;jlog('v-');
   for(const T of S.trains)if(T.tgt&&T.tgt.t==='trk'&&T.tgt.id===t.id){T.tgt=null;if(!T.mv)T.st='park';}
   netBuild();tickTracks();sel=null;
   toast(S.tk.includes(t)?'La voie sera retirée dès que les trains l’auront quittée.':'Voie retirée, la moitié est rendue.');
@@ -704,13 +709,13 @@ function removeTrack(t){
 function buyWagon(T){
   const K=KIND[T.kind];if(T.wag.length+T.pendW>=K.maxW){toast(K.maxW+' wagons au maximum pour ce train.');return false;}
   if(!canPay(C_WAGON)){toast(missTxt(C_WAGON)+'.');snd('no');return false;}
-  pay(C_WAGON);T.pendW++;snd('build');
+  pay(C_WAGON);T.pendW++;snd('build');jlog('w+',tn(T));
   attachW(T);if(T.pendW)toast('Le wagon t’attend au dépôt ou au chantier : fais-y passer le train.');
   return true;
 }
 function buySmall(){
   if(!canPay(C_SMALL)){toast(missTxt(C_SMALL)+'.');snd('no');return null;}
-  pay(C_SMALL);const T=newTrain(S,'small');S.trains.push(T);snd('build');
+  pay(C_SMALL);const T=newTrain(S,'small');S.trains.push(T);snd('build');jlog('t+');
   sel={k:'t',id:T.id};closeSheet();updSelbar();goTo(minCam());
   toast(tName(T)+' est au dépôt. Touche un bâtiment pour l’y envoyer.');S.f.small=1;return T;
 }
@@ -722,7 +727,7 @@ function startRes(k){
   pay(R.cost);S.res.cur=k;S.res.p=0;snd('build');toast('Recherche lancée : '+R.n+'.');return true;
 }
 function tickRes(dt){const r=S.res;if(!r.cur)return;r.p+=dt/RS[r.cur].t;if(r.p>=1){r[r.cur]=1;toast('Recherche trouvée : '+RS[r.cur].n+' !');snd('craft');r.cur=null;r.p=0;}}
-function craft(){if(S.craft.q>=6){toast('6 commandes au maximum.');return false;}if(!canPay(C_CRAFT)){toast(missTxt(C_CRAFT)+'.');snd('no');return false;}pay(C_CRAFT);S.craft.q++;snd('click');return true;}
+function craft(){if(S.craft.q>=6){toast('6 commandes au maximum.');return false;}if(!canPay(C_CRAFT)){toast(missTxt(C_CRAFT)+'.');snd('no');return false;}pay(C_CRAFT);S.craft.q++;snd('click');jlog('craft');return true;}
 function loopOf(L){
   if(L.length<2)return null;
   for(let p=2;p<=L.length;p++){let ok=true;for(let i=p;i<L.length;i++)if(!sameG(L[i],L[i-p])){ok=false;break;}if(ok)return L.slice(L.length-p);}
@@ -737,7 +742,90 @@ function repeat(T,saved){
   else{T.ri=0;setGoal(T,T.route[0]);}
   if(!S.f.rep)S.f.repT=S.t;S.f.rep=1;snd('build');toast(tName(T)+' refait seul : '+routeTxt(T.route)+'.');
 }
-function drive(T){T.saved=T.route.slice();T.mode='man';T.route=[];T.log=[];if(T.tgt&&T.tgt.t==='dodge'){T.tgt=null;}toast('Tu reprends les commandes de '+tName(T,1)+'.');}
+function drive(T){T.saved=T.route.slice();T.mode='man';T.route=[];T.log=[];if(T.tgt&&T.tgt.t==='dodge'){T.tgt=null;}toast('Tu reprends les commandes '+(T.kind==='main'?'du train principal':'du petit train '+T.n)+'.');}
+
+/* =================== boîte noire (journal de partie) ===================
+   Note ce que fait le joueur pour analyser une partie après coup : ordres, arrêts, messages, conseils,
+   et une ligne de bilan par minute de jeu. Tout reste dans la sauvegarde du téléphone ; le joueur copie
+   le journal depuis le menu et le colle dans la conversation. */
+const JMAX=6000;
+const jz=()=>({mv:0,x:0,ld:0,idle:0,wait:0,dry:0,tap:0,vide:0,no:0});
+function J(){if(!S)return null;if(!S.jl)S.jl={e:[],s0:S.t,m:S.t,a:jz(),tot:jz(),tr:0};return S.jl;}
+function jAt(t,...a){const j=J();if(!j)return;j.e.push([Math.round(t*10)/10,...a]);if(j.e.length>JMAX){j.e.splice(0,600);j.tr=1;}}
+function jlog(...a){if(S)jAt(S.t,...a);}
+const tn=T=>T.kind==='main'?'P':'p'+T.n;
+function cargo(T){const o={};for(const w of T.wag)if(w.n)o[w.it]=(o[w.it]||0)+w.n;o['charbon (tender)']=Math.floor(T.tender);return o;}
+function jStop(T){
+  if(T._st0==null)return;
+  const c=cargo(T),c0=T._c0||{},d=[];
+  for(const k of new Set([...Object.keys(c0),...Object.keys(c)])){const v=(c[k]||0)-(c0[k]||0);if(v)d.push((v>0?'+':'−')+Math.abs(v)+' '+k);}
+  jAt(T._st0,'stop',tn(T),T._at||'?',Math.round(S.t-T._st0),Math.round(T._idl||0),d.join(' '));
+  T._st0=null;T._idl=0;
+}
+function jNo(){const j=J();if(!j)return;j.a.no++;jlog('no');}
+function jTick(dt){
+  const j=J();if(!j)return;const a=j.a,M=mainT();
+  if(M.mv)a.mv+=dt;else if(M.st==='wait')a.wait+=dt;else if(M.wag.some(w=>w.ld))a.ld+=dt;else if(stopsAt(M).length&&M.idleX<1)a.x+=dt;else a.idle+=dt;
+  if(M.tender<=0)a.dry+=dt;
+  for(const T of S.trains)if(T._st0!=null&&!T.mv&&T.st==='park'&&!T.wag.some(w=>w.ld)&&T.idleX>=1)T._idl=(T._idl||0)+dt;
+  if(S.t-j.m>=60){j.m+=60;jSnap();}
+}
+const jPct=a=>{const t=a.mv+a.x+a.ld+a.idle+a.wait||1,p=v=>Math.round(100*v/t);return[p(a.mv),p(a.x),p(a.ld),p(a.idle),p(a.wait)];};
+function jSnap(){
+  const j=J(),a=j.a,M=mainT(),C=camp();
+  jlog('min',km(),Math.floor(S.stock.bois),Math.floor(S.stock.fer),Math.floor(S.stock.charbon),S.stock.rails||0,C.buf.rails||0,S.trains.length,S.trains.filter(T=>T.mode==='auto').length,S.b.filter(b=>BT[b.type]).length,S.tk.filter(t=>!t.del).length,M.wag.length,jPct(a).join('/'),Math.round(a.dry),a.tap,a.vide,a.no,S.speed);
+  for(const k in a)j.tot[k]=(j.tot[k]||0)+a[k];j.a=jz();
+}
+const jT=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function jText(){
+  const j=J();if(!j)return'';
+  const tot=jz();for(const k in tot)tot[k]=(j.tot[k]||0)+(j.a[k]||0);
+  const E=j.e.slice();
+  for(const T of S.trains)if(T._st0!=null){const c=cargo(T),c0=T._c0||{},d=[];for(const k of new Set([...Object.keys(c0),...Object.keys(c)])){const v=(c[k]||0)-(c0[k]||0);if(v)d.push((v>0?'+':'−')+Math.abs(v)+' '+k);}E.push([Math.round(T._st0*10)/10,'stop',tn(T),T._at||'?',Math.round(S.t-T._st0),Math.round(T._idl||0),(d.join(' ')+' (encore à l’arrêt)').trim()]);}
+  E.sort((x,y)=>x[0]-y[0]);const P=jPct(tot);
+  const idl=E.filter(e=>e[1]==='stop'&&e[5]>=20).sort((x,y)=>y[5]-x[5]).slice(0,6).map(e=>jT(e[0])+' '+e[3]+' '+jT(e[5]));
+  const nb=c=>E.filter(e=>e[1]===c).length;
+  const L=[
+    'JOURNAL DE PARTIE · La Grande Ligne, prototype 1.2',
+    'Carte n°'+S.seed+' · temps de jeu '+jT(S.t)+' · km '+km()+' · vitesse ×'+S.speed+(S.done?' · TERMINÉE':'')+' · journal depuis '+jT(j.s0)+(j.tr?' (début coupé, trop long)':''),
+    'Train principal : roule '+P[0]+' % · échange '+P[1]+' % · attend que le bâtiment produise '+P[2]+' % · arrêté sans rien faire '+P[3]+' % · bloqué '+P[4]+' % · tender vide '+jT(tot.dry),
+    'Touchers : '+tot.tap+' (dont '+tot.vide+' dans le vide) · sons « non » : '+tot.no+' · messages : '+nb('msg')+' · conseils : '+nb('hint')+' · arrêts notés : '+nb('stop'),
+    'Plus longues attentes sans rien faire : '+(idl.join(' ; ')||'aucune de plus de 20 s'),
+    'Lignes « ── » (chaque minute de jeu) : km · stock bois/fer/charbon/rails du dépôt · rails au chantier · trains (dont auto) · bâtiments · voies · wagons du train principal · train principal roule/échange/production/rien/bloqué % · tender vide (s) · touchers (dans le vide) · non · vitesse',
+    'P = train principal, p1 = petit train 1. « ✗ » = son « non ».',''];
+  const lab={craft:'commande 4 rails au dépôt',annule:'annule la pose',reprise:'— reprise de la partie —','v-':'retire une voie',fin:'KM 100 ATTEINT','t+':'achète un petit train'};
+  /* Messages identiques à la suite (moins de 90 s d'écart) : une seule ligne « (×n, jusqu'à …) ». */
+  let rp=null;const rpL=r=>r.t0+' '+r.s+(r.x?' ✗':'')+(r.n>1?' (×'+r.n+', jusqu’à '+jT(r.t1)+')':'');
+  for(let i=0;i<E.length;i++){
+    const e=E[i],c=e[1],t=jT(e[0]);
+    if(c==='no'){
+      if(rp&&Math.abs(rp.t1-e[0])<.05){rp.x=1;L[rp.i]=rpL(rp);continue;}
+      const n=E[i+1];if(n&&n[1]==='msg'&&Math.abs(n[0]-e[0])<.05){n.no=1;continue;}
+      L.push(t+' ✗');continue;
+    }
+    let s;
+    if(c==='go')s=e[2]+' → '+e[3];
+    else if(c==='stop')s=e[2]+' arrêt '+e[3]+' '+jT(e[4])+(e[5]?' (rien '+jT(e[5])+')':'')+(e[6]?' : '+e[6]:'');
+    else if(c==='msg')s='« '+e[2]+' »';
+    else if(c==='hint')s='conseil : '+e[2];
+    else if(c==='b')s='bâtit '+e[2]+' (km '+e[3]+')';
+    else if(c==='d')s='démolit '+e[2];
+    else if(c==='v')s='pose '+(e[2]==='ev'?'une voie d’évitement':'une voie tiroir')+' de '+e[3]+' cases ('+e[4]+' rails)';
+    else if(c==='w+')s='achète un wagon ('+e[2]+')';
+    else if(c==='pose')s='ouvre la pose : '+e[2];
+    else if(c==='menu')s='menu '+e[2];
+    else if(c==='vit')s='vitesse ×'+e[2];
+    else if(c==='km')s='km '+e[2];
+    else if(c==='min')s='── km '+e[2]+' · stock '+e.slice(3,7).join('/')+' · chantier '+e[7]+' · trains '+e[8]+' ('+e[9]+') · bât '+e[10]+' · voies '+e[11]+' · wagons '+e[12]+' · P '+e[13]+' % · tender vide '+e[14]+' · touchers '+e[15]+' ('+e[16]+') · non '+e[17]+' · ×'+e[18];
+    else s=lab[c]||c;
+    if(c==='msg'||c==='hint'){
+      if(rp&&rp.s===s&&e[0]-rp.t1<90){rp.n++;rp.t1=e[0];if(e.no)rp.x=1;L[rp.i]=rpL(rp);continue;}
+      rp={s,i:L.length,n:1,t0:t,t1:e[0],x:e.no?1:0};L.push(rpL(rp));continue;
+    }
+    L.push(t+' '+s);
+  }
+  return L.join('\n');
+}
 
 /* =================== conseils =================== */
 const HN={cT:0,far:null,low:null,blk:null};
@@ -1093,7 +1181,7 @@ function updHUD(){
   setChip('#cBois','bois',Math.floor(S.stock.bois));setChip('#cFer','fer',Math.floor(S.stock.fer));setChip('#cCh','chW',Math.floor(S.stock.charbon));
   setChip('#cKm','km','km '+km());
   const h=placing?'':hintText(),el=$('#hint');
-  if(h!==lastHint){lastHint=h;el.textContent=h;el.classList.remove('new');void el.offsetWidth;if(h)el.classList.add('new');}
+  if(h!==lastHint){if(h)jlog('hint',h);lastHint=h;el.textContent=h;el.classList.remove('new');void el.offsetWidth;if(h)el.classList.add('new');}
   el.hidden=!h||!!sheetK||!!placing;
   {const tb=$('#toasts'),tp=(!el.hidden?el.offsetHeight+16:!$('#banner').hidden?$('#banner').offsetHeight+16:8)+'px';if(tb.style.top!==tp)tb.style.top=tp;}
   const C=camp(),cy=Y(C.y+1),off=cy>H-10||cy<10,rd=$('#radar');
@@ -1104,7 +1192,7 @@ function updHUD(){
   $('#bBatir').classList.toggle('on',sheetK==='batir'||!!placing);$('#bTrains').classList.toggle('on',sheetK==='trains');
   if(sheetK)updSheet();updSelbar();
 }
-function toast(msg,cls){const box=$('#toasts'),d=document.createElement('div');d.className='toast'+(cls?' '+cls:'');d.textContent=msg;box.appendChild(d);while(box.children.length>2)box.removeChild(box.firstChild);setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),360);},cls==='big'?3200:3800);}
+function toast(msg,cls){jlog('msg',msg);const box=$('#toasts'),d=document.createElement('div');d.className='toast'+(cls?' '+cls:'');d.textContent=msg;box.appendChild(d);while(box.children.length>2)box.removeChild(box.firstChild);setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),360);},cls==='big'?3200:3800);}
 /* --- feuilles --- */
 function cardIcon(type){
   const c=document.createElement('canvas');c.width=112;c.height=80;const g=c.getContext('2d');g.scale(2,2);
@@ -1117,7 +1205,7 @@ function cardIcon(type){
   if(type==='atelier'){g.strokeStyle='#C9D3D9';g.lineWidth=2;for(let i=0;i<3;i++){g.beginPath();g.moveTo(14,10+i*6);g.lineTo(42,10+i*6);g.stroke();}}
   return c;
 }
-function openSheet(k){if(placing)stopPlace();sel=null;updSelbar();sheetK=k;const b=$('#sheetBody');
+function openSheet(k){jlog('menu',k==='batir'?'Bâtir':k==='trains'?'Trains':k);if(placing)stopPlace();sel=null;updSelbar();sheetK=k;const b=$('#sheetBody');
   if(k==='batir'){
     b.innerHTML=`<div class="sh"><h2>Bâtir</h2><span>à 5 cases du rail au maximum</span></div>
     <div class="inv">${['bois','fer','charbon','rails'].map(i=>`<div><b>${ICON[i]}<span data-v="${i}"></span></b><small>${i==='rails'?'RAILS AU DÉPÔT':i.toUpperCase()}</small></div>`).join('')}</div>
@@ -1228,7 +1316,7 @@ function bInfo(b){
 }
 /* --- placement --- */
 function startPlace(type){
-  closeSheet();sel=null;const C=camp();
+  jlog('pose',type==='voie'?'voie':BT[type].n);closeSheet();sel=null;const C=camp();
   const near=clamp(Math.round(camY),5,Math.max(5,C.y-5));
   if(type==='voie'){
     const t=findTrackSpot(near)||{c:8,a:near,b:near+4,top:1,bot:0};
@@ -1288,7 +1376,7 @@ function hitAt(tx,ty){
   return null;
 }
 function tap(cx,cy){
-  const[tx,ty]=toTile(cx,cy);
+  const[tx,ty]=toTile(cx,cy),jj=J();if(jj)jj.a.tap++;
   if(placing){if(placing.type==='voie')trackTap(tx,ty);else placing.o=spotAt(placing.type,tx,ty);updSelbar();snd('click');return;}
   if(sheetK){closeSheet();return;}
   let best=null,bd=.7;for(const c of lastCars){const d=Math.hypot(c.x-tx,(c.y-ty)*1.1);if(d<bd){bd=d;best=c.T;}}
@@ -1299,17 +1387,18 @@ function tap(cx,cy){
       const hb=hit.s&&hit.s.k==='b'?BYID.get(hit.s.id):null;
       if(hb&&!T.mv&&stopsAt(T).includes(hb)){loadHere(T,hb);updSelbar();return;}
       if(sameG(hit.g,T.tgt)){if(T.mv&&hb)toast('Attends qu’il soit arrêté, puis touche encore '+laB(hb)+' pour charger.');return;}
-      setGoal(T,hit.g);if(!T.mv)tryGo(T);snd('click');updSelbar();return;}
+      setGoal(T,hit.g);jlog('go',tn(T),short(hit.g));if(!T.mv)tryGo(T);snd('click');updSelbar();return;}
     if(best===T)return;
   }
   if(hit&&hit.s){sel=hit.s;updSelbar();snd('click');return;}
+  if(jj&&!hit&&!best)jj.a.vide++;
   sel=null;updSelbar();
 }
 /* --- son --- */
 let AC=null,muted=false;
 function ensureAudio(){if(AC||muted)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;}}
 function tone(f,d,type,vol,delay){if(!AC||muted)return;try{const o=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime+(delay||0);o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(vol||.05,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+d+.05);}catch(e){}}
-function snd(k){if(!AC||muted)return;
+function snd(k){if(k==='no')jNo();if(!AC||muted)return;
   if(k==='click')tone(660,.05,'triangle',.03);
   else if(k==='build'){tone(220,.12,'square',.035);tone(330,.12,'square',.03,.08);}
   else if(k==='drop')tone(180,.09,'triangle',.04);
@@ -1335,14 +1424,33 @@ function showMenu(){
   <div class="mlabel">VITESSE</div><div class="seg">${[1,2,4].map(v=>`<button class="btn ghost ${S.speed===v?'on':''}" data-act="spd" data-v="${v}">×${v}</button>`).join('')}</div>
   <div class="mlabel">SON</div><div class="seg"><button class="btn ghost ${muted?'':'on'}" data-act="snd" data-v="1">Oui</button><button class="btn ghost ${muted?'on':''}" data-act="snd" data-v="0">Non</button></div>
   <p style="font-size:14px;color:var(--soft)">Temps de jeu : ${fmt(S.t)} · carte n°${S.seed}</p>
-  <div class="acts"><button class="btn" data-act="close">Reprendre</button><button class="btn ghost" data-act="again">Recommencer cette carte</button><button class="btn ghost" data-act="other">Nouvelle carte</button></div>`);
+  <div class="acts"><button class="btn" data-act="close">Reprendre</button><button class="btn ghost" data-act="jl">Journal de partie (pour Claude)</button><button class="btn ghost" data-act="again">Recommencer cette carte</button><button class="btn ghost" data-act="other">Nouvelle carte</button></div>`);
+}
+function showJournal(){
+  const txt=jText(),n=txt.split('\n').length;
+  modal(`<div class="over">BOÎTE NOIRE</div><h1 style="font-size:26px">Journal de partie</h1>
+  <p style="font-size:15px;margin:8px 0 0">Copie-le et colle-le dans la conversation avec Claude : il pourra analyser ta partie. Rien n’est envoyé tout seul.</p>
+  <textarea id="jlTa" readonly></textarea>
+  <div id="jlSt">${n} lignes</div>
+  <div class="acts"><button class="btn" data-act="jlcopy">Copier le journal</button><button class="btn ghost" data-act="jlback">Retour</button></div>`);
+  $('#jlTa').value=txt;
+}
+function jCopy(){
+  const ta=$('#jlTa'),st=$('#jlSt');if(!ta)return;const txt=ta.value;let ok=false;
+  const pre=document.createElement('pre');pre.textContent=txt;pre.style.cssText='position:fixed;left:0;top:0;opacity:0;pointer-events:none;white-space:pre;font-size:12px;user-select:text;-webkit-user-select:text';
+  document.body.appendChild(pre);
+  try{const r=document.createRange();r.selectNodeContents(pre);const sl=getSelection();sl.removeAllRanges();sl.addRange(r);ok=document.execCommand('copy');sl.removeAllRanges();}catch(e){}
+  pre.remove();
+  const good=()=>{st.textContent='Journal copié ! Colle-le dans la conversation.';},bad=()=>{st.style.color='var(--rust)';st.textContent='Copie bloquée : appuie longtemps dans le texte, « Tout sélectionner », puis « Copier ».';};
+  if(ok)return good();
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(good,bad);else bad();
 }
 function showEnd(){
   const r=recs()[S.seed];
   modal(`<div class="over">LE CHANTIER EST ARRIVÉ</div><h1>Km 100 !</h1>
   <p>Tu as posé 100 km de rail en <b>${fmt(S.done)}</b>.</p>
   <p style="font-size:15px;color:var(--soft)">${r!=null&&r>=S.done-.01?'C’est ton record sur cette carte.':'Ton record : '+fmt(r)}<br>${S.trains.length} train${S.trains.length>1?'s':''} · ${S.b.filter(b=>BT[b.type]).length} bâtiments · ${S.tk.length} voies</p>
-  <div class="acts"><button class="btn" data-act="again">Rejouer la même carte</button><button class="btn ghost" data-act="other">Nouvelle carte</button><button class="btn ghost" data-act="close">Regarder la carte</button></div>`);
+  <div class="acts"><button class="btn" data-act="again">Rejouer la même carte</button><button class="btn ghost" data-act="other">Nouvelle carte</button><button class="btn ghost" data-act="jl">Journal de partie (pour Claude)</button><button class="btn ghost" data-act="close">Regarder la carte</button></div>`);
 }
 function newGame(seed){begin(fresh(seed));closeModal();save();}
 document.addEventListener('click',e=>{
@@ -1364,20 +1472,23 @@ document.addEventListener('click',e=>{
   else if(a==='rmt'){const tk=sel&&TBYID.get(sel.id);if(tk)removeTrack(tk);updSelbar();}
   else if(/^t[LRMPK]$/.test(a)){if(placing&&placing.type==='voie')trackCtl(a);}
   else if(a==='pok')confirmPlace();
-  else if(a==='cont'){begin(load());closeModal();}
+  else if(a==='cont'){begin(load());jlog('reprise');closeModal();}
   else if(a==='new')newGame(SEED0);
   else if(a==='again')newGame(S.seed);
   else if(a==='other')newGame(1+Math.floor(Math.random()*99999));
   else if(a==='close')closeModal();
-  else if(a==='spd'){S.speed=+t.dataset.v;showMenu();}
+  else if(a==='spd'){S.speed=+t.dataset.v;jlog('vit',S.speed);showMenu();}
+  else if(a==='jl')showJournal();
+  else if(a==='jlcopy')jCopy();
+  else if(a==='jlback'){if(S.done)showEnd();else showMenu();}
   else if(a==='snd'){muted=t.dataset.v==='0';if(!muted)ensureAudio();showMenu();}
 });
 $('#bBatir').onclick=()=>{ensureAudio();if(sheetK==='batir')closeSheet();else openSheet('batir');};
 $('#bTrains').onclick=()=>{ensureAudio();if(sheetK==='trains')closeSheet();else openSheet('trains');};
 $('#bGo').onclick=()=>{ensureAudio();closeSheet();const C=camp();const near=Math.abs(camY-(C.y+1))<H/th*.35;goTo(near?minCam():C.y+1);};
 $('#radar').onclick=()=>goTo(camp().y+1);
-$('#gear').onclick=()=>{ensureAudio();showMenu();};
-$('#bannerX').onclick=()=>stopPlace();
+$('#gear').onclick=()=>{ensureAudio();jlog('menu','pause');showMenu();};
+$('#bannerX').onclick=()=>{jlog('annule');stopPlace();};
 let goAnim=null;function goTo(y){goAnim={from:camY,to:clamp(y,minCam(),maxCam()),t:0};vel=0;}
 /* --- glisser --- */
 let ptr=null;
@@ -1399,7 +1510,7 @@ cvs.addEventListener('pointerup',endPtr);cvs.addEventListener('pointercancel',()
 cvs.addEventListener('wheel',e=>{e.preventDefault();camY+=e.deltaY/th*.6;clampCam();},{passive:false});
 $('#sheet').addEventListener('pointerdown',e=>e.stopPropagation());
 /* =================== boucle =================== */
-function update(dt){if(!S||S.done)return;S.t+=dt;tickB(dt);tickCamp(dt);tickCraft(dt);tickRes(dt);for(const T of S.trains)tickTrain(T,dt);tickTracks();tickHints(dt);flushX(dt);}
+function update(dt){if(!S||S.done)return;S.t+=dt;tickB(dt);tickCamp(dt);tickCraft(dt);tickRes(dt);for(const T of S.trains)tickTrain(T,dt);tickTracks();tickHints(dt);flushX(dt);jTick(dt);}
 let last=performance.now(),saveT=0,uiT=0;
 function frame(now){
   const real=Math.min(.1,(now-last)/1000);last=now;perfT+=real;
@@ -1424,7 +1535,7 @@ requestAnimationFrame(frame);
 window.__g={get S(){return S;},get RES(){return RES;},get HN(){return HN;},get TT(){return TT;},get QB(){return QB;},get SWR(){return SWR;},
   update,netBuild,fresh,begin,plan,findTrackFor,farTarget,save,load,setGoal,tryGo,atGoal,stopsAt,spot2,spotAt,findSpot,spotTrack,findTrackSpot,trackTiles,build,demolish,removeTrack,buyWagon,buySmall,craft,repeat,drive,dump,stuckCargo,tapWagon,startRes,loopOf,
   hintText,camp,depot,mainT,km,render,updHUD,tap,toTile,setCam:y=>{camY=y;clampCam();},carsOf,startPlace,confirmPlace,trackCtl,get placing(){return placing;},openSheet,closeSheet,
-  get lastCars(){return lastCars;},get sel(){return sel;},set sel(v){sel=v;updSelbar();},X,Y,get ts(){return ts;},get th(){return th;},get camY(){return camY;}};
+  jText,showJournal,get lastCars(){return lastCars;},get sel(){return sel;},set sel(v){sel=v;updSelbar();},X,Y,get ts(){return ts;},get th(){return th;},get camY(){return camY;}};
 })();
 </script>
 </body>
