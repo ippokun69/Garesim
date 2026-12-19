@@ -174,6 +174,12 @@ Mehmet joue la 1.2 et fait **une grande liste** d'idées ; on la traitera ensuit
    - Code prévu : compter les unités chargées par l'ordre (`w.lq` = 10, −1 à chaque chargement, l'ordre finit à 0).
    - Sauvegarde compatible : un vieil ordre sans `lq` compte comme 10.
 
+10. **Traverser une rivière = une nouvelle mécanique** (idée de Mehmet). Aujourd'hui les 2 rivières (vers km 24-32 et km 58-68) sont un décor : le chantier pose un pont tout seul. On interdit seulement les aiguillages et les bâtiments sur l'eau.
+    - Ma recommandation : **le pont est un grand chantier.** Arrivé à la rivière, le chantier s'arrête et demande une commande spéciale, par exemple des **poutres** faites dans un nouveau bâtiment (charpenterie : bois + fer → poutre). Une barre montre l'avancement du pont.
+    - Pourquoi : un objectif clair et court, une raison de changer sa production, et les 2 rivières découpent la partie en 3 actes (avant, entre, après). Le 2ᵉ pont peut être un pont métallique, plus cher.
+    - Autres pistes, moins bonnes sur téléphone : un bac (trop compliqué), un remblai de pierres (une ressource de plus), ou une simple recherche « Ponts » (ce n'est qu'une attente).
+    - Coût : un bâtiment, une marchandise, la logique du chantier, un affichage, l'équilibre et le bot à revoir. Taille moyenne.
+
 ## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
 Le code peut être repris, c'est un seul fichier HTML5 canvas en JS pur :
 - **Réseau :** rails = arêtes entre cases (`ek(a,b)`), adjacence `ADJ`. Les cases d'un bâtiment sont reliées entre elles, donc les trains traversent les bâtiments.
