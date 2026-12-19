@@ -153,9 +153,22 @@ Ce que le journal montre :
   - Correction proposée pour la 1.3 : un message qui nomme les wagons bloquants (« Wagon 1 : 4 bois, personne ici n'en veut ») et les fait clignoter ; pouvoir **vider un seul wagon** (pas tout le train).
 - Le jeu marche bien sur ces points : 12 touchers dans le vide sur 503 (la précision du toucher est bonne), le chargement en touchant le bâtiment est adopté tout de suite, les trains ne se bloquent presque pas entre eux (1 %).
 
+### Version 1.3 (après le journal de la 1re partie de la 1.2)
+Mehmet a validé 6 points ; j'en ai ajouté un 7e, petit.
+- **Rails rééquilibrés** : 4 rails par km au lieu de 2 (l'atelier donne toujours 2 rails pour 1 fer + 1 bois). Les 100 km demandent donc 400 rails, soit 200 fer. Le chantier démarre avec 26 rails au lieu de 8, pour garder les 9 premiers km comme avant : avec une ligne de départ plus courte, les premiers gisements sont hors d'atteinte et le bot se perd.
+  - Bot sur 10 cartes : **32 à 41 min**, contre 22 à 29 en 1.2. Autres réglages essayés : 5 rails/km → 43 à 46 min ; 3 rails/km avec 1 fer → 1 rail → 49 à 52 min ; 4 rails/km avec 1 fer → 1 rail → pas fini en 40 min.
+- **Charger par dizaine** : un ordre compte ce qu'il charge (`w.lq`, 10 au plus, moins si le wagon est entamé) et s'arrête après. Le « tapis roulant » d'un bloc compact ne tourne plus tout seul (testé : 1 toucher = 10 pris, même si l'usine voisine vide le wagon au fur et à mesure).
+- **Commander à l'avance** : pendant que le train roule vers un bâtiment, le toucher encore ajoute un wagon à charger à l'arrivée (`T.pq`, exécuté dans `onStop` par `runPre`). Un nouvel ordre de trajet annule la commande. Vers un lieu qui ne produit rien (chantier) : « Le train y va déjà. »
+- **Message clair quand aucun wagon n'est libre** : il nomme les wagons qui gênent (« wagon 1 (4 rails), wagon 2 (3 bois) ») et ils clignotent 6 s.
+- **Vider un seul wagon** : toucher un wagon qui gêne (il clignote, ou il n'a rien à charger ici) l'arme. Le toucher encore dans les 4 s le vide (perdu). Noté dans le journal.
+- **Bug du 1er conseil corrigé** : il se base sur les rails que le train porte vraiment, et « Le train descend vers le chantier… » ne s'affiche que s'il y va.
+- **7e point, pas demandé : le train reste sélectionné** après le menu Bâtir ou la pose d'un bâtiment (`keepSel` / `backSel`). Avant, toucher une mine juste après une pose ouvrait sa fiche au lieu de charger. C'est peut-être le souci de chargement refusé que Mehmet a décrit.
+- Records remis à zéro (`grandeligne-p1d-rec`). La sauvegarde reste en v:4 : une partie en cours continue avec les nouvelles règles.
+- Tests : interface iPhone 13, chacun des 6 points ; sauvegarde et rechargement ; journal ; torture (0 collision, 0 erreur). 0,04 ms par pas.
+
 ## Prochaine étape (proposée à Mehmet, pas encore tranchée)
 Mehmet joue la 1.2 et fait **une grande liste** d'idées ; on la traitera ensuite. Conseil donné : on la code par petits lots testés, pas tout d'un coup.
-1. Il teste la 1.2 (surtout : la phase à la main est-elle amusante ou trop longue ?).
+1. Il teste la 1.3 (la partie est-elle plus longue sans être pénible ? Doit-il automatiser maintenant ?).
 2. **Les voies plus libres.** C'est son 1er reproche, et ça revient depuis 3 prototypes. Il teste la 1.2 **sans poser de voies**, car c'est « trop pénible actuellement ». Il doit d'abord dessiner sur une capture ce qu'il voulait faire. Contrainte : le réseau « monotone » (chaque pas change de ligne) garantit l'absence de blocage ; des formes libres = réécrire le cœur des trains. Garder le pilier « une seule grande ligne ».
 3. **Remplacer « Répéter » par un tracé de trajet** : on touche les arrêts 1, 2, 3 sur la carte, on valide. Je le recommande : plus visible, et c'est la planification qui est amusante (comme Mini Metro).
 
