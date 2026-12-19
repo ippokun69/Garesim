@@ -68,7 +68,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .btn.sm{min-height:38px;padding:0 10px;font-size:14px}
 .btn:disabled{background:#d9c9a8;color:#7a6a55;cursor:default}
 #sheet{position:absolute;left:0;right:0;bottom:0;max-height:86%;overflow-y:auto;background:var(--cream);border-radius:20px 20px 0 0;box-shadow:0 -6px 0 #2a1d1422;padding:8px 14px 16px;transform:translateY(105%);transition:transform .25s ease-out;z-index:5}
-#sheet.open{transform:none}#sheet.tall{height:74%;overscroll-behavior:contain}#sheet.tall #sheetX{display:none}#sheet.craftbg{background:#E2CB9C;transition:transform .25s ease-out,background .2s}
+#sheet.open{transform:none}#sheet.tall{overscroll-behavior:contain}#sheet.tall #sheetX{display:none}#sheet.craftbg{background:#E2CB9C;transition:transform .25s ease-out,background .2s}
 .grab{width:44px;height:5px;border-radius:3px;background:#C9B58E;margin:2px auto 8px}
 .sh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
 .sh h2{margin:0;font-family:Rye,serif;font-weight:400;font-size:25px}
@@ -127,12 +127,14 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .hslot{height:50px;background:var(--wood2);border-radius:10px;position:relative;display:flex;align-items:center;justify-content:center;color:#F4E4BC;padding:0}
 .hslot svg{width:30px;height:30px}.hslot b{position:absolute;right:4px;bottom:2px;font-size:12px}.hslot.on{background:var(--rust)}
 .slot.sel{outline:3px solid var(--rust)}.slot.hot{background:#e9d3ad}
-#ivm{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}#ivm b{flex-basis:100%;font-size:15px}#ivm .btn{flex:1;min-height:40px}
+#ivm{display:flex;gap:5px;align-items:center;margin-top:7px;min-height:40px}#ivm b{font-size:13px;line-height:1.1;flex:0 1 auto;max-width:26%}#ivm .btn{flex:1;min-height:38px;padding:0 4px;font-size:13px}
 .tacts{display:flex;gap:6px;flex-wrap:wrap}.tacts .btn{flex:1;min-width:0}
 .slots{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
-.slot{aspect-ratio:1;background:var(--paper);border-radius:9px;position:relative;display:flex;align-items:center;justify-content:center;padding:0}
+.slot{aspect-ratio:5/4;background:var(--paper);border-radius:9px;position:relative;display:flex;align-items:center;justify-content:center;padding:0}
 .slot svg{width:62%;height:62%}.slot b{position:absolute;right:4px;bottom:2px;font-size:12px;font-weight:700}.slot.e{opacity:.5}.slot small{font-size:11px;color:var(--soft)}
-.crafts{display:grid;grid-template-columns:1fr 1fr;gap:6px}.crow{display:flex;gap:8px;align-items:center;text-align:left;background:var(--paper);border-radius:10px;padding:7px}.crow svg{width:30px;height:30px;flex:none}.crow b{display:block;font-size:14px}.crow small{display:block;font-size:12px;color:var(--soft)}
+.crafts{display:grid;grid-template-columns:1fr 1fr;gap:6px}.crow{display:flex;gap:8px;align-items:center;text-align:left;background:var(--paper);border-radius:10px;padding:7px}.crow svg{width:30px;height:30px;flex:none}.crow b{display:block;font-size:14px}.crow small{display:block;font-size:12px;color:var(--soft)}.crow.no{opacity:.42}
+.ings{display:flex!important;align-items:center;gap:6px;flex-wrap:wrap}.ing{display:inline-flex;align-items:center;gap:1px}.crow .ing svg{width:17px;height:17px}.ing i{font-style:normal;font-weight:700;color:var(--ink);font-size:12px}.ings em{font-style:normal;margin-left:auto}
+#tabInv .slots{touch-action:none}.slot.drag{opacity:.3}.slot.over{outline:3px dashed var(--rust)}#ivghost{position:fixed;z-index:50;pointer-events:none;width:56px;height:46px;border-radius:9px;background:var(--paper);box-shadow:0 6px 14px #0006;display:flex;align-items:center;justify-content:center;transform:translate(-50%,-70%) scale(1.1)}#ivghost svg{width:62%;height:62%}#ivghost b{position:absolute;right:4px;bottom:2px;font-size:12px}
 .cq{display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap}.cq span{position:relative;width:38px;height:38px;background:var(--paper);border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}.cq svg{width:26px;height:26px}.cq i{position:absolute;left:0;bottom:0;height:4px;background:var(--rust)}
 </style>
 </head>
@@ -730,26 +732,29 @@ function updSelbar(){
 function openSheet(k){if(placing)stopPlace();if(routing)stopRoute();sel=null;sheetK=k;jlog('menu',k);const b=$('#sheetBody');
   if(k==='inv'){
     /* Pas de boutons d'onglets (demande de Mehmet) : on glisse à gauche/droite ; l'Artisanat a un fond plus foncé. */
-    b.innerHTML=`<div id="tabInv"><div class="sh" style="margin-bottom:6px;gap:10px"><span class="g">1ʳᵉ rangée = ta barre du bas</span><span id="ivcnt"></span></div><div class="slots" id="ivg"></div><div id="ivm"></div></div>
-    <div id="tabCraft"><div id="cqg"></div><div class="crafts">${Object.entries(HCRAFT).map(([r,R])=>`<button class="crow" data-act="craft" data-r="${r}">${ICON[Object.keys(R.out)[0]]||''}<span><b>${R.n}${Object.values(R.out)[0]>1?' ×'+Object.values(R.out)[0]:''}</b><small>${costTxt(R.in)} · ${R.t} s</small></span></button>`).join('')}</div>
-    <p class="note">À la main, c’est plus lent qu’un fabricateur. Ce que tu fabriques arrive dans ton inventaire.</p></div>`;
+    b.innerHTML=`<div id="tabInv"><div class="slots" id="ivg"></div><div id="ivm"></div></div>
+    <div id="tabCraft"><div id="cqg"></div><div class="crafts">${Object.entries(HCRAFT).map(([r,R])=>`<button class="crow" data-act="craft" data-r="${r}">${ICON[Object.keys(R.out)[0]]||''}<span><b>${R.n}${Object.values(R.out)[0]>1?' ×'+Object.values(R.out)[0]:''}</b><small class="ings">${ingH(R.in)}<em>${R.t} s</em></small></span></button>`).join('')}</div></div>`;
   }else if(k==='box'){
     b.innerHTML=`<div class="sh"><h2 id="bxt"></h2><span>touche une pile pour la déplacer</span></div><div class="cat">CONTENU</div><div class="slots" id="bxg"></div><div class="cat">TON INVENTAIRE</div><div class="slots" id="ivg"></div>`;
   }
   /* Inventaire / Artisanat : toujours la même hauteur ; le reste se voit en glissant vers le haut dans le panneau. */
-  $('#sheet').classList.toggle('tall',k==='inv');$('#sheet').classList.remove('craftbg');$('#sheet').classList.add('open');updSheet();updSelbar();
+  const sh=$('#sheet');sh.classList.toggle('tall',k==='inv');sh.classList.remove('craftbg');sh.style.height='';sh.classList.add('open');updSheet();updSelbar();
+  /* Inventaire / Artisanat : la hauteur juste de l'inventaire, gardée pour les deux onglets. */
+  if(k==='inv'){const ti=$('#tabInv'),tc=$('#tabCraft'),ci=invTab;ti.hidden=false;tc.hidden=true;sh.style.height=Math.min(sh.scrollHeight+2,$('#stage').clientHeight*.86)+'px';ti.hidden=ci!=='inv';tc.hidden=ci!=='craft';}
 }
+/* Ingrédients d'une recette en symboles : icône + quantité. */
+const ingH=c=>Object.entries(c).map(([k,v])=>`<span class="ing" title="${INAME[k]||k}">${ICON[k]||k}<i>${v}</i></span>`).join('');
 function slotH(s,act,i){return`<button class="slot${s?'':' e'}" data-act="${act}" data-i="${i}">${s&&s.it?(ICON[s.it]||'')+'<b>'+s.n+'</b>':''}${s&&!s.it?'<small>vide</small>':''}</button>`;}
 function updSheet(){
   const set=(id,h)=>{const G=$(id);if(G&&G._h!==h){G.innerHTML=h;G._h=h;}};
   if($('#ivg'))set('#ivg',S.inv.map((s,i)=>slotH(s,sheetK==='box'?'iv':'ivi',i).replace('class="slot','class="slot'+(i<6?' hot':'')+(i===invSel||i===invMove?' sel':''))).join(''));
   if($('#tabInv')){$('#tabInv').hidden=invTab!=='inv';$('#tabCraft').hidden=invTab!=='craft';$('#sheet').classList.toggle('craftbg',sheetK==='inv'&&invTab==='craft');document.querySelectorAll('[data-act=tab]').forEach(x=>x.classList.toggle('on',x.dataset.t===invTab));}
-  if($('#ivm')){const s=invSel!=null&&S.inv[invSel];set('#ivm',invMove!=null?'<b>Touche la case où le mettre.</b><button class="btn ghost" data-act="im" data-m="cancel">Annuler</button>':s?`<b>${s.n} ${INAME[s.it]||s.it}</b>${placeable(s.it)?'<button class="btn" data-act="im" data-m="place">Placer</button>':''}${s.n>1&&S.inv.some(x=>!x)?'<button class="btn ghost" data-act="im" data-m="split">Diviser</button>':''}<button class="btn ghost" data-act="im" data-m="move">Déplacer</button><button class="btn ghost" data-act="im" data-m="drop">Jeter</button>`:'');}
-  if($('#ivcnt'))set('#ivcnt',S.inv.filter(Boolean).length+' / '+INVN+' cases');
+  if($('#ivm')){const s=invSel!=null&&S.inv[invSel];set('#ivm',invMove!=null?'<b>Touche la case d’arrivée.</b><button class="btn ghost" data-act="im" data-m="cancel">Annuler</button>':s?`<b>${s.n} ${INAME[s.it]||s.it}</b>${placeable(s.it)?'<button class="btn" data-act="im" data-m="place">Placer</button>':''}${s.n>1&&S.inv.some(x=>!x)?'<button class="btn ghost" data-act="im" data-m="split">Diviser</button>':''}<button class="btn ghost" data-act="im" data-m="move">Déplacer</button><button class="btn ghost" data-act="im" data-m="drop">Jeter</button>`:'');}
   if($('#bxg'))set('#bxg',boxSlots().map((s,i)=>slotH(s,'bx',i)).join('')||'<small class="g">Vide.</small>');
   if($('#bxt'))set('#bxt',boxTitle());
+  if($('#tabCraft'))for(const c of $('#tabCraft').querySelectorAll('.crow')){const no=!canPay(HCRAFT[c.dataset.r].in);if(c.classList.contains('no')!==no)c.classList.toggle('no',no);}
   if($('#cqg'))set('#cqg',S.cq.length?'<div class="cq">'+S.cq.map((q,i)=>`<span>${ICON[Object.keys(HCRAFT[q.r].out)[0]]||''}${i===0?'<i style="width:'+Math.round(q.p*100)+'%"></i>':''}</span>`).join('')+'</div>':'');}
-function closeSheet(){sheetK=null;$('#sheet').classList.remove('open','craftbg');}
+function closeSheet(){sheetK=null;ivDragEnd(null);$('#sheet').classList.remove('open','craftbg');}
 /* Barre de raccourcis : la 1re rangée de l'inventaire. Un toucher = poser. */
 let invTab='inv',invSel=null,invMove=null;
 /* Onglets de l'inventaire, dans l'ordre du glissé. Un nouvel onglet s'ajoute ici (et dans openSheet). */
@@ -922,7 +927,7 @@ document.addEventListener('click',e=>{
   else if(a==='box'){boxT=T?{k:'t',id:T.id}:sel&&sel.k==='b'?{k:'b',id:sel.id}:null;if(boxT)openSheet('box');}
   else if(a==='bx'){boxTake(+t.dataset.i);updSheet();}
   else if(a==='iv'){boxPut(+t.dataset.i);updSheet();}
-  else if(a==='ivi'){const k=+t.dataset.i;
+  else if(a==='ivi'){if(performance.now()-ivDragT<400)return;const k=+t.dataset.i;
     if(invMove!=null){const a2=S.inv[invMove];S.inv[invMove]=S.inv[k];S.inv[k]=a2;invMove=null;invSel=null;snd('click');updSheet();return;}
     invSel=S.inv[k]?k:null;snd('click');updSheet();}
   else if(a==='im'){const m=t.dataset.m,s=S.inv[invSel];
@@ -1048,11 +1053,32 @@ cvs.addEventListener('wheel',e=>{e.preventDefault();
     OPT.z=clamp(OPT.z*Math.exp(-e.deltaY*.0025),ZMIN,ZMAX);resize();camX=wx-(mx-W/2)/ts;camY=wy-(my-H/2)/th;clampX();clampCam();saveOpt();return;}
   camY+=e.deltaY/th*.6;clampCam();},{passive:false});
 $('#sheet').addEventListener('pointerdown',e=>e.stopPropagation());
+/* Inventaire : appui demi-long (0,3 s) sur un objet, puis glisser pour le déplacer ; lâcher sur une case = échange (ou regroupe la même chose). */
+let ivDrag=null,ivDragT=0;
+function ivDragEnd(target){const d=ivDrag;if(!d)return;clearTimeout(d.tm);ivDrag=null;
+  if(d.gh)d.gh.remove();document.querySelectorAll('#ivg .slot.drag,#ivg .slot.over').forEach(x=>x.classList.remove('drag','over'));
+  if(!d.on||target==null||target===d.i)return;
+  const a=S.inv[d.i],b=S.inv[target];
+  if(a&&b&&a.it===b.it){const k=Math.min(a.n,STACK(a.it)-b.n);b.n+=k;a.n-=k;if(a.n<=0)S.inv[d.i]=null;}
+  else{S.inv[target]=a;S.inv[d.i]=b;}
+  invSel=null;invMove=null;snd('click');jlog('inv','déplacé');updSheet();updHUD();}
+{const sh=$('#sheet');
+ const slotAt=(x,y)=>{const el=document.elementFromPoint(x,y),c=el&&el.closest('#ivg .slot[data-act=ivi]');return c?+c.dataset.i:null;};
+ sh.addEventListener('pointerdown',e=>{if(sheetK!=='inv'||invTab!=='inv')return;const c=e.target.closest('#ivg .slot[data-act=ivi]');if(!c)return;const i=+c.dataset.i;if(!S.inv[i])return;
+   ivDragEnd(null);const d=ivDrag={i,id:e.pointerId,x:e.clientX,y:e.clientY,on:false,gh:null,over:null};
+   d.tm=setTimeout(()=>{if(ivDrag!==d)return;d.on=true;sw0();c.classList.add('drag');const g=document.createElement('div');g.id='ivghost';g.innerHTML=c.innerHTML;g.style.left=d.x+'px';g.style.top=d.y+'px';document.body.appendChild(g);d.gh=g;try{navigator.vibrate&&navigator.vibrate(15);}catch(_){}snd('click');},300);});
+ sh.addEventListener('pointermove',e=>{const d=ivDrag;if(!d||e.pointerId!==d.id)return;
+   if(!d.on){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>10)ivDragEnd(null);return;}
+   d.x=e.clientX;d.y=e.clientY;d.gh.style.left=d.x+'px';d.gh.style.top=d.y+'px';const t=slotAt(d.x,d.y);
+   if(t!==d.over){document.querySelectorAll('#ivg .slot.over').forEach(x=>x.classList.remove('over'));d.over=t;if(t!=null&&t!==d.i){const el=document.querySelector('#ivg .slot[data-i="'+t+'"]');if(el)el.classList.add('over');}}});
+ const up=e=>{const d=ivDrag;if(!d||e.pointerId!==d.id)return;if(d.on)ivDragT=performance.now();ivDragEnd(d.on?slotAt(e.clientX,e.clientY):null);};
+ sh.addEventListener('pointerup',up);sh.addEventListener('pointercancel',e=>{if(ivDrag&&e.pointerId===ivDrag.id)ivDragEnd(null);});}
 /* Glisser le panneau (inventaire, coffre…) vers le bas pour le ranger, quand il est déjà en haut de sa liste.
    Événements tactiles : ils continuent même si le navigateur commence à faire défiler. */
-{const sh=$('#sheet');let sw=null;
+let sw0=()=>{};
+{const sh=$('#sheet');let sw=null;sw0=()=>{sw=null;};
  const start=(x,y)=>{sw=sheetK?{x,y,top:sh.scrollTop<=0}:null;};
- const move=(x,y)=>{if(!sw||!sheetK)return;const dy=y-sw.y,dx=x-sw.x;
+ const move=(x,y)=>{if(!sw||!sheetK||ivDrag)return;const dy=y-sw.y,dx=x-sw.x;
    if(sh.scrollTop>0)sw.top=false;
    if(sw.top&&dy>70&&dy>Math.abs(dx)*1.5){sw=null;invSel=null;invMove=null;closeSheet();updSelbar();updHUD();return;}
    /* Inventaire : glisser à gauche → onglet suivant, à droite → onglet précédent (dans l'ordre de INVTABS). */
