@@ -126,7 +126,7 @@ Tests 1.2 :
 
 ## Prochaine étape (proposée à Mehmet, pas encore tranchée)
 1. Il teste la 1.2 (surtout : la phase à la main est-elle amusante ou trop longue ?).
-2. **Les voies plus libres.** C'est son 1er reproche, et ça revient depuis 3 prototypes. Il doit d'abord dessiner sur une capture ce qu'il voulait faire. Contrainte : le réseau « monotone » (chaque pas change de ligne) garantit l'absence de blocage ; des formes libres = réécrire le cœur des trains. Garder le pilier « une seule grande ligne ».
+2. **Les voies plus libres.** C'est son 1er reproche, et ça revient depuis 3 prototypes. Il teste la 1.2 **sans poser de voies**, car c'est « trop pénible actuellement ». Il doit d'abord dessiner sur une capture ce qu'il voulait faire. Contrainte : le réseau « monotone » (chaque pas change de ligne) garantit l'absence de blocage ; des formes libres = réécrire le cœur des trains. Garder le pilier « une seule grande ligne ».
 3. **Remplacer « Répéter » par un tracé de trajet** : on touche les arrêts 1, 2, 3 sur la carte, on valide. Je le recommande : plus visible, et c'est la planification qui est amusante (comme Mini Metro).
 
 ## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
