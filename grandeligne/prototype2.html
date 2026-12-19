@@ -87,7 +87,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 #railR .dot{position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 2px var(--wood2)}
 #railR .dot[hidden]{display:none}
 #sheet{position:absolute;left:0;right:0;bottom:0;max-height:86%;overflow-y:auto;background:var(--cream);border-radius:20px 20px 0 0;box-shadow:0 -6px 0 #2a1d1422;padding:8px 14px 16px;transform:translateY(105%);transition:transform .25s ease-out;z-index:5}
-#sheet.open{transform:none}#sheet.tall{height:74%;overscroll-behavior:contain}
+#sheet.open{transform:none}#sheet.tall{height:74%;overscroll-behavior:contain}#sheet.tall #sheetX{display:none}#sheet.craftbg{background:#E2CB9C;transition:transform .25s ease-out,background .2s}
 .grab{width:44px;height:5px;border-radius:3px;background:#C9B58E;margin:2px auto 8px}
 .sh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
 .sh h2{margin:0;font-family:Rye,serif;font-weight:400;font-size:25px}
@@ -764,8 +764,8 @@ function updSelbar(){
 }
 function openSheet(k){if(placing)stopPlace();if(routing)stopRoute();sel=null;sheetK=k;jlog('menu',k);const b=$('#sheetBody');
   if(k==='inv'){
-    b.innerHTML=`<div class="tabs"><button class="btn ghost" data-act="tab" data-t="inv">Inventaire</button><button class="btn ghost" data-act="tab" data-t="craft">Artisanat</button></div>
-    <div id="tabInv"><div class="sh" style="margin-bottom:6px;gap:10px"><span class="g">1ʳᵉ rangée = ta barre du bas</span><span id="ivcnt"></span></div><div class="slots" id="ivg"></div><div id="ivm"></div></div>
+    /* Pas de boutons d'onglets (demande de Mehmet) : on glisse à gauche/droite ; l'Artisanat a un fond plus foncé. */
+    b.innerHTML=`<div id="tabInv"><div class="sh" style="margin-bottom:6px;gap:10px"><span class="g">1ʳᵉ rangée = ta barre du bas</span><span id="ivcnt"></span></div><div class="slots" id="ivg"></div><div id="ivm"></div></div>
     <div id="tabCraft"><div id="cqg"></div><div class="crafts">${Object.entries(HCRAFT).map(([r,R])=>`<button class="crow" data-act="craft" data-r="${r}">${ICON[Object.keys(R.out)[0]]||''}<span><b>${R.n}${Object.values(R.out)[0]>1?' ×'+Object.values(R.out)[0]:''}</b><small>${costTxt(R.in)} · ${R.t} s</small></span></button>`).join('')}</div>
     <p class="note">À la main, c’est plus lent qu’un fabricateur. Ce que tu fabriques arrive dans ton inventaire.</p></div>`;
   }else if(k==='box'){
@@ -782,19 +782,19 @@ function openSheet(k){if(placing)stopPlace();if(routing)stopRoute();sel=null;she
     <p class="note">Un wagon porte ${WCAP} marchandises d’une seule sorte. Un petit train roule sur tes voies ; touche-le puis « Tracer » pour lui donner une tournée : il charge ce que produisent ses arrêts et décharge là où on en veut.</p>`;
   }
   /* Inventaire / Artisanat : toujours la même hauteur ; le reste se voit en glissant vers le haut dans le panneau. */
-  $('#sheet').classList.toggle('tall',k==='inv');$('#sheet').classList.add('open');updSheet();updSelbar();
+  $('#sheet').classList.toggle('tall',k==='inv');$('#sheet').classList.remove('craftbg');$('#sheet').classList.add('open');updSheet();updSelbar();
 }
 function slotH(s,act,i){return`<button class="slot${s?'':' e'}" data-act="${act}" data-i="${i}">${s&&s.it?(ICON[s.it]||'')+'<b>'+s.n+'</b>':''}${s&&!s.it?'<small>vide</small>':''}</button>`;}
 function updSheet(){
   const set=(id,h)=>{const G=$(id);if(G&&G._h!==h){G.innerHTML=h;G._h=h;}};
   if($('#ivg'))set('#ivg',S.inv.map((s,i)=>slotH(s,sheetK==='box'?'iv':'ivi',i).replace('class="slot','class="slot'+(i<6?' hot':'')+(i===invSel||i===invMove?' sel':''))).join(''));
-  if($('#tabInv')){$('#tabInv').hidden=invTab!=='inv';$('#tabCraft').hidden=invTab!=='craft';document.querySelectorAll('[data-act=tab]').forEach(x=>x.classList.toggle('on',x.dataset.t===invTab));}
+  if($('#tabInv')){$('#tabInv').hidden=invTab!=='inv';$('#tabCraft').hidden=invTab!=='craft';$('#sheet').classList.toggle('craftbg',sheetK==='inv'&&invTab==='craft');document.querySelectorAll('[data-act=tab]').forEach(x=>x.classList.toggle('on',x.dataset.t===invTab));}
   if($('#ivm')){const s=invSel!=null&&S.inv[invSel];set('#ivm',invMove!=null?'<b>Touche la case où le mettre.</b><button class="btn ghost" data-act="im" data-m="cancel">Annuler</button>':s?`<b>${s.n} ${INAME[s.it]||s.it}</b>${placeable(s.it)?'<button class="btn" data-act="im" data-m="place">Placer</button>':''}${s.n>1&&S.inv.some(x=>!x)?'<button class="btn ghost" data-act="im" data-m="split">Diviser</button>':''}<button class="btn ghost" data-act="im" data-m="move">Déplacer</button><button class="btn ghost" data-act="im" data-m="drop">Jeter</button>`:'');}
   if($('#ivcnt'))set('#ivcnt',S.inv.filter(Boolean).length+' / '+INVN+' cases');
   if($('#bxg'))set('#bxg',boxSlots().map((s,i)=>slotH(s,'bx',i)).join('')||'<small class="g">Vide.</small>');
   if($('#bxt'))set('#bxt',boxTitle());
   if($('#cqg'))set('#cqg',S.cq.length?'<div class="cq">'+S.cq.map((q,i)=>`<span>${ICON[Object.keys(HCRAFT[q.r].out)[0]]||''}${i===0?'<i style="width:'+Math.round(q.p*100)+'%"></i>':''}</span>`).join('')+'</div>':'');const L=$('#tlist');if(L){const h=S.trains.map(T=>`<div class="row"><div class="grow"><b>${tName(T,1)} · ${T.wag.length} wagons</b><small>${T.mode==='auto'?'En tournée':'Conduit à la main'}</small></div><button class="btn ghost sm" data-act="see" data-id="${T.id}">Voir</button><button class="btn ghost sm" data-act="wagon" data-id="${T.id}">+ Wagon</button></div>`).join('');if(L._h!==h){L.innerHTML=h;L._h=h;}}}
-function closeSheet(){sheetK=null;$('#sheet').classList.remove('open');}
+function closeSheet(){sheetK=null;$('#sheet').classList.remove('open','craftbg');}
 /* Barre de raccourcis : la 1re rangée de l'inventaire. Un toucher = poser. */
 let invTab='inv',invSel=null,invMove=null;
 /* Onglets de l'inventaire, dans l'ordre du glissé. Un nouvel onglet s'ajoute ici (et dans openSheet). */
@@ -1142,7 +1142,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 resize();begin(fresh(SEED0));showIntro();requestAnimationFrame(frame);
 /* =================== accès pour les tests =================== */
 window.__g={give:o=>{for(const k in o)invAdd(k,o[k]);},invCount:k=>invCount(k),queueCraft:r=>queueCraft(r),get boxT(){return boxT;},get S(){return S;},get RES(){return RES;},update,fresh,begin,netBuild,spot,build,demolish,link,unTrack,nbrs,plan,setGoal,tryGo,stopsAt,placeTrain,startPlace,stopPlace,startRoute,okRoute,tap,toTile,orderTo,loadHere,tapWagon,hintText,updHUD,mainT,camp,depot,km,zoneOre,jText,setView,
-  get ptr(){return ptr;},get routing(){return routing;},get placing(){return placing;},get sel(){return sel;},set sel(v){sel=v;updSelbar();},X,Y,get ts(){return ts;},get th(){return th;},setCam:y=>{camY=y;clampCam();},get camX(){return camX;},get camY(){return camY;},get view(){return view;}};
+  get ptr(){return ptr;},get routing(){return routing;},get placing(){return placing;},get sel(){return sel;},set sel(v){sel=v;updSelbar();},X,Y,get ts(){return ts;},get th(){return th;},setCam:y=>{camY=y;clampCam();},get camX(){return camX;},setTab:t=>{invTab=t;updSheet();},get camY(){return camY;},get view(){return view;}};
 })();
 </script>
 </body>
