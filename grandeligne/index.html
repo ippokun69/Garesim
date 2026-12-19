@@ -486,6 +486,19 @@ function tapWagon(T,i){
   S.f.ldn=(S.f.ldn||0)+1;snd('click');
   toast('Wagon '+(i+1)+' : '+(w.ld==='>'?'on range les rails au dépôt.':w.ld?'on charge '+du(w.ld)+'.':'on arrête.'));
 }
+/* Toucher le bâtiment où le train est arrêté (ou appui long, c'est pareil) : un wagon de plus se remplit de ce qu'il produit.
+   On prend d'abord un wagon entamé de la même marchandise, puis un wagon vide. Un wagon qui a déjà un ordre n'est pas touché. */
+const laB=b=>b.type==='depot'?'le dépôt':b.type==='camp'?'le chantier':b.type==='atelier'?'l’atelier':'la '+BT[b.type].n.toLowerCase();
+function loadHere(T,b){
+  const it=outOf(b);
+  if(!it){toast(b.type==='camp'?'Le chantier ne donne rien : il prend les rails.':'Rien à charger ici.');snd('no');return;}
+  if(b.type==='depot'&&!((S.stock.rails||0)>0)){toast('Pas de rails au dépôt : fabrique-les avec « Bâtir », en bas.');snd('no');return;}
+  const free=w=>!w.ld&&(!w.n||(w.it===it&&w.n<WCAP));
+  let i=T.wag.findIndex(w=>free(w)&&w.n>0);if(i<0)i=T.wag.findIndex(free);
+  if(i<0){toast(T.wag.some(w=>w.ld===it)?'Pas d’autre wagon libre pour '+du(it)+'.':'Plus de wagon libre : livre ou vide un wagon d’abord.');snd('no');return;}
+  T.wag[i].ld=it;S.f.ldn=(S.f.ldn||0)+1;snd('click');
+  toast('Wagon '+(i+1)+' : on charge '+du(it)+'.'+(T.wag.some(free)?' Touche encore '+laB(b)+' pour un autre wagon.':''));
+}
 /* Cargaison coincée : le train est plein et personne sur la carte ne veut ce qu'il porte (forge pleine faute de charbon…).
    Sans place libre, il ne peut plus rien chercher : « Vider » jette la cargaison. */
 function stuckCargo(T){
@@ -753,12 +766,12 @@ function coach(M){
   const C=camp(),f=t=>S.b.filter(b=>b.type===t);
   if(carry(M,'rails')>0)return'Ton train porte des rails : touche le chantier pour les livrer.';
   const at=f('atelier').find(b=>(b.buf.rails||0)>=6);
-  if((C.buf.rails||0)<12&&at)return'L’atelier a des rails prêts : arrête le train devant, touche un wagon pour les charger, puis va au chantier.';
+  if((C.buf.rails||0)<12&&at)return'L’atelier a des rails prêts : arrête le train devant, touche-le encore pour charger les rails, puis va au chantier.';
   if((carry(M,'fer')||carry(M,'bois'))&&f('atelier').length)return'Porte le fer et le bois à l’atelier de rails : il en fait des rails.';
   if((carry(M,'minerai')||carry(M,'charbon'))&&f('forge').length)return'Porte le minerai et le charbon à la forge : elle en fait du fer.';
   const fo=f('forge').find(b=>(b.buf.fer||0)>=6);
-  if(fo)return'La forge a du fer : arrête-toi devant et touche un wagon pour le charger. Prends du bois à la scierie, puis va à l’atelier.';
-  return'Va à la mine de fer et touche un wagon vide pour le remplir de minerai. Fais pareil à la mine de charbon, puis va à la forge.';
+  if(fo)return'La forge a du fer : arrête-toi devant et touche-la encore pour charger le fer. Prends du bois à la scierie, puis va à l’atelier.';
+  return'Touche la mine de fer : le train y va. Touche-la encore pour remplir un wagon de minerai. Fais pareil à la mine de charbon, puis va à la forge.';
 }
 function hintText(){
   if(!S||S.done)return'';
@@ -777,7 +790,7 @@ function hintText(){
   for(const T of S.trains){const k=stuckCargo(T);if(k)return'Les wagons '+(T.kind==='main'?'du train principal':'du '+tName(T,1))+' sont pleins de '+k.map(i=>ITEMS[i].n).join(' et ')+', et personne n’en veut pour l’instant. Touche le train puis « Vider » pour jeter la cargaison.';}
   for(const T of S.trains){if(T.mode!=='auto'||T.wag.length<2||T.wag.some(w=>!w.n))continue;const its=new Set(T.wag.map(w=>w.it));if(its.size>1||routeItems(T).length<2)continue;const it=[...its][0];
     return(T.kind==='main'?'Le train principal':tName(T))+' remplit tous ses wagons '+(it==='rails'?'de rails':'de '+it)+'. '+(S.res.ded?'Touche ses wagons pour en réserver à d’autres marchandises.':'Fais un trajet par marchandise, ou trouve la recherche « Wagons dédiés ».');}
-  if(M.mode==='man'&&!M.mv&&M.st==='park'&&(S.f.ldn||0)<3&&M.wag.some(w=>!w.n)&&!M.wag.some(w=>w.ld)){const o=loadOpts(M).filter(i=>i!=='rails'||!stopsAt(M).some(b=>b.type==='depot'));if(o.length)return'Touche un wagon vide (en bas) pour le remplir '+(o[0]==='rails'?'de rails':'de '+o[0])+'.';}
+  if(M.mode==='man'&&!M.mv&&M.st==='park'&&(S.f.ldn||0)<3&&M.wag.some(w=>!w.n)&&!M.wag.some(w=>w.ld)){const o=loadOpts(M).filter(i=>i!=='rails'||!stopsAt(M).some(b=>b.type==='depot'));if(o.length){const b=stopsAt(M).find(x=>outOf(x)===o[0]);return'Touche encore '+laB(b)+' pour remplir un wagon '+(o[0]==='rails'?'de rails':'de '+o[0])+'.';}}
   if(has('atelier')&&!S.res.auto&&!S.res.cur&&(canPay(RS.auto.cost)||S.t>240))return canPay(RS.auto.cost)?'Lance la recherche « Chargement automatique » (menu « Trains ») : tes trains pourront faire leur tournée seuls.':'Mets de côté '+costTxt(RS.auto.cost)+' au chantier pour la recherche « Chargement automatique » (menu « Trains »).';
   if(M.pendW&&!M.inDepot)return'Un wagon neuf attend : arrête le train principal au chantier ou au dépôt.';
   if(M.mode==='man'&&!S.f.rep){if(S.res.auto&&loopOf(M.log)&&M.log.length>=4)return'Ton trajet se répète ? Touche le train puis « Répéter » : il le refera tout seul.';if(!M.mv&&M.st==='park')return coach(M);}
@@ -1116,7 +1129,7 @@ function openSheet(k){if(placing)stopPlace();sel=null;updSelbar();sheetK=k;const
     b.innerHTML=`<div class="sh"><h2>Trains</h2><span>chacun son trajet</span></div><div id="tlist"></div>
     <button class="btn" data-act="buys" style="width:100%;min-height:50px;margin-top:4px">Acheter un petit train · ${costTxt(C_SMALL)}</button>
     <div class="sep"></div><div class="h3">Recherches</div><div id="rlist"></div>
-    <p class="note">Un wagon porte ${WCAP} unités d’une seule marchandise. À l’arrêt, touche un wagon pour le remplir. Au dépôt, touche un wagon de rails pour les y ranger : ils paieront tes voies. Un wagon acheté s’attache au dépôt ou au chantier. Le petit train : 2 wagons au plus, il brûle moitié moins de charbon.</p>`;
+    <p class="note">Un wagon porte ${WCAP} unités d’une seule marchandise. À l’arrêt, touche encore le bâtiment : un wagon se remplit. Toucher un wagon (en bas) choisit sa marchandise. Au dépôt, touche un wagon de rails pour les y ranger : ils paieront tes voies. Un wagon acheté s’attache au dépôt ou au chantier. Le petit train : 2 wagons au plus, il brûle moitié moins de charbon.</p>`;
   }
   b._k=k;updSheet();$('#sheet').classList.add('open');
 }
@@ -1282,7 +1295,11 @@ function tap(cx,cy){
   if(best&&!(selTrain()===best)){sel={k:'t',id:best.id};updSelbar();snd('click');return;}
   const hit=hitAt(tx,ty),T=selTrain();
   if(T&&T.mode==='man'){
-    if(hit&&hit.g){if(sameG(hit.g,T.tgt))return;setGoal(T,hit.g);if(!T.mv)tryGo(T);snd('click');updSelbar();return;}
+    if(hit&&hit.g){
+      const hb=hit.s&&hit.s.k==='b'?BYID.get(hit.s.id):null;
+      if(hb&&!T.mv&&stopsAt(T).includes(hb)){loadHere(T,hb);updSelbar();return;}
+      if(sameG(hit.g,T.tgt)){if(T.mv&&hb)toast('Attends qu’il soit arrêté, puis touche encore '+laB(hb)+' pour charger.');return;}
+      setGoal(T,hit.g);if(!T.mv)tryGo(T);snd('click');updSelbar();return;}
     if(best===T)return;
   }
   if(hit&&hit.s){sel=hit.s;updSelbar();snd('click');return;}
@@ -1308,7 +1325,7 @@ function showIntro(){
   const sv=load();const r=recs()[SEED0];
   modal(`<div class="over">PROTOTYPE 1.2 · LE TRAIN PRINCIPAL</div><h1>La Grande Ligne</h1>
   <p>Pousse ta voie ferrée vers l’Ouest jusqu’au <b>km 100</b>.</p>
-  <p style="font-size:15px">Tu conduis le train principal : touche un bâtiment ou le chantier, il y va. À l’arrêt, <b>touche un wagon</b> pour le remplir ; il décharge tout seul.</p>
+  <p style="font-size:15px">Tu conduis le train principal : touche un bâtiment ou le chantier, il y va. Une fois arrêté, <b>touche encore le bâtiment</b> : un wagon se remplit. Il décharge tout seul.</p>
   <p style="font-size:15px">La recherche (menu « Trains ») rendra tes trains autonomes.</p>
   ${r!=null?`<p style="font-size:14px;color:var(--soft)">Ton record sur cette carte : ${fmt(r)}</p>`:''}
   <div class="acts">${sv&&!sv.done?'<button class="btn" data-act="cont">Continuer la partie</button><button class="btn ghost" data-act="new">Nouvelle partie</button>':'<button class="btn" data-act="new">Commencer</button>'}</div>`);

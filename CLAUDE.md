@@ -110,6 +110,7 @@ Ses choix : déchargement automatique ; une mini-recherche ; avant les wagons d�
 
 Changements :
 - **Charger = toucher le wagon** (pastille en bas) quand le train est à l'arrêt. Chaque toucher passe à la marchandise suivante de l'arrêt (celle du bâtiment visé d'abord), puis « on arrête ». La pastille devient pointillée, avec « + ». L'ordre s'efface quand le train repart ou que le wagon est plein.
+- **Ou toucher le bâtiment** où le train est arrêté (un appui long marche aussi, c'est le même geste). Idée de Mehmet. Chaque toucher remplit un wagon de plus avec ce que fait le bâtiment : d'abord un wagon entamé de la même marchandise, sinon un wagon vide. Avant, ce toucher ne faisait rien. Si le train roule encore, un message dit d'attendre l'arrêt.
 - **Décharger reste automatique** partout où la marchandise est acceptée. Seule exception : **le dépôt ne prend jamais les rails tout seul.** Pour les ranger, on touche le wagon de rails au dépôt (« ↓ »). Les rails rangés paient les voies.
 - **Recherches** (menu « Trains », une à la fois) :
   - « Chargement automatique » : 10 fer + 10 bois, 20 s. Un train en trajet charge tout seul, il remplit tout. Il ne charge pas ce que personne sur le trajet ne prend, et jamais les rails du dépôt.
