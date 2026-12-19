@@ -49,7 +49,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .bad{color:#A3361F;font-weight:700}
 #selbar .acts{display:flex;gap:6px;flex:none}
 .sbh{display:flex;align-items:center;gap:6px}
-.sbh .nm{flex:1;min-width:0;font-size:16px;font-weight:700;line-height:1.15}
+.sbh .nm{flex:1;min-width:0;font-size:16px;font-weight:700;line-height:1.15;text-align:left;background:none;padding:4px 0;color:var(--ink)}
 .sbh .nm small{font-weight:600;color:var(--soft);font-size:13px}
 .sbs{font-size:14px;line-height:1.3}
 .dst{display:flex;gap:5px;overflow-x:auto;touch-action:pan-x;overscroll-behavior:contain;margin-top:4px;padding-bottom:2px;scrollbar-width:none}.dst::-webkit-scrollbar{display:none}
@@ -801,7 +801,7 @@ function setRoute(T,r,quiet){
   if(!S.f.rep)S.f.repT=S.t;S.f.rep=1;if(!quiet){snd('build');toast(tName(T)+' fait seul sa tournée : '+routeTxt(T.route)+'.');}
 }
 /* Tracer le trajet : on touche les arrêts dans l'ordre (carte ou boutons « Aller à »), puis ✓. */
-let routing=null;
+let routing=null,sbMin=(()=>{try{return localStorage.getItem('grandeligne-sbmin')!=='0';}catch(e){return true;}})();
 function startRoute(T){
   if(!S.res.auto){toast('Pour qu’un train fasse sa tournée seul, il faut la recherche « Chargement automatique » (menu « Trains »).');snd('no');return;}
   if(placing)stopPlace();closeSheet();routing={id:T.id,st:[]};sel={k:'t',id:T.id};
@@ -1380,16 +1380,15 @@ function updSelbar(){
       col=true;const K=KIND[T.kind];
       let tip;
       if(T.mode==='auto')tip='Tournée : '+routeTxt(T.route)+' <span class="g">(arrêt '+(T.ri+1)+'/'+T.route.length+')</span>';
-      else if(dests().length>1)tip='<div class="dst">'+dests().map(([b,n])=>`<button class="btn ghost sm" data-act="goto" data-id="${T.id}" data-b="${b.id}"${sameG(T.tgt,b.type==='depot'?{t:'depot'}:{t:'b',id:b.id})?' aria-current="true"':''}>${n}</button>`).join('')+'</div>';
       else if(T.log.length)tip='<span class="g">Trajet noté :</span> '+routeTxt(T.log.slice(-5));
       else if(T.saved&&T.saved.length>1)tip='<span class="g">« Reprendre » relance :</span> '+routeTxt(T.saved);
       else tip='<span class="g">Touche un bâtiment, le chantier ou une voie pour l’y envoyer.</span>';
       const sv=T.saved&&T.saved.length>1,acts=T.mode==='auto'?`<button class="btn dark sm" data-act="drive" data-id="${T.id}">Conduire</button>`:`${sv?`<button class="btn ghost sm" data-act="resume" data-id="${T.id}">Reprendre</button>`:''}<button class="btn sm${S.res.auto?'':' ghost'}" data-act="trace" data-id="${T.id}">Tracer</button>`;
       const stk=stuckCargo(T)||(!T.mv&&T.st==='park'&&T.wag.every(w=>w.n>0)&&T.idleX>4),acts2=(stk?`<button class="btn dark sm" data-act="dump" data-id="${T.id}">Vider</button>`:'')+acts;
-      key='t'+T.id+acts2;
-      sk=`<div class="sbh"><div class="nm" data-f="nm"></div>${acts2}</div><div class="wg" data-f="wgx"></div><div class="sbs" data-f="st"></div>`;
-      parts.nm=`${tName(T)} <small>· ${T.mode==='auto'?'automatique':'à la main'} · ${T.wag.length}/${K.maxW} wagons</small>`;
-      parts.st=tStatus(T)+'<br>'+tip;
+      key='t'+T.id+acts2+sbMin;
+      sk=`<div class="sbh"><button class="nm" data-act="sbmin" aria-label="${sbMin?'Plus de détails':'Moins de détails'}" data-f="nm"></button>${acts2}</div><div class="wg" data-f="wgx"></div>${sbMin?'':'<div class="sbs" data-f="st"></div>'}`;
+      parts.nm=`${tName(T)} <small>· ${T.mode==='auto'?'auto':'à la main'} ${sbMin?'▸':'▾'}</small>`;
+      if(!sbMin)parts.st=tStatus(T)+' · '+T.wag.length+'/'+K.maxW+' wagons<br>'+tip;
       after=()=>updChips(el.querySelector('[data-f=wgx]'),T);
     }else if(sel.k==='trk'){
       const t=TBYID.get(sel.id);if(!t){sel=null;return updSelbar();}
@@ -1580,6 +1579,7 @@ document.addEventListener('click',e=>{
   else if(a==='wagon'){if(T)buyWagon(T);updSheet();}
   else if(a==='goto'){const b=BYID.get(+t.dataset.b);if(b&&routing)addStop(b.type==='depot'?{t:'depot'}:{t:'b',id:b.id});else if(T&&b&&T.mode==='man')orderTo(T,b.type==='depot'?{t:'depot'}:{t:'b',id:b.id},b);}
   else if(a==='trace'){if(T)startRoute(T);}
+  else if(a==='sbmin'){sbMin=!sbMin;try{localStorage.setItem('grandeligne-sbmin',sbMin?'1':'0');}catch(e){}updSelbar();}
   else if(a==='rok')okRoute();
   else if(a==='rback'){if(routing){routing.st.pop();updSelbar();}}
   else if(a==='see'){if(T){jlog('menu','train '+tn(T));closeSheet();sel={k:'t',id:T.id};const c=carsOf(T)[0];goTo(c?c.y:minCam());updSelbar();}}
