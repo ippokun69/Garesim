@@ -131,7 +131,7 @@ Tests 1.2 :
 3. **Remplacer « Répéter » par un tracé de trajet** : on touche les arrêts 1, 2, 3 sur la carte, on valide. Je le recommande : plus visible, et c'est la planification qui est amusante (comme Mini Metro).
 
 4. **Zone de stockage** (demande de Mehmet, « à ajouter prochainement »). Pas encore précisé. À trancher avec lui :
-   - quoi on y range : tout, ou une seule marchandise par zone ;
+   - quoi on y range : **tranché, une zone par marchandise.** Plus tard, une recherche donnera de plus grandes zones, avec des filtres ;
    - si ce stock compte pour payer les constructions, ou s'il faut le transporter.
    Piège : si les trains y déchargent tout seuls, elle avale tout et la forge n'a plus rien, comme les rails au dépôt en 1.1. Donc on y décharge sur ordre (toucher), et on y charge comme à un bâtiment.
    À savoir : le chantier sert déjà de stock pour le bois, le fer et le charbon (ils vont dans le stock commun).
