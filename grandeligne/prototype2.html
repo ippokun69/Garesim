@@ -939,6 +939,7 @@ function showIntro(){const sv=load();
   <p style="font-size:15px">Le chantier pose 1 km avec ${RPK.rails} rails et ${RPK.traverse} traverses.</p>
   <div class="acts">${sv&&!sv.done?'<button class="btn" data-act="cont">Continuer la partie</button><button class="btn ghost" data-act="new">Nouvelle partie</button>':'<button class="btn" data-act="new">Commencer</button>'}</div>`);}
 function showMenu(){modal(`<div class="over">MENU</div><h1 style="font-size:26px">Pause</h1>
+  <div class="mlabel">CAMÉRA</div><div class="seg"><button class="btn ghost ${OPT.free?'':'on'}" data-act="camm" data-v="0">Par côtés</button><button class="btn ghost ${OPT.free?'on':''}" data-act="camm" data-v="1">Libre</button></div>
   <div class="mlabel">CONTENU DES BÂTIMENTS</div><div class="seg"><button class="btn ghost ${OPT.stock?'on':''}" data-act="opt" data-v="1">Affiché</button><button class="btn ghost ${OPT.stock?'':'on'}" data-act="opt" data-v="0">Caché</button></div>
   <div class="mlabel">VITESSE</div><div class="seg">${[1,2,4].map(v=>`<button class="btn ghost ${S.speed===v?'on':''}" data-act="spd" data-v="${v}">×${v}</button>`).join('')}</div>
   <p style="font-size:14px;color:var(--soft)">Temps de jeu : ${fmt(S.t)} · carte n°${S.seed}</p>
@@ -991,6 +992,7 @@ document.addEventListener('click',e=>{
   else if(a==='cont'){begin(load());closeModal();}
   else if(a==='new')newGame(1+Math.floor(Math.random()*99999));
   else if(a==='close')closeModal();
+  else if(a==='camm'){OPT.free=+t.dataset.v;saveOpt();if(!OPT.free)setView(view);showMenu();}
   else if(a==='opt'){OPT.stock=+t.dataset.v;saveOpt();showMenu();}
   else if(a==='spd'){S.speed=+t.dataset.v;showMenu();}
   else if(a==='jl')showJournal();
@@ -1021,7 +1023,7 @@ function setView(v){if(v!==1&&S)S.f.side=1;view=v;xAnim={from:camX,to:VIEWS[v],t
 let ptr=null;
 cvs.addEventListener('pointerdown',e=>{
   ensureAudio();try{cvs.setPointerCapture(e.pointerId);}catch(_){}
-  ptr={id:e.pointerId,x0:e.clientX,y0:e.clientY,y:e.clientY,moved:false,t:performance.now(),t0:performance.now(),mode:null};vel=0;goAnim=null;
+  ptr={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,moved:false,t:performance.now(),t0:performance.now(),mode:null};vel=0;goAnim=null;
   if(placing&&placing.type==='voie'){const[tx,ty]=toTile(e.clientX,e.clientY);if(Math.floor(tx)!==MC){ptr.tr={};trackStroke(ptr.tr,tx,ty);}}
   if(!placing&&!routing&&!sheetK){const[tx,ty]=toTile(e.clientX,e.clientY),k=key(Math.floor(tx),Math.floor(ty)),o=S.ore[k];if(o&&!BLD.has(k)&&S.tk[k]==null&&rowOf(k)<camp().y)ptr.hold={k,p:0,n:0};}
 });
@@ -1030,8 +1032,11 @@ cvs.addEventListener('pointermove',e=>{
   const dx=e.clientX-ptr.x0,dy0=e.clientY-ptr.y0;
   if(!ptr.moved&&Math.hypot(dx,dy0)>9)ptr.moved=true;
   if(ptr.tr){const[tx,ty]=toTile(e.clientX,e.clientY);trackStroke(ptr.tr,tx,ty);return;}
-  if(!ptr.mode&&ptr.moved)ptr.mode=Math.abs(dx)>Math.abs(dy0)*1.3?'x':'y';
-  if(ptr.mode==='y'){const dy=e.clientY-ptr.y,now=performance.now(),dt=Math.max(.008,(now-ptr.t)/1000);camY-=dy/th;vel=vel*.6+(-dy/th/dt)*.4;clampCam();ptr.t=now;}
+  if(!ptr.mode&&ptr.moved)ptr.mode=OPT.free?'xy':Math.abs(dx)>Math.abs(dy0)*1.3?'x':'y';
+  /* Caméra libre : on glisse la carte dans tous les sens. */
+  if(ptr.mode==='xy'){camX=clamp(camX-(e.clientX-ptr.x)/ts,W/2/ts-1,COLS+1-W/2/ts);xAnim=null;}
+  ptr.x=e.clientX;
+  if(ptr.mode==='y'||ptr.mode==='xy'){const dy=e.clientY-ptr.y,now=performance.now(),dt=Math.max(.008,(now-ptr.t)/1000);camY-=dy/th;vel=vel*.6+(-dy/th/dt)*.4;clampCam();ptr.t=now;}
   ptr.y=e.clientY;
 });
 function endPtr(e){if(!ptr||e.pointerId!==ptr.id)return;
