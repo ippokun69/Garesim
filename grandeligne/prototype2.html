@@ -140,6 +140,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 #minimap{position:absolute;right:3px;top:calc(max(5px,env(safe-area-inset-top)) + 44px);bottom:12px;width:16px;border-radius:8px;background:#2A1D1440;z-index:3;touch-action:none}
 #minimap canvas{width:100%;height:100%;display:block}
 .edge{position:absolute;top:44%;width:26px;height:68px;background:#2A1D14c0;color:#F4E4BC;font-size:24px;font-weight:700;z-index:3;display:flex;align-items:center;justify-content:center;padding:0}
+.mhint{font-size:13px;color:var(--soft);margin:7px 2px 0}.lnk{background:none;border:0;padding:0;font:inherit;color:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 .camseg .btn{white-space:nowrap;padding-left:4px;padding-right:4px}
 #edgeL{left:0;border-radius:0 14px 14px 0}#edgeR{right:20px;border-radius:14px 0 0 14px}
 .edge[hidden]{display:none}
@@ -515,12 +516,17 @@ function onKm(){const k=km();if(k>=GOAL){S.done=S.t;snd('win');setTimeout(showEn
 
 /* =================== rendu =================== */
 const cvs=$('#c'),ctx=cvs.getContext('2d');
-let W=300,H=500,DPR=1,ts=30,th=24,camY=6,camX=VIEWS[1],view=1,vel=0,perfT=0;
+let W=300,H=500,DPR=1,ts=30,th=24,camY=6,camX=VIEWS[1],view=1,vel=0,velX=0,perfT=0;
 /* Options d'affichage, gardées sur le téléphone. */
-const OPT=(()=>{try{return Object.assign({stock:1},JSON.parse(localStorage.getItem('grandeligne-p2-opt'))||{});}catch(e){return{stock:1};}})();
+const OPT=(()=>{try{return Object.assign({stock:1,free:3,z:1},JSON.parse(localStorage.getItem('grandeligne-p2-opt'))||{});}catch(e){return{stock:1,free:3,z:1};}})();
+if(!OPT.free)OPT.free=3; /* le mode « Côtés » simple a été retiré : Côtés + le remplace. */
+/* Zoom à deux doigts : seulement en caméra Un axe (2) ou Libre (1). */
+const canZoom=()=>OPT.free===1||OPT.free===2;
+const ZMIN=.45,ZMAX=1.8;
 function saveOpt(){try{localStorage.setItem('grandeligne-p2-opt',JSON.stringify(OPT));}catch(e){}}
 const X=x=>(x-camX)*ts+W/2,Y=(y,z)=>(y-camY)*th+H/2-(z||0)*ts*ZF;
-function resize(){const r=cvs.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);W=Math.max(100,r.width);H=Math.max(100,r.height);cvs.width=Math.round(W*DPR);cvs.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);ts=W/12.4;th=ts*K;if(S)clampCam();}
+function resize(){const r=cvs.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);W=Math.max(100,r.width);H=Math.max(100,r.height);cvs.width=Math.round(W*DPR);cvs.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);ts=W/12.4*(canZoom()?OPT.z:1);th=ts*K;if(S){clampCam();clampX();}}
+function clampX(){const lo=W/2/ts-1,hi=COLS+1-W/2/ts;camX=lo>hi?COLS/2:clamp(camX,lo,hi);}
 const minCam=()=>H/2/th-8.2,depCam=()=>H/2/th-5.2;
 function maxCam(){return Math.max(minCam(),S.R+FOG+2-H/2/th);}
 function clampCam(){camY=clamp(camY,minCam(),maxCam());}
@@ -940,7 +946,7 @@ function showIntro(){const sv=load();
   <p style="font-size:15px">Le chantier pose 1 km avec ${RPK.rails} rails et ${RPK.traverse} traverses.</p>
   <div class="acts">${sv&&!sv.done?'<button class="btn" data-act="cont">Continuer la partie</button><button class="btn ghost" data-act="new">Nouvelle partie</button>':'<button class="btn" data-act="new">Commencer</button>'}</div>`);}
 function showMenu(){modal(`<div class="over">MENU</div><h1 style="font-size:26px">Pause</h1>
-  <div class="mlabel">CAMÉRA</div><div class="seg camseg"><button class="btn ghost ${OPT.free?'':'on'}" data-act="camm" data-v="0">Côtés</button><button class="btn ghost ${OPT.free===3?'on':''}" data-act="camm" data-v="3">Côtés +</button><button class="btn ghost ${OPT.free===2?'on':''}" data-act="camm" data-v="2">Un axe</button><button class="btn ghost ${OPT.free===1?'on':''}" data-act="camm" data-v="1">Libre</button></div>
+  <div class="mlabel">CAMÉRA</div><div class="seg camseg"><button class="btn ghost ${OPT.free===3?'on':''}" data-act="camm" data-v="3">Côtés +</button><button class="btn ghost ${OPT.free===2?'on':''}" data-act="camm" data-v="2">Un axe</button><button class="btn ghost ${OPT.free===1?'on':''}" data-act="camm" data-v="1">Libre</button></div>${canZoom()?`<div class="mhint">Pince à deux doigts pour zoomer${Math.abs(OPT.z-1)>.01?` (${Math.round(OPT.z*100)} %) · <button class="lnk" data-act="zr">zoom normal</button>`:''}.</div>`:''}
   <div class="mlabel">CONTENU DES BÂTIMENTS</div><div class="seg"><button class="btn ghost ${OPT.stock?'on':''}" data-act="opt" data-v="1">Affiché</button><button class="btn ghost ${OPT.stock?'':'on'}" data-act="opt" data-v="0">Caché</button></div>
   <div class="mlabel">VITESSE</div><div class="seg">${[1,2,4].map(v=>`<button class="btn ghost ${S.speed===v?'on':''}" data-act="spd" data-v="${v}">×${v}</button>`).join('')}</div>
   <p style="font-size:14px;color:var(--soft)">Temps de jeu : ${fmt(S.t)} · carte n°${S.seed}</p>
@@ -993,7 +999,8 @@ document.addEventListener('click',e=>{
   else if(a==='cont'){begin(load());closeModal();}
   else if(a==='new')newGame(1+Math.floor(Math.random()*99999));
   else if(a==='close')closeModal();
-  else if(a==='camm'){OPT.free=+t.dataset.v;saveOpt();if(!OPT.free||OPT.free===3)setView(view);showMenu();}
+  else if(a==='camm'){OPT.free=+t.dataset.v;saveOpt();resize();if(OPT.free===3)setView(view);showMenu();}
+  else if(a==='zr'){OPT.z=1;saveOpt();resize();showMenu();}
   else if(a==='opt'){OPT.stock=+t.dataset.v;saveOpt();showMenu();}
   else if(a==='spd'){S.speed=+t.dataset.v;showMenu();}
   else if(a==='jl')showJournal();
@@ -1016,19 +1023,29 @@ $('#sheetX').onclick=()=>{closeSheet();updSelbar();};
 $('#bannerX').onclick=()=>{if(routing)stopRoute();else stopPlace();};
 function fullScreen(){const d=document,e=d.documentElement;if(d.fullscreenElement){d.exitFullscreen();return;}const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f){toast('Le plein écran est bloqué ici. Ouvre le jeu dans Chrome.');return;}try{const r=f.call(e);if(r&&r.catch)r.catch(()=>toast('Le plein écran est bloqué ici. Ouvre le jeu dans Chrome.'));}catch(_){}};
 document.addEventListener('fullscreenchange',()=>setTimeout(resize,60));
-let goAnim=null,xAnim=null;function goTo(y){goAnim={from:camY,to:clamp(y,minCam(),maxCam()),t:0};vel=0;}
-function setView(v){if(v!==1&&S)S.f.side=1;view=v;xAnim={from:camX,to:VIEWS[v],t:0};snd('click');updHUD();}
+let goAnim=null,xAnim=null;function goTo(y){goAnim={from:camY,to:clamp(y,minCam(),maxCam()),t:0};vel=0;velX=0;}
+function setView(v){if(v!==1&&S)S.f.side=1;view=v;velX=0;xAnim={from:camX,to:VIEWS[v],t:0};snd('click');updHUD();}
 /* =================== doigt ===================
    Glisser verticalement : défiler. Glisser franchement à gauche/droite : changer de côté.
    En pose de voie : glisser à partir d'une case constructible trace la voie. */
 let ptr=null;
+/* Pincer : deux doigts posés → zoom autour du milieu des doigts (Un axe / Libre). */
+const fingers=new Map();let pinch=null;
+function pinchInfo(){const [a,b]=[...fingers.values()],r=cvs.getBoundingClientRect();return{d:Math.max(20,Math.hypot(a.x-b.x,a.y-b.y)),mx:(a.x+b.x)/2-r.left,my:(a.y+b.y)/2-r.top};}
+function fingerUp(e){fingers.delete(e.pointerId);if(pinch&&fingers.size<2){pinch=null;saveOpt();}}
 cvs.addEventListener('pointerdown',e=>{
   ensureAudio();try{cvs.setPointerCapture(e.pointerId);}catch(_){}
-  ptr={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,moved:false,t:performance.now(),t0:performance.now(),mode:null};vel=0;goAnim=null;
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(fingers.size===2&&canZoom()&&!(ptr&&ptr.tr)){const q=pinchInfo();pinch={d0:q.d,z0:OPT.z,wx:(q.mx-W/2)/ts+camX,wy:(q.my-H/2)/th+camY};ptr=null;vel=0;velX=0;xAnim=null;goAnim=null;return;}
+  if(pinch||fingers.size>1){ptr=null;return;}
+  ptr={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,moved:false,t:performance.now(),t0:performance.now(),tx:performance.now(),mode:null};vel=0;velX=0;goAnim=null;
   if(placing&&placing.type==='voie'){const[tx,ty]=toTile(e.clientX,e.clientY);if(Math.floor(tx)!==MC){ptr.tr={};trackStroke(ptr.tr,tx,ty);}}
   if(!placing&&!routing&&!sheetK){const[tx,ty]=toTile(e.clientX,e.clientY),k=key(Math.floor(tx),Math.floor(ty)),o=S.ore[k];if(o&&!BLD.has(k)&&S.tk[k]==null&&rowOf(k)<camp().y)ptr.hold={k,p:0,n:0};}
 });
 cvs.addEventListener('pointermove',e=>{
+  if(fingers.has(e.pointerId))fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch){if(fingers.size<2)return;const q=pinchInfo();OPT.z=clamp(pinch.z0*q.d/pinch.d0,ZMIN,ZMAX);resize();
+    camX=pinch.wx-(q.mx-W/2)/ts;camY=pinch.wy-(q.my-H/2)/th;clampX();clampCam();return;}
   if(!ptr||e.pointerId!==ptr.id)return;
   const dx=e.clientX-ptr.x0,dy0=e.clientY-ptr.y0;
   if(!ptr.moved&&Math.hypot(dx,dy0)>9)ptr.moved=true;
@@ -1037,19 +1054,23 @@ cvs.addEventListener('pointermove',e=>{
   /* Côtés + : sur un côté, on glisse librement vers l'extérieur de la carte ; vers la ligne, on revient au centre. */
   if(ptr.mode==='s'){const lo=view===2?VIEWS[1]:W/2/ts-1,hi=view===0?VIEWS[1]:COLS+1-W/2/ts;camX=clamp(camX-(e.clientX-ptr.x)/ts,lo,hi);xAnim=null;}
   /* Caméra libre : on glisse la carte dans tous les sens. Un axe : seulement à l'horizontale ou à la verticale, selon le début du geste. */
-  if(ptr.mode==='xy'||ptr.mode==='h'){camX=clamp(camX-(e.clientX-ptr.x)/ts,W/2/ts-1,COLS+1-W/2/ts);xAnim=null;}
+  if(ptr.mode==='xy'||ptr.mode==='h'){camX-=(e.clientX-ptr.x)/ts;clampX();xAnim=null;}
+  /* Élan horizontal : on mesure la vitesse du doigt pour laisser filer la carte au lâcher. */
+  if(ptr.mode==='xy'||ptr.mode==='h'||ptr.mode==='s'){const now=performance.now(),dt=Math.max(.008,(now-ptr.tx)/1000);velX=velX*.6+(-(e.clientX-ptr.x)/ts/dt)*.4;ptr.tx=now;}
   ptr.x=e.clientX;
   if(ptr.mode==='y'||ptr.mode==='xy'){const dy=e.clientY-ptr.y,now=performance.now(),dt=Math.max(.008,(now-ptr.t)/1000);camY-=dy/th;vel=vel*.6+(-dy/th/dt)*.4;clampCam();ptr.t=now;}
   ptr.y=e.clientY;
 });
 function endPtr(e){if(!ptr||e.pointerId!==ptr.id)return;
   if(ptr.tr){trackCommit(ptr.tr);ptr=null;updSelbar();return;}
+  const fresh=performance.now()-ptr.tx<=90;if(!fresh)velX=0;
   if(ptr.mode==='h'){ptr=null;return;}
-  if(ptr.mode==='s'){const d=view===0?camX-VIEWS[0]:VIEWS[2]-camX;
-    if(d>1.2)setView(1);else if(d>0)xAnim={from:camX,to:VIEWS[view],t:0};ptr=null;return;}
+  if(ptr.mode==='s'){/* où la carte s'arrêterait avec l'élan (le ralenti parcourt vitesse / 3,5) */
+    const end=camX+velX/3.5,d=view===0?end-VIEWS[0]:VIEWS[2]-end;
+    if(d>1.2)setView(1);else if(d>0){velX=0;xAnim={from:camX,to:VIEWS[view],t:0};}ptr=null;return;}
   if(ptr.mode==='x'){const dx=e.clientX-ptr.x0;if(Math.abs(dx)>40)setView(clamp(view+(dx>0?-1:1),0,2));ptr=null;return;}
   if(ptr.hold&&ptr.hold.on){if(ptr.hold.n)jlog('main',ptr.hold.n);ptr=null;return;}
-  if(!ptr.moved)tap(e.clientX,e.clientY);else if(performance.now()-ptr.t>90)vel=0;ptr=null;}
+  if(!ptr.moved)tap(e.clientX,e.clientY);else if(performance.now()-ptr.t>90)vel=0;if(ptr.mode!=='xy')velX=0;ptr=null;}
 /* Ramassage à la main : rester appuyé sur une forêt ou un gisement libre. Ça va au dépôt, lentement.
    C'est le filet de secours : sans bois ni fer, on peut toujours repartir. */
 const HAND={bois:{it:'bois',t:.5},charbon:{it:'charbon',t:1},minerai:{it:'fer',t:1.6}};
@@ -1064,9 +1085,26 @@ function tickHand(real){
   ctx.strokeStyle='#E2B04A';ctx.lineWidth=5;ctx.beginPath();ctx.arc(x,y,17,-Math.PI/2,-Math.PI/2+Math.PI*2*(ptr.hold?h.p:1));ctx.stroke();
   itemIcon(R.it,x,y,16);
 }
-cvs.addEventListener('pointerup',endPtr);cvs.addEventListener('pointercancel',()=>{ptr=null;});
-cvs.addEventListener('wheel',e=>{e.preventDefault();camY+=e.deltaY/th*.6;clampCam();},{passive:false});
+cvs.addEventListener('pointerup',e=>{fingerUp(e);endPtr(e);});cvs.addEventListener('pointercancel',e=>{fingerUp(e);ptr=null;});
+cvs.addEventListener('wheel',e=>{e.preventDefault();
+  /* Ctrl + molette (ou pincer sur un pavé tactile) : zoom, en Un axe / Libre. */
+  if(e.ctrlKey&&canZoom()){const r=cvs.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,wx=(mx-W/2)/ts+camX,wy=(my-H/2)/th+camY;
+    OPT.z=clamp(OPT.z*Math.exp(-e.deltaY*.0025),ZMIN,ZMAX);resize();camX=wx-(mx-W/2)/ts;camY=wy-(my-H/2)/th;clampX();clampCam();saveOpt();return;}
+  camY+=e.deltaY/th*.6;clampCam();},{passive:false});
 $('#sheet').addEventListener('pointerdown',e=>e.stopPropagation());
+/* Glisser le panneau (inventaire, coffre…) vers le bas pour le ranger, quand il est déjà en haut de sa liste.
+   Événements tactiles : ils continuent même si le navigateur commence à faire défiler. */
+{const sh=$('#sheet');let sw=null;
+ const start=(x,y)=>{sw=sheetK&&sh.scrollTop<=0?{x,y}:null;};
+ const move=(x,y)=>{if(!sw||!sheetK)return;const dy=y-sw.y,dx=x-sw.x;
+   if(sh.scrollTop>0){sw=null;return;}
+   if(dy>70&&dy>Math.abs(dx)*1.5){sw=null;invSel=null;invMove=null;closeSheet();updSelbar();updHUD();}};
+ sh.addEventListener('touchstart',e=>{const t=e.touches[0];if(e.touches.length===1)start(t.clientX,t.clientY);else sw=null;},{passive:true});
+ sh.addEventListener('touchmove',e=>{const t=e.touches[0];move(t.clientX,t.clientY);},{passive:true});
+ sh.addEventListener('touchend',()=>{sw=null;});
+ sh.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')start(e.clientX,e.clientY);});
+ sh.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&e.buttons)move(e.clientX,e.clientY);});
+ sh.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')sw=null;});}
 /* =================== boucle =================== */
 function update(dt){if(!S||S.done)return;S.t+=dt;tickB(dt);tickCamp(dt);tickCraft(dt);for(const T of S.trains)tickTrain(T,dt);}
 let last=performance.now(),saveT=0,uiT=0;
@@ -1075,6 +1113,10 @@ function frame(now){
   if(S&&$('#modal').hidden&&!document.hidden){let t=real*S.speed;while(t>1e-6){const d=Math.min(.1,t);update(d);t-=d;}for(let i=FX.length-1;i>=0;i--){FX[i].age+=real;if(FX[i].age>=FX[i].life)FX.splice(i,1);}}
   if(goAnim){goAnim.t+=real/.45;camY=goAnim.from+(goAnim.to-goAnim.from)*sstep(goAnim.t);if(goAnim.t>=1)goAnim=null;}
   else if(!ptr&&Math.abs(vel)>.05){camY+=vel*real;vel*=Math.pow(.03,real);if(S)clampCam();}
+  /* Élan horizontal : la carte continue puis ralentit ; elle s'arrête net au bord. */
+  if(!ptr&&!xAnim&&Math.abs(velX)>.05){const want=camX+velX*real;camX=want;velX*=Math.pow(.03,real);clampX();
+    if(OPT.free===3)camX=view===0?Math.min(camX,VIEWS[0]):view===2?Math.max(camX,VIEWS[2]):VIEWS[1];
+    if(Math.abs(camX-want)>1e-6)velX=0;}
   if(xAnim){xAnim.t+=real/.35;camX=xAnim.from+(xAnim.to-xAnim.from)*sstep(xAnim.t);if(xAnim.t>=1)xAnim=null;}
   if(S){render();if($('#modal').hidden)tickHand(real);drawMini();uiT-=real;if(uiT<=0){uiT=.2;updHUD();}saveT+=real;if(saveT>4){saveT=0;save();}}
   requestAnimationFrame(frame);
