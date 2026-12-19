@@ -149,6 +149,8 @@ Ce que le journal montre :
 - **102 sons « non »**, surtout « Plus de wagon libre » (×28 à 20:33, ×10 à 5:40) : il touche un bâtiment pour charger alors que tous les wagons sont pleins. Intention à lui demander.
 - **« Attends qu'il soit arrêté, puis touche encore… » environ 20 fois** (×8 au chantier à 4:31) : il touche pendant que le train roule. Il voudrait sans doute commander le chargement à l'avance. Petit bug aussi : ce message parle de charger au chantier, qui ne donne rien.
 - **Beaucoup de « P → Ce point de la voie »** : il place le train au case près dans son bloc compact.
+- **Mehmet confirme : devant une mine, parfois le train « ne voulait pas » charger, il devait le replacer.** Cause probable, d'après le journal (5:40 → 6:07, « Plus de wagon libre » ×10) : chaque wagon garde **un reste** d'une autre marchandise (ex. 4 bois, 6 fer, 3 minerai). Un wagon = une marchandise, donc aucun wagon ne peut prendre la nouvelle. En roulant, le train décharge un peu ailleurs, ce qui libère un wagon : d'où l'impression qu'il faut « se replacer ». Le message ne dit pas quel wagon bloque, ni pourquoi.
+  - Correction proposée pour la 1.3 : un message qui nomme les wagons bloquants (« Wagon 1 : 4 bois, personne ici n'en veut ») et les fait clignoter ; pouvoir **vider un seul wagon** (pas tout le train).
 - Le jeu marche bien sur ces points : 12 touchers dans le vide sur 503 (la précision du toucher est bonne), le chargement en touchant le bâtiment est adopté tout de suite, les trains ne se bloquent presque pas entre eux (1 %).
 
 ## Prochaine étape (proposée à Mehmet, pas encore tranchée)
