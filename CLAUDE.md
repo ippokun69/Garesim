@@ -24,13 +24,13 @@ Jeu de Mehmet, fait en vibe coding : Claude code, Mehmet teste et décide. Il ne
 - **Mis de côté :** le nom « Mégasonique » (gardé pour un éventuel DLC).
 
 ## Liens
-- GDD (doc vivant, Mehmet y répond aux questions) : https://claude.ai/artifact/CZNioPSnfaxBwQRyHMxzZs
-- Planche d'ambiance (4 écrans de téléphone) : https://claude.ai/artifact/LgeUJanygoHZC9oSCshrEL
+- GDD (doc vivant, refait le 19/12 pour le prototype 2) : https://claude.ai/artifact/CZNioPSnfaxBwQRyHMxzZs
+- Jeu jouable (prototype 2) : https://claude.ai/artifact/T5qFLqsRjgHy8hAnRtq33W ; en appli : GitHub Pages sur `main` (https://ippokun69.github.io/garesim/), à activer par Mehmet.
+- Planche d'ambiance : supprimée le 19/12 (il reste la palette et les polices ci-dessous).
   - Palette : sable #DCC18B, bois sombre #2A1D14, rouille #B5532A, crème #FBF3E0.
   - Polices : Rye (titres) et Barlow Semi Condensed.
 
-## Prototype 0 : fait (`grandeligne/prototype0.html`, branche `grande-ligne`)
-Artifact pour le téléphone : https://claude.ai/artifact/AikxCduP7p7eJWZ137stJM
+## Prototype 0 : fait (historique seulement : fichier et artifact supprimés le 19/12)
 
 Une seule zone, les Plaines, carte n°1869 générée avec une graine. 5 bâtiments + voie d'évitement. Rails à la main au début. Trains automatiques. But : km 100 avec un chrono et un record par carte. **Pas** d'ouvriers, de recherche, de bandits ni de rival.
 
@@ -52,8 +52,7 @@ Tests (scripts Playwright, joueur automatique) :
 
 Retour de Mehmet : « un peu long ». Ce qui était long, c'étaient **les attentes**, pas la distance : on garde le km 100.
 
-## Prototype 1 : fait (`grandeligne/index.html`, branche `grande-ligne`)
-Artifact : https://claude.ai/artifact/MtTm1snL4Hz5URQrRUZV4b (le prototype 0 garde son propre lien).
+## Prototype 1 : fait (historique seulement : fichier et artifact supprimés le 19/12)
 
 Demandes de Mehmet : conduire soi-même un train principal puis l'automatiser, un trajet précis par train, des wagons mixtes de plus en plus nombreux, charger sans quitter la grande ligne, optimiser les allers-retours, petits trains achetés plus tard, poser tiroirs et évitements librement, plus de place en largeur. Monnaie : pas pour l'instant (on paie en bois et en fer).
 
@@ -270,7 +269,7 @@ Diagnostic : à la main, dans un bloc compact, un seul train fait tout. Automati
 - Option plus légère, si la 1.4 fait peur : seulement espacer les gisements et rendre le stock du dépôt aux wagons. Moins risqué, mais ne règle pas « automatiser ne sert à rien ».
 
 ## Prototype 2 : « les petites usines » (`index.html` à la racine ; avant le 19/12 : `grandeligne/prototype2.html`)
-Artifact : https://claude.ai/artifact/T5qFLqsRjgHy8hAnRtq33W (slug d33a504d-67f2-4881-a9f7-7f0f3780c949). Le prototype 1 reste à son lien, en 1.4.
+Artifact : https://claude.ai/artifact/T5qFLqsRjgHy8hAnRtq33W (slug d33a504d-67f2-4881-a9f7-7f0f3780c949).
 
 **La vision de Mehmet, enfin claire** (après la 1.4 refusée et une tentative de convoyeurs arrêtée) :
 - À la verticale, la grande ligne et le **train principal**, qui fait les allers-retours dépôt ↔ gares ↔ chantier.
@@ -314,7 +313,7 @@ Artifact : https://claude.ai/artifact/T5qFLqsRjgHy8hAnRtq33W (slug d33a504d-67f2
   - Dépôt (`S.stock`) : stock sans limite, rempli par le train principal (il y décharge tout) ; le train peut y recharger en touchant le dépôt. Ce qui ne rentre pas dans l'inventaire part au dépôt.
   - Les constructions, voies et wagons se paient avec **l'inventaire**. Le ramassage à la main remplit l'inventaire. Démonter un bâtiment le rend dans l'inventaire, avec son contenu.
   - Départ : 50 bois, 30 fer, 1 scierie dans l'inventaire. Sauvegarde v:2 (les anciennes parties ne se chargent plus).
-- **Plus de barre d'outils en bas** (demande de Mehmet : tout se fabrique dans l'inventaire). **Toucher un objet de l'inventaire le pose** : un bâtiment → placement ; des rails → tracé de voie ; un petit train → pose sur une voie. Les **voies secondaires coûtent 1 rail par case** (fabriqué à la main) ; départ avec 20 rails. Les wagons s'achètent depuis le panneau du train (« + Wagon »). Les actions du train sont sur leur propre ligne. Le catalogue « Construire » et la feuille « Trains » existent encore dans le code, mais ne sont plus accessibles.
+- **Plus de barre d'outils en bas** (demande de Mehmet : tout se fabrique dans l'inventaire). **Toucher un objet de l'inventaire le pose** : un bâtiment → placement ; des rails → tracé de voie ; un petit train → pose sur une voie. Les **voies secondaires coûtent 1 rail par case** (fabriqué à la main) ; départ avec 20 rails. Les wagons s'achètent depuis le panneau du train (« + Wagon »). Les actions du train sont sur leur propre ligne. Le catalogue « Construire » et la feuille « Trains » ont été retirés du code le 19/12.
 - **Barre de raccourcis en bas** (demande de Mehmet) : c'est la 1re rangée de l'inventaire (6 cases, `drawHot`). Un toucher pose l'objet (bâtiment, rails → voie, petit train) ; retoucher le même arrête la pose. **Glisser la barre vers le haut ouvre l'inventaire.**
 - **Inventaire à 2 onglets** : Inventaire (par défaut) et Artisanat. Dans l'onglet Inventaire, toucher un objet ouvre un menu : **Placer, Diviser** (la moitié dans une case vide), **Déplacer** (puis toucher la case d'arrivée : échange ; c'est ainsi qu'on choisit sa barre de raccourcis), **Jeter**. Dans un coffre (« Ouvrir »), toucher une pile la déplace toujours d'un côté à l'autre.
 - **Option Caméra (menu ☰)**, 3 modes (`OPT.free`) ; le mode « Côtés » simple a été retiré à la demande de Mehmet :
@@ -333,7 +332,7 @@ Artifact : https://claude.ai/artifact/T5qFLqsRjgHy8hAnRtq33W (slug d33a504d-67f2
 
 **Pas encore fait / à voir avec Mehmet** : équilibre (rien de réglé), esquive entre petits trains, énergie, acier et ponts, journal complet, et les sources séparées (`patch/p2-*.js` dans le scratchpad, assemblées en un seul fichier).
 
-## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
+## Ce qu'on garde de Mégasonique (dans l'historique git, avant le commit 97fa30e)
 Le code peut être repris, c'est un seul fichier HTML5 canvas en JS pur :
 - **Réseau :** rails = arêtes entre cases (`ek(a,b)`), adjacence `ADJ`. Les cases d'un bâtiment sont reliées entre elles, donc les trains traversent les bâtiments.
 - **Trains répartiteurs (`pickJob`) :** producteurs × consommateurs, priorité au consommateur à sec, entrée d'une usine bouchée en dernier, tour de rôle (vieillissement par liaison), besoin de l'objectif plafonné.
@@ -352,8 +351,8 @@ Le code peut être repris, c'est un seul fichier HTML5 canvas en JS pur :
 - Version finale : à décider pour du mobile. L'ancienne idée était Godot 4 (exporte sur Android et iOS) avec des modèles Blender.
 
 ## Archives
-`archives/NOTES-gare-du-desert-et-megasonique.md` contient l'historique complet des anciens prototypes :
-- **Gare du Désert** (`index.html` à la racine, branches `economie-en-tension`, `incidents-objectifs`, `terrain-extensible`, `polissage`) : mis de côté.
-- **Mégasonique** (dossier `megasonique/`) : mis de côté.
+Les anciens prototypes (Gare du Désert, Mégasonique, Grande Ligne 0 et 1) et `archives/NOTES-gare-du-desert-et-megasonique.md` ne sont plus dans les fichiers depuis le 19/12. Ils restent dans l'historique git : `git show 88e84c8:<chemin>` les retrouve. Les anciennes branches (`economie-en-tension`, `incidents-objectifs`, `megasonique`, `polissage`, `terrain-extensible`) sont toutes contenues dans `main` ; Mehmet doit les supprimer sur GitHub (l'environnement refuse la suppression).
 
-Rien n'est supprimé, tout est rangé.
+## Code du prototype 2
+- Sources dans le scratchpad (`p1/patch/`) : `p2-head.html`, `p2-body.html`, `p2-core.js` (règles, carte, trains, inventaire), `p2-draw.js` (dessin, options), `p2-ui.js` (panneaux, barre du bas, toucher), `p2-loop.js` (gestes, caméra, boucle, PWA). Assemblées par `cat` dans `index.html`. Si le scratchpad a disparu, `index.html` fait foi.
+- Nettoyé le 19/12 : retirés l'ancien catalogue « Construire », la feuille « Trains », leurs icônes, les CSS de la 1.4 (colonnes latérales, radar, tender) et quelques fonctions inutilisées.
