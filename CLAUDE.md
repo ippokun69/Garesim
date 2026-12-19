@@ -291,6 +291,11 @@ Artifact : https://claude.ai/artifact/T5qFLqsRjgHy8hAnRtq33W (slug d33a504d-67f2
 - Le train principal ne décharge jamais tout seul dans une gare (il y vient pour charger). À la gare, chaque toucher charge d'abord une marchandise qu'il n'a pas encore.
 - Interface reprise de la 1.4 : menus sur les côtés, panneau du train, conseils transparents, journal léger.
 
+**Retour de Mehmet n°1** : « les voies secondaires, pas précises, pas pratiques, pas belles » ; « au lieu d'une gare, fais un quai ». Fait :
+- **Tracé en L** : on pose le doigt sur la case de départ et on glisse ; la voie suit le sens du premier mouvement, puis tourne (`lPath`). Aperçu, prix ou raison du refus, et case d'arrivée encadrée pendant le glissé. Rien n'est construit avant de lever le doigt (`trackCommit`). La gomme suit le même tracé.
+- **Rendu** (`drawTracks`) : traverses puis rails, comme la grande ligne ; virages arrondis (quart d'ellipse) quand une case a 2 liaisons perpendiculaires ; butoir rouge au bout d'une voie.
+- **Quai** (remplace la gare) : 1 case de large, 3 de long, posé le long de la grande ligne (colonne 15 ou 17). Les petits trains déposent du côté extérieur, le train principal charge de l'autre. 6 bois.
+
 **Tests (Playwright, iPhone 13)** : gestes réels (glisser pour changer de côté, poser une foreuse avec sa zone, tracer une voie au doigt, poser un petit train, tracer sa tournée) ; une usine complète (2 foreuses → fabricateur « Fer » → gare) tourne seule ; train principal gare → chantier, le chantier avance ; sauvegarde et rechargement. Aucune erreur.
 
 **Pas encore fait / à voir avec Mehmet** : équilibre (rien de réglé), esquive entre petits trains, énergie, acier et ponts, journal complet, et les sources séparées (`patch/p2-*.js` dans le scratchpad, assemblées en un seul fichier).

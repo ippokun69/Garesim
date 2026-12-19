@@ -174,9 +174,9 @@ const sstep=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 /* =================== règles ===================
    Prototype 2 : la grande ligne est verticale (colonne MC). Sur les côtés, le joueur trace
    librement des voies secondaires (4 directions), pose des foreuses sur les cases de minerai,
-   des fabricateurs qu'il règle, et des gares au bord de la grande ligne.
+   des fabricateurs qu'il règle, et des quais au bord de la grande ligne.
    Les petits trains roulent sur les voies secondaires (jamais sur la grande ligne) ;
-   le train principal ne roule que sur la grande ligne : dépôt ↔ gares ↔ chantier. */
+   le train principal ne roule que sur la grande ligne : dépôt ↔ quais ↔ chantier. */
 const MC=16,COLS=33,ROW0=12,GOAL=100,ROWS=ROW0+GOAL+16,FOG=8,SEED0=1869;
 const K=.8,ZF=.5;
 const SAVE='grandeligne-p2',REC='grandeligne-p2-rec';
@@ -196,9 +196,9 @@ const BT={
   foreuse:{n:'Foreuse',cost:{bois:8,fer:4},zone:1,ore:['minerai','charbon'],rate:.45,d:'extrait le minerai sous sa zone'},
   scierie:{n:'Scierie',cost:{bois:6},zone:1,ore:['bois'],rate:.5,d:'coupe les arbres sous sa zone'},
   fab:{n:'Fabricateur',cost:{bois:10,fer:6},d:'transforme : à régler'},
-  gare:{n:'Gare',cost:{bois:10},d:'collée à la grande ligne : échange entre petits et grand train'},
+  quai:{n:'Quai',cost:{bois:6},w:1,h:3,d:'plateforme le long de la grande ligne : les petits trains y déposent, le train principal y charge'},
 };
-const BORDER=['foreuse','scierie','fab','gare'];
+const BORDER=['foreuse','scierie','fab','quai'];
 const C_SMALL={fer:12,bois:8},C_WAGON={fer:4,bois:2},C_TRACK={bois:1};
 
 /* =================== carte ===================
@@ -250,6 +250,14 @@ function link(a,b){
   for(const k of[a,b])if(S.tk[k]==null){const r=trackOK(k);if(r){toast(r);snd('no');return false;}if(!canPay(C_TRACK)){toast('Il faut 1 bois par case de voie.');snd('no');return false;}pay(C_TRACK);S.tk[k]=0;}
   S.tk[a]|=d[2];S.tk[b]|=OPP[d[2]];return true;
 }
+/* Tracé en L : d'abord dans le sens du premier mouvement, puis l'autre. */
+function lPath(a,b,hFirst){
+  const o=[a];let x=colOf(a),y=rowOf(a);const ex=colOf(b),ey=rowOf(b);
+  const stepX=()=>{while(x!==ex){x+=Math.sign(ex-x);o.push(key(x,y));}},stepY=()=>{while(y!==ey){y+=Math.sign(ey-y);o.push(key(x,y));}};
+  if(hFirst){stepX();stepY();}else{stepY();stepX();}return o;
+}
+function pathCheck(P){let n=0;for(const k of P)if(S.tk[k]==null){const r=trackOK(k);if(r)return{bad:r,n};n++;}if(!canPay({bois:n}))return{bad:'Il faut '+n+' bois (1 par case).',n};return{bad:'',n};}
+function pathMasks(P){const m={};for(let i=0;i<P.length;i++){const k=P[i];m[k]=m[k]!=null?m[k]:(S.tk[k]||0);if(i>0){const a=P[i-1],d=DIRS.find(q=>q[0]===colOf(k)-colOf(a)&&q[1]===rowOf(k)-rowOf(a));m[a]|=d[2];m[k]|=OPP[d[2]];}}return m;}
 function unTrack(k){
   if(S.tk[k]==null)return;if(RES.has(k)){toast('Un train est dessus.');snd('no');return;}
   for(const d of DIRS){const n=key(colOf(k)+d[0],rowOf(k)+d[1]);if(S.tk[n]!=null)S.tk[n]&=~OPP[d[2]];}
@@ -273,28 +281,28 @@ const bCost=t=>t==='scierie'&&!S.b.some(b=>b.type==='scierie')?{}:BT[t].cost;
 function zoneOre(b){const m={};for(const k of zoneTiles(b)){const o=S.ore[k];if(o&&o.a>0&&BT[b.type].ore.includes(o.k))m[o.k]=(m[o.k]||0)+(o.k==='bois'?1:o.a);}return m;}
 function spot(type,bx,by){
   const C=camp(),o={type,bx,by,ok:false},bad=r=>(o.reason=r,o);
-  const b={x:bx,y:by,w:2,h:2,type};
+  const b={x:bx,y:by,w:BT[type].w||2,h:BT[type].h||2,type};o.w=b.w;o.h=b.h;
   const tiles=bTiles(b);
   if(tiles.some(k=>{const x=colOf(k);return x<0||x>=COLS||x===MC;}))return bad('Pas sur la grande ligne.');
   if(by<3)return bad('Trop près du dépôt.');
-  if(by+1>=C.y)return bad('Le rail n’est pas encore arrivé ici.');
+  if(by+b.h-1>=C.y)return bad('Le rail n’est pas encore arrivé ici.');
   if(tiles.some(k=>BLD.has(k)))return bad('La place est prise.');
   if(tiles.some(k=>S.tk[k]!=null))return bad('Une voie passe ici.');
-  if(type==='gare'&&!(bx===MC-2||bx===MC+1))return bad('Une gare se colle à la grande ligne.');
+  if(type==='quai'&&!(bx===MC-1||bx===MC+1))return bad('Un quai se pose le long de la grande ligne.');
   if(BT[type].zone){const z=zoneOre(b);if(!Object.keys(z).length)return bad(type==='scierie'?'Pose-la sur une forêt.':'Pose-la sur du minerai (fer ou charbon).');o.zone=z;}
   o.geo=true;const cs=bCost(type);if(!canPay(cs))return bad(missTxt(cs)+'.');
   o.ok=true;return o;
 }
 function build(o){
   if(!o||!o.ok)return null;const cost=bCost(o.type);pay(cost);
-  const b={id:S.nextId++,type:o.type,x:o.bx,y:o.by,w:2,h:2,buf:{},prog:0,born:S.t,paid:cost,rec:null,zi:0};
+  const b={id:S.nextId++,type:o.type,x:o.bx,y:o.by,w:o.w||2,h:o.h||2,buf:{},prog:0,born:S.t,paid:cost,rec:null,zi:0};
   S.b.push(b);netBuild();snd('build');jlog('b',BT[o.type].n);return b;
 }
 function demolish(b){
   if(b.type==='depot'||b.type==='camp')return;
   S.b.splice(S.b.indexOf(b),1);refund(b.paid||{},.5);
   for(const T of S.trains){T.route=T.route.filter(id=>id!==b.id);if(T.route.length<2&&T.mode==='auto'){T.mode='man';T.route=[];}if(T.tgt&&T.tgt.b===b.id){T.tgt=null;}}
-  netBuild();snd('build');toast(BT[b.type].n+' démolie, la moitié est rendue.');
+  netBuild();snd('build');toast(BT[b.type].n+(b.type==='fab'||b.type==='quai'?' démoli':' démolie')+', la moitié est rendue.');
 }
 /* Production. */
 function tickB(dt){
@@ -318,12 +326,12 @@ function tickB(dt){
 function accepts(b,it){
   if(b.type==='depot')return it!=='rails'&&it!=='traverse'&&(S.stock[it]||0)<STORECAP;
   if(b.type==='camp')return(it==='rails'||it==='traverse')&&(b.buf[it]||0)<CAMPCAP;
-  if(b.type==='gare')return(b.buf[it]||0)<GCAP;
+  if(b.type==='quai')return(b.buf[it]||0)<GCAP;
   if(b.type==='fab'){const R=RECIPES[b.rec];return!!R&&!!R.in[it]&&(b.buf[it]||0)<INCAP;}
   return false;
 }
 function outsOf(b){
-  if(b.type==='gare')return ITEMS.filter(i=>(b.buf[i]||0)>=1).sort((x,y)=>b.buf[y]-b.buf[x]);
+  if(b.type==='quai')return ITEMS.filter(i=>(b.buf[i]||0)>=1).sort((x,y)=>b.buf[y]-b.buf[x]);
   if(BT[b.type]&&BT[b.type].zone)return ITEMS.filter(i=>(b.buf[i]||0)>=1);
   if(b.type==='fab'){const R=RECIPES[b.rec];return R?Object.keys(R.out).filter(i=>(b.buf[i]||0)>=1):[];}
   return[];
@@ -348,7 +356,7 @@ function stopsAt(T){
   if(T.kind==='main'){
     if(T.trail.some(k=>rowOf(k)<=2))out.push(depot());
     const C=camp();if(T.trail.some(k=>rowOf(k)>=C.y-1))out.push(C);
-    for(const k of T.trail)for(const dx of[-1,1]){const id=BLD.get(key(colOf(k)+dx,rowOf(k)));if(id!=null&&!seen.has(id)){const b=BYID.get(id);if(b.type==='gare'){seen.add(id);out.push(b);}}}
+    for(const k of T.trail)for(const dx of[-1,1]){const id=BLD.get(key(colOf(k)+dx,rowOf(k)));if(id!=null&&!seen.has(id)){const b=BYID.get(id);if(b.type==='quai'){seen.add(id);out.push(b);}}}
     return out;
   }
   for(const k of T.trail)for(const d of DIRS){const id=BLD.get(key(colOf(k)+d[0],rowOf(k)+d[1]));if(id!=null&&!seen.has(id)){seen.add(id);const b=BYID.get(id);if(b.type!=='depot')out.push(b);}}
@@ -361,7 +369,7 @@ function goalTest(T,g){
   if(T.kind==='main'){
     if(b.type==='depot')return k=>rowOf(k)===2;
     if(b.type==='camp')return k=>rowOf(k)===S.R;
-    return k=>rowOf(k)>=b.y&&rowOf(k)<=b.y+1;
+    return k=>rowOf(k)>=b.y&&rowOf(k)<=b.y+b.h-1;
   }
   const near=new Set(ringTiles(b));return k=>near.has(k);
 }
@@ -414,10 +422,10 @@ function tickTrain(T,dt){
 /* Échanges à l'arrêt. */
 function routeWants(T,it){if(T.mode!=='auto')return true;return T.route.some(id=>{const b=BYID.get(id);return b&&accepts(b,it);});}
 function xferStep(T,st){
-  for(const w of T.wag){if(!w.n||(T.noUnl&&w.ld!=='<'))continue;for(const b of st)if(accepts(b,w.it)&&!(T.kind!=='main'&&b.type==='camp')&&!(T.kind==='main'&&b.type==='gare'&&w.ld!=='<')){put(b,w.it);w.n--;if(!w.n){w.it=null;if(w.ld==='<')w.ld=null;}return true;}}
+  for(const w of T.wag){if(!w.n||(T.noUnl&&w.ld!=='<'))continue;for(const b of st)if(accepts(b,w.it)&&!(T.kind!=='main'&&b.type==='camp')&&!(T.kind==='main'&&b.type==='quai'&&w.ld!=='<')){put(b,w.it);w.n--;if(!w.n){w.it=null;if(w.ld==='<')w.ld=null;}return true;}}
   for(const w of T.wag){if(!w.ld||w.ld==='<')continue;if(w.n>=WCAP||(w.n&&w.it!==w.ld)){w.ld=null;continue;}
     const b=st.find(b=>outsOf(b).includes(w.ld));if(b){takeOut(b,w.ld);w.it=w.ld;w.n++;w.lq=(w.lq==null?WCAP:w.lq)-1;if(w.n>=WCAP||w.lq<=0){w.ld=null;w.lq=null;}return true;}}
-  if(T.mode==='auto')for(const b of st){if(b.type==='gare'||b.type==='depot')continue;for(const it of outsOf(b)){if(!routeWants(T,it))continue;const w=T.wag.find(w=>w.it===it&&w.n>0&&w.n<WCAP)||T.wag.find(w=>!w.n);if(w){takeOut(b,it);w.it=it;w.n++;return true;}}}
+  if(T.mode==='auto')for(const b of st){if(b.type==='quai'||b.type==='depot')continue;for(const it of outsOf(b)){if(!routeWants(T,it))continue;const w=T.wag.find(w=>w.it===it&&w.n>0&&w.n<WCAP)||T.wag.find(w=>!w.n);if(w){takeOut(b,it);w.it=it;w.n++;return true;}}}
   return false;
 }
 function exchange(T,dt){
@@ -490,13 +498,24 @@ function drawOre(k,o){const x=colOf(k),y=rowOf(k),n=Math.min(3,1+Math.floor(o.a/
   ctx.fillStyle=o.k==='minerai'?'rgba(176,109,76,.16)':'rgba(40,36,34,.13)';ctx.fillRect(X(x),Y(y),ts,th);
   for(let i=0;i<n;i++){const hx=hash(x*7+i,y*3),hy=hash(x*5,y*11+i);const px=X(x+.2+hx*.6),py=Y(y+.25+hy*.55);ctx.fillStyle=c[0];ctx.beginPath();ctx.ellipse(px,py,ts*.14,th*.12,0,0,7);ctx.fill();ctx.fillStyle=c[1];ctx.beginPath();ctx.ellipse(px-1,py-2,ts*.08,th*.07,0,0,7);ctx.fill();}}
 /* Voie : traverses et rails depuis le centre vers chaque liaison. */
-function drawTrackTile(k,m,alpha){
-  const cx=X(colOf(k)+.5),cy=Y(rowOf(k)+.5);ctx.globalAlpha=alpha||1;
-  for(const d of DIRS){if(!(m&d[2]))continue;const ex=cx+d[0]*ts*.5,ey=cy+d[1]*th*.5;
-    ctx.strokeStyle='#7a5233';ctx.lineWidth=ts*.44;ctx.setLineDash([2,5]);ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);}
-  const any=m||0;ctx.strokeStyle='#4a4038';ctx.lineWidth=1.8;
-  for(const d of DIRS){if(!(any&d[2]))continue;const ex=cx+d[0]*ts*.5,ey=cy+d[1]*th*.5,nx=-d[1]*ts*.14,ny=d[0]*th*.14;for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(cx+nx*s,cy+ny*s);ctx.lineTo(ex+nx*s,ey+ny*s);ctx.stroke();}}
-  if(!any){ctx.fillStyle='#7a5233';ctx.fillRect(cx-ts*.2,cy-th*.2,ts*.4,th*.4);}
+/* Voies secondaires : traverses puis rails, droits ou en virage arrondi, comme la grande ligne. */
+function trackSegs(m){const bits=DIRS.filter(q=>m&q[2]);
+  if(bits.length===2&&bits[0][0]!==-bits[1][0]&&bits[0][1]!==-bits[1][1])return[{curve:[bits[0],bits[1]]}];
+  return bits.map(q=>({half:q}));}
+function drawTracks(top,bot,M,alpha,tint){
+  ctx.globalAlpha=alpha||1;const keys=Object.keys(M).filter(k=>{const y=rowOf(k);return y>=top&&y<=bot;});
+  for(const pass of[0,1])for(const k of keys){const m=M[k],cx=colOf(k)+.5,cy=rowOf(k)+.5;
+    if(!m){if(pass){ctx.fillStyle=tint||'#7a5233';ctx.fillRect(X(cx-.25),Y(cy-.25),ts*.5,th*.5);}continue;}
+    for(const s of trackSegs(m)){
+      if(s.half){const[dx,dy]=s.half,nx=-dy,ny=dx;
+        if(!pass){ctx.strokeStyle=tint||'#7a5233';ctx.lineWidth=Math.max(2,ts*.12);for(const u of[0,.33]){const px=cx+dx*u,py=cy+dy*u;ctx.beginPath();ctx.moveTo(X(px-nx*.3),Y(py-ny*.3));ctx.lineTo(X(px+nx*.3),Y(py+ny*.3));ctx.stroke();}}
+        else{ctx.strokeStyle=tint?'#7a2e1e':'#3f3832';ctx.lineWidth=2.2;for(const sg of[-1,1]){ctx.beginPath();ctx.moveTo(X(cx+nx*.15*sg),Y(cy+ny*.15*sg));ctx.lineTo(X(cx+dx*.5+nx*.15*sg),Y(cy+dy*.5+ny*.15*sg));ctx.stroke();}
+          if(trackSegs(m).length===1){ctx.fillStyle='#B5532A';ctx.fillRect(X(cx-.22)+(dx?0:0),Y(cy-.06),ts*.44,th*.12);}}
+      }else{const[a,b]=s.curve,px=cx+(a[0]+b[0])*.5,py=cy+(a[1]+b[1])*.5;let a1=Math.atan2(-b[1],-b[0]),a2=Math.atan2(-a[1],-a[0]),dl=a2-a1;while(dl>Math.PI)dl-=2*Math.PI;while(dl<-Math.PI)dl+=2*Math.PI;
+        if(!pass){ctx.strokeStyle=tint||'#7a5233';ctx.lineWidth=Math.max(2,ts*.12);for(let i=0;i<3;i++){const t=a1+dl*(i+.5)/3,cs=Math.cos(t),sn=Math.sin(t);ctx.beginPath();ctx.moveTo(X(px+cs*.2),Y(py+sn*.2));ctx.lineTo(X(px+cs*.8),Y(py+sn*.8));ctx.stroke();}}
+        else{ctx.strokeStyle=tint?'#7a2e1e':'#3f3832';ctx.lineWidth=2.2;for(const r of[.35,.65]){ctx.beginPath();ctx.ellipse(X(px),Y(py),r*ts,r*th,0,a1,a1+dl,dl<0);ctx.stroke();}}
+      }}
+  }
   ctx.globalAlpha=1;
 }
 function drawMainLine(top,bot){
@@ -505,16 +524,20 @@ function drawMainLine(top,bot){
   ctx.strokeStyle='#3f3832';ctx.lineWidth=2.4;for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(x+s*ts*.17,Y(Math.max(0,top)));ctx.lineTo(x+s*ts*.17,Y(Math.min(S.R+1,bot)));ctx.stroke();}
   if(S.R<bot){ctx.strokeStyle='rgba(122,82,51,.35)';ctx.setLineDash([4,6]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,Y(S.R+1));ctx.lineTo(x,Y(Math.min(ROWS,bot)));ctx.stroke();ctx.setLineDash([]);}
 }
-function bColor(t){return{foreuse:['#5E5650','#3F3A36'],scierie:['#9A6A44','#6E4A2F'],fab:['#4E5D6A','#33404B'],gare:['#8a6a45','#5e4630']}[t]||['#888','#555'];}
+function bColor(t){return{quai:['#9a7448','#6b4a2e'],foreuse:['#5E5650','#3F3A36'],scierie:['#9A6A44','#6E4A2F'],fab:['#4E5D6A','#33404B'],quai:['#8a6a45','#5e4630']}[t]||['#888','#555'];}
 function drawBuilding(b){
   const{x,y}=b;
   if(b.type==='depot'){box(x+.12,y+.12,2.76,2.05,.8,'#A0582E','#6C3A1E');ctx.fillStyle='#F4E4BC';ctx.fillRect(X(x+.7),Y(y+1.6,.8)+2,ts*1.6,th*.5);ctx.fillStyle='#2A1D14';ctx.font=`400 ${Math.round(ts*.34)}px Rye,serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('DÉPÔT',X(x+1.5),Y(y+1.85,.8)+2);return;}
+  if(b.type==='quai'){ctx.fillStyle='rgba(60,35,15,.2)';ctx.fillRect(X(x+.1),Y(y+b.h)-th*.05,ts*.9,th*.2);
+    box(x+.08,y+.05,.84,b.h-.1,.25,'#a88152','#6b4a2e');ctx.strokeStyle='rgba(70,45,20,.45)';ctx.lineWidth=1;for(let i=1;i<b.h*3;i++){ctx.beginPath();ctx.moveTo(X(x+.08),Y(y+.05+i/3,.25));ctx.lineTo(X(x+.92),Y(y+.05+i/3,.25));ctx.stroke();}
+    const L=ITEMS.filter(i=>(b.buf[i]||0)>=1);L.slice(0,3).forEach((it,i)=>{itemIcon(it,X(x+.5),Y(y+.6+i*.9,.25),ts*.42);});
+    if(L.length)stockPill(X(x+.5),Y(y+b.h+.25),L.slice(0,4).map(it=>[it,Math.floor(b.buf[it])]));return;}
   const c=bColor(b.type);box(x+.12,y+.2,1.76,1.3,.55,c[0],c[1]);
   if(b.type==='foreuse'){const hx=X(x+1),hy=Y(y+.85,.55),a=b.st2?0:perfT*6;ctx.strokeStyle='#c9b58e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hx-ts*.3,hy+th*.25);ctx.lineTo(hx,hy-ts*.5);ctx.lineTo(hx+ts*.3,hy+th*.25);ctx.stroke();ctx.fillStyle='#d8c08a';ctx.beginPath();ctx.arc(hx+Math.cos(a)*3,hy-ts*.5+Math.sin(a)*2,ts*.08,0,7);ctx.fill();}
   else if(b.type==='scierie'){ctx.strokeStyle='#c9c1b0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(X(x+1.3),Y(y+.6,.55),ts*.18,0,7);ctx.stroke();}
   else if(b.type==='fab'){const R=RECIPES[b.rec];if(R)itemIcon(Object.keys(R.out)[0],X(x+1),Y(y+.8,.55),ts*.5);else{ctx.fillStyle='#FBF3E0';ctx.font=`700 ${Math.round(ts*.5)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',X(x+1),Y(y+.85,.55));}
     if(b.prog>0){ctx.fillStyle='#E2B04A';ctx.fillRect(X(x+.3),Y(y+1.42,.55),ts*1.4*b.prog,3);}}
-  else if(b.type==='gare'){ctx.fillStyle='#B5532A';ctx.beginPath();ctx.moveTo(X(x+.05),Y(y+.3,.55));ctx.lineTo(X(x+1),Y(y+.05,1.1));ctx.lineTo(X(x+1.95),Y(y+.3,.55));ctx.fill();}
+  else if(b.type==='quai'){ctx.fillStyle='#B5532A';ctx.beginPath();ctx.moveTo(X(x+.05),Y(y+.3,.55));ctx.lineTo(X(x+1),Y(y+.05,1.1));ctx.lineTo(X(x+1.95),Y(y+.3,.55));ctx.fill();}
   /* Ce qu'il y a dedans. */
   const L=ITEMS.filter(i=>(b.buf[i]||0)>=1);if(L.length)stockPill(X(x+1),Y(y+1.8),L.slice(0,4).map(it=>[it,Math.floor(b.buf[it])]));
   if(b.st2==='vide'||b.st2==='manque'||b.st2==='à régler'){pill(X(x+1),Y(y-.1,.6),b.st2==='vide'?'épuisée':b.st2==='manque'?'manque':'à régler','#B5532A','#FBF3E0');}
@@ -551,8 +574,11 @@ function render(){
   ctx.fillStyle='rgba(42,29,20,.08)';if(X(0)>0)ctx.fillRect(0,0,X(0),H);if(X(COLS)<W)ctx.fillRect(X(COLS),0,W-X(COLS),H);
   for(const k in S.ore){const y=rowOf(k);if(y<top||y>bot)continue;const o=S.ore[k];if(o.k!=='bois')drawOre(k,o);}
   drawMainLine(top,bot);
-  for(const k in S.tk){const y=rowOf(k);if(y<top||y>bot)continue;drawTrackTile(k,S.tk[k]);}
-  if(placing&&placing.type==='voie'&&placing.pv)for(const k of placing.pv)drawTrackTile(k,S.tk[k]||0,.5);
+  drawTracks(top,bot,S.tk);
+  if(placing&&placing.type==='voie'&&placing.pv){const P=placing.pv;if(placing.erase){ctx.fillStyle='rgba(181,83,42,.35)';for(const k of P)if(S.tk[k]!=null)ctx.fillRect(X(colOf(k)),Y(rowOf(k)),ts,th);}
+    else{const ck=pathCheck(P);drawTracks(top,bot,pathMasks(P),.75,ck.bad?'#B5532A':null);placing.pvBad=ck.bad;placing.pvN=ck.n;}
+    const e=P[P.length-1];ctx.strokeStyle='#E2B04A';ctx.lineWidth=3;ctx.strokeRect(X(colOf(e))+1,Y(rowOf(e))+1,ts-2,th-2);
+    placing.pvPill=[X(colOf(e)+.5),Y(rowOf(e)-1.1),placing.erase?'retirer '+P.filter(k=>S.tk[k]!=null).length:placing.pvBad||('+'+placing.pvN+' bois'),placing.pvBad?'#B5532A':'#2A1D14','#FBF3E0'];}
   if(S.R<bot){ctx.fillStyle='rgba(30,20,10,.5)';const fy=Y(S.R+2);const g=ctx.createLinearGradient(0,fy,0,fy+th*FOG*.6);g.addColorStop(0,'rgba(30,20,10,0)');g.addColorStop(1,'rgba(30,20,10,.75)');ctx.fillStyle=g;ctx.fillRect(0,fy,W,H);}
   /* zone d'extraction */
   const zb=placing&&placing.o&&BT[placing.type]&&BT[placing.type].zone?{x:placing.o.bx,y:placing.o.by,w:2,h:2,type:placing.type}:sel&&sel.k==='b'&&BYID.get(sel.id)&&BT[BYID.get(sel.id).type]&&BT[BYID.get(sel.id).type].zone?BYID.get(sel.id):null;
@@ -562,7 +588,8 @@ function render(){
   for(const b of S.b){if(b.y>bot+1||b.y+b.h<top-2)continue;if(b.type==='camp')add(b.y+1.5,()=>drawCamp(b));else add(b.y+b.h,()=>drawBuilding(b));}
   lastCars=[];for(const T of S.trains)for(const c of carsOf(T)){lastCars.push(c);if(c.y>top-1&&c.y<bot+1)add(c.y,()=>drawCar(c));}
   E.sort((a,b)=>a[0]-b[0]);for(const e of E)e[1]();
-  if(placing&&placing.o&&placing.type!=='voie'){const o=placing.o;ctx.fillStyle=o.ok?'rgba(79,107,46,.4)':'rgba(181,83,42,.4)';ctx.strokeStyle=o.ok?'#4F6B2E':'#B5532A';ctx.lineWidth=2.5;ctx.fillRect(X(o.bx),Y(o.by),ts*2,th*2);ctx.strokeRect(X(o.bx),Y(o.by),ts*2,th*2);}
+  if(placing&&placing.type==='voie'&&placing.pv&&placing.pvPill)pill(...placing.pvPill);
+  if(placing&&placing.o&&placing.type!=='voie'){const o=placing.o,w=o.w||2,h=o.h||2;ctx.fillStyle=o.ok?'rgba(79,107,46,.4)':'rgba(181,83,42,.4)';ctx.strokeStyle=o.ok?'#4F6B2E':'#B5532A';ctx.lineWidth=2.5;ctx.fillRect(X(o.bx),Y(o.by),ts*w,th*h);ctx.strokeRect(X(o.bx),Y(o.by),ts*w,th*h);}
   if(sel&&sel.k==='b'){const b=BYID.get(sel.id);if(b){ctx.strokeStyle='#E2B04A';ctx.lineWidth=3;ctx.setLineDash([6,4]);ctx.strokeRect(X(b.x),Y(b.y),ts*b.w,th*b.h);ctx.setLineDash([]);}}
   const sT=selTrain();
   if(sT){const c=lastCars.find(c=>c.T===sT&&c.k===0);if(c){ctx.strokeStyle='#E2B04A';ctx.lineWidth=3;ctx.beginPath();ctx.arc(X(c.x),Y(c.y,.18),ts*.62,0,7);ctx.stroke();}
@@ -583,7 +610,7 @@ const ICON={
 function setChip(id,ic,txt){const el=$(id);const h=ICON[ic]+'<b>'+txt+'</b>';if(el._h!==h){el.innerHTML=h;el._h=h;}}
 const selTrain=()=>sel&&sel.k==='t'?tById(sel.id):null;
 function tName(T,cap){const s=T.kind==='main'?'le train principal':'le petit train '+T.n;return cap?s.charAt(0).toUpperCase()+s.slice(1):s;}
-function bName(b,cap){const s=b.type==='depot'?'le dépôt':b.type==='camp'?'le chantier':({foreuse:'la foreuse',scierie:'la scierie',fab:'le fabricateur',gare:'la gare'})[b.type];return cap?s.charAt(0).toUpperCase()+s.slice(1):s;}
+function bName(b,cap){const s=b.type==='depot'?'le dépôt':b.type==='camp'?'le chantier':({foreuse:'la foreuse',scierie:'la scierie',fab:'le fabricateur',quai:'le quai'})[b.type];return cap?s.charAt(0).toUpperCase()+s.slice(1):s;}
 function toast(msg,cls){jlog('msg',msg);const box=$('#toasts'),d=document.createElement('div');d.className='toast'+(cls?' '+cls:'');d.textContent=msg;box.appendChild(d);while(box.children.length>2)box.removeChild(box.firstChild);setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),360);},3600);}
 function hintText(){
   if(!S||S.done)return'';
@@ -593,12 +620,12 @@ function hintText(){
   if(!S.b.some(b=>b.type==='foreuse'&&zoneOre(b).charbon))return'Pose une 2ᵉ foreuse sur les cailloux noirs (charbon).';
   if(!has('fab'))return'« Bâtir » → Fabricateur, entre tes foreuses. Il transformera minerai + charbon en fer.';
   if(S.b.some(b=>b.type==='fab'&&!b.rec))return'Touche ton fabricateur et choisis ce qu’il fabrique (par exemple « Fer »).';
-  if(!has('gare'))return'« Bâtir » → Gare, collée à la grande ligne. C’est là que tes petits trains déposent, et que le train principal charge.';
-  if(Object.keys(S.tk).length<4)return'« Bâtir » → Voie : trace au doigt une voie qui passe le long de tes foreuses, du fabricateur et de la gare.';
+  if(!has('quai'))return'« Bâtir » → Quai, le long de la grande ligne. Tes petits trains y déposent d’un côté, le train principal y charge de l’autre.';
+  if(Object.keys(S.tk).length<4)return'« Bâtir » → Voie : trace au doigt une voie qui passe le long de tes foreuses, du fabricateur et de le quai.';
   if(!small.length)return'« Trains » → Acheter un petit train, puis touche ta voie pour l’y poser.';
   if(small.every(T=>T.mode!=='auto'))return'Touche ton petit train, puis « Tracer » : touche ses arrêts dans l’ordre (foreuses → fabricateur → gare).';
   if(!has('scierie'))return'Pour les traverses, il faut du bois : pose une scierie sur une forêt, et un fabricateur réglé sur « Traverses ».';
-  const C=camp();if((C.buf.rails||0)<RPK.rails||(C.buf.traverse||0)<RPK.traverse)return'Le chantier attend des rails et des traverses : charge le train principal à la gare (touche la gare), puis touche le chantier.';
+  const C=camp();if((C.buf.rails||0)<RPK.rails||(C.buf.traverse||0)<RPK.traverse)return'Le chantier attend des rails et des traverses : charge le train principal à le quai (touche le quai), puis touche le chantier.';
   return'';
 }
 function updHUD(){
@@ -622,7 +649,7 @@ function updSelbar(){
     sk=`<div class="sbh"><div class="nm">Tournée <small>· ${L.length} arrêt${L.length>1?'s':''}</small></div><button class="btn ghost sm" data-act="rback"${L.length?'':' disabled'}>↶</button><button class="btn sm" data-act="rok"${L.length>1?'':' disabled'}>✓ Valider</button></div><div class="sbs" data-f="rt"></div>`;
     parts.rt=L.length?L.map((id,i)=>'<b>'+(i+1)+'</b> '+bName(BYID.get(id),1)).join(' → ')+(L.length>1?' → <b>1</b>':''):'<span class="g">Touche les bâtiments dans l’ordre. Il chargera ce qu’ils produisent et déchargera là où on en veut.</span>';
   }else if(placing){
-    if(placing.type==='voie'){key='voie'+placing.erase;sk=`<div class="t"><b>Voie</b>${placing.erase?'Gomme : glisse sur une voie pour la retirer.':'Glisse le doigt pour tracer. 1 bois la case. Elle peut tourner et se croiser.'}<br><span class="g">Pour faire défiler : glisse sur la grande ligne.</span></div><div class="acts"><button class="btn ghost sm" data-act="erase">${placing.erase?'Tracer':'Gomme'}</button><button class="btn sm" data-act="pdone">✓</button></div>`;}
+    if(placing.type==='voie'){key='voie'+placing.erase;sk=`<div class="t"><b>Voie</b>${placing.erase?'Gomme : glisse sur une voie pour la retirer.':'Pose le doigt sur la case de départ et glisse : la voie suit une ligne droite puis un virage. Rien n’est construit avant de lever le doigt. 1 bois la case.'}<br><span class="g">Pour faire défiler : glisse sur la grande ligne.</span></div><div class="acts"><button class="btn ghost sm" data-act="erase">${placing.erase?'Tracer':'Gomme'}</button><button class="btn sm" data-act="pdone">✓</button></div>`;}
     else if(placing.type==='train'){key='ptr';sk=`<div class="t"><b>Petit train</b>Touche une de tes voies (3 cases libres d’affilée).</div>`;}
     else{const t=BT[placing.type],o=placing.o;key='pl'+placing.type;sk=`<div class="t" data-f="tx"></div><div class="acts"><button class="btn" data-act="pok">✓</button></div>`;
       parts.tx=`<b>${t.n}</b>${o?(o.ok?'Ici, c’est bon · '+costTxt(bCost(placing.type))+(o.zone?' · zone : '+Object.keys(o.zone).map(i=>INAME[i]).join(', '):''):'<span class="bad">'+o.reason+'</span>'):'Touche un emplacement.'}`;}
@@ -633,7 +660,7 @@ function updSelbar(){
     sk=`<div class="sbh"><div class="nm" data-f="nm"></div>${acts}</div><div class="wg" data-f="wgx"></div><div class="sbs" data-f="st"></div>`;
     parts.nm=`${tName(T,1)} <small>· ${T.mode==='auto'?'tournée':'à la main'}</small>`;
     parts.wgx=T.wag.map((w,i)=>`<button class="wc${w.ld?' ld':''}" data-act="wag" data-id="${T.id}" data-i="${i}">${w.n?w.n+' '+INAME[w.it]:w.ld&&w.ld!=='<'?'→ '+INAME[w.ld]:'vide'}${w.ld?' '+(w.ld==='<'?'↓':'+'):''}</button>`).join('');
-    const st=stopsAt(T);parts.st=T.st==='move'?'En route.':T.st==='wait'?'<span class="bad">Attend : la voie est occupée.</span>':st.length?'À l’arrêt : '+st.map(b=>bName(b)).join(', ')+'.':'<span class="g">'+(T.kind==='main'?'Touche le dépôt, une gare ou le chantier.':'Touche un bâtiment au bord de sa voie pour l’y envoyer.')+'</span>';
+    const st=stopsAt(T);parts.st=T.st==='move'?'En route.':T.st==='wait'?'<span class="bad">Attend : la voie est occupée.</span>':st.length?'À l’arrêt : '+st.map(b=>bName(b)).join(', ')+'.':'<span class="g">'+(T.kind==='main'?'Touche le dépôt, un quai ou le chantier.':'Touche un bâtiment au bord de sa voie pour l’y envoyer.')+'</span>';
   }else if(sel&&sel.k==='b'){
     const b=BYID.get(sel.id);if(!b){sel=null;return updSelbar();}col=true;key='b'+b.id+(b.rec||'');
     const L=ITEMS.filter(i=>(b.buf[i]||0)>=1).map(i=>Math.floor(b.buf[i])+' '+INAME[i]).join(' · ')||'vide';
@@ -642,7 +669,7 @@ function updSelbar(){
     sk=`<div class="sbh"><div class="nm">${b.type==='depot'?'Dépôt':b.type==='camp'?'Chantier':BT[b.type].n}</div>${BT[b.type]?'<button class="btn ghost sm" data-act="demo">Démolir</button>':''}</div><div class="sbs" data-f="st"></div>${extra}`;
     const R=RECIPES[b.rec];
     parts.st=b.type==='depot'?'Stock : '+ITEMS.filter(i=>have(i)).map(i=>Math.floor(have(i))+' '+INAME[i]).join(' · ')+'. Le train principal y décharge ce qui sert à construire.':b.type==='camp'?'Pose 1 km toutes les '+LAY+' s avec '+RPK.rails+' rails et '+RPK.traverse+' traverses. Sur place : '+(b.buf.rails||0)+' rails, '+(b.buf.traverse||0)+' traverses.':
-      (b.type==='fab'?(R?'Fabrique : '+Object.entries(R.in).map(([i,n])=>n+' '+INAME[i]).join(' + ')+' → '+Object.entries(R.out).map(([i,n])=>n+' '+INAME[i]).join(' + ')+' ('+R.t+' s). ':'<span class="bad">Choisis ce qu’il fabrique :</span> '):BT[b.type].zone?'Zone : '+(Object.keys(zoneOre(b)).map(i=>INAME[i]).join(', ')||'épuisée')+'. ':b.type==='gare'?'Les petits trains y déposent, le train principal y charge (touche la gare). ':'')+'Contient : '+L+'.';
+      (b.type==='fab'?(R?'Fabrique : '+Object.entries(R.in).map(([i,n])=>n+' '+INAME[i]).join(' + ')+' → '+Object.entries(R.out).map(([i,n])=>n+' '+INAME[i]).join(' + ')+' ('+R.t+' s). ':'<span class="bad">Choisis ce qu’il fabrique :</span> '):BT[b.type].zone?'Zone : '+(Object.keys(zoneOre(b)).map(i=>INAME[i]).join(', ')||'épuisée')+'. ':b.type==='quai'?'Les petits trains y déposent, le train principal y charge (touche le quai). ':'')+'Contient : '+L+'.';
   }else if(S&&!sheetK&&!S.done){
     key='tq'+S.trains.map(T=>T.id).join();sk=`<div class="tq"><span>Tes trains :</span>${S.trains.map(T=>`<button class="btn ghost sm" data-act="see" data-id="${T.id}">${T.kind==='main'?'Principal':'Petit '+T.n}</button>`).join('')}</div>`;
   }
@@ -655,7 +682,7 @@ function openSheet(k){if(placing)stopPlace();if(routing)stopRoute();sel=null;she
   if(k==='batir'){
     b.innerHTML=`<div class="sh"><h2>Bâtir</h2><span>paie au dépôt</span></div>
     <div class="grid"><button class="card" data-build="voie"><b>Voie</b><small>1 bois la case</small></button>${BORDER.map(t=>`<button class="card" data-build="${t}"><b>${BT[t].n}</b><small>${costTxt(bCost(t))}</small></button>`).join('')}</div>
-    <p class="note">Foreuse : extrait le minerai sous sa zone (fer ou charbon). Scierie : coupe le bois de sa zone. Fabricateur : tu choisis ce qu’il fabrique (fer, traverses, rails). Gare : collée à la grande ligne, elle fait passer les marchandises des petits trains au train principal. Le chantier pose 1 km avec ${RPK.rails} rails et ${RPK.traverse} traverses.</p>`;
+    <p class="note">Foreuse : extrait le minerai sous sa zone (fer ou charbon). Scierie : coupe le bois de sa zone. Fabricateur : tu choisis ce qu’il fabrique (fer, traverses, rails). Quai : le long de la grande ligne, elle fait passer les marchandises des petits trains au train principal. Le chantier pose 1 km avec ${RPK.rails} rails et ${RPK.traverse} traverses.</p>`;
   }else{
     b.innerHTML=`<div class="sh"><h2>Trains</h2><span>petits trains = tes convoyeurs</span></div><div id="tlist"></div>
     <button class="btn" data-act="buys" style="width:100%;min-height:50px;margin-top:6px">Acheter un petit train · ${costTxt(C_SMALL)}</button>
@@ -695,7 +722,7 @@ function tap(cx,cy){
   if(sheetK){closeSheet();updSelbar();return;}
   if(placing){
     if(placing.type==='train'){placeTrain(key(Math.floor(tx),Math.floor(ty)));return;}
-    if(placing.type!=='voie'){const bx=Math.round(tx-1),by=Math.round(ty-1);placing.o=spot(placing.type,bx,by);updSelbar();snd('click');}
+    if(placing.type!=='voie'){const q=placing.type==='quai',bx=q?(tx<MC+.5?MC-1:MC+1):Math.round(tx-1),by=q?Math.round(ty-1.5):Math.round(ty-1);placing.o=spot(placing.type,bx,by);updSelbar();snd('click');}
     return;
   }
   const b=hitB(tx,ty);
@@ -709,10 +736,10 @@ function tap(cx,cy){
   sel=null;updSelbar();
 }
 function orderTo(T,b){
-  if(T.kind==='main'&&b.type!=='depot'&&b.type!=='camp'&&b.type!=='gare'){sel={k:'b',id:b.id};updSelbar();return;}
+  if(T.kind==='main'&&b.type!=='depot'&&b.type!=='camp'&&b.type!=='quai'){sel={k:'b',id:b.id};updSelbar();return;}
   const g={b:b.id};
   if(T.st!=='move'&&stopsAt(T).includes(b)&&b.type!=='camp'&&b.type!=='depot'){loadHere(T,b);updSelbar();return;}
-  if(T.tgt&&T.tgt.b===b.id){if(outsOf(b).length||b.type==='gare'){T.pq=T.pq&&T.pq.b===b.id?{b:b.id,n:T.pq.n+1}:{b:b.id,n:1};toast('En arrivant : '+T.pq.n+' wagon'+(T.pq.n>1?'s':'')+' à charger.');snd('click');}return;}
+  if(T.tgt&&T.tgt.b===b.id){if(outsOf(b).length||b.type==='quai'){T.pq=T.pq&&T.pq.b===b.id?{b:b.id,n:T.pq.n+1}:{b:b.id,n:1};toast('En arrivant : '+T.pq.n+' wagon'+(T.pq.n>1?'s':'')+' à charger.');snd('click');}return;}
   T.pq=null;setGoal(T,g);jlog('go',tName(T),bName(b));tryGo(T);snd('click');updSelbar();
 }
 function tapWagon(T,i){
@@ -731,14 +758,18 @@ function jText(){return['JOURNAL · La Grande Ligne, prototype 2','Carte n°'+S.
 
 /* =================== tracé des voies au doigt =================== */
 function trackStroke(st,tx,ty){
-  const k=key(Math.floor(tx),Math.floor(ty));if(st.stop)return;
-  if(st.last==null){st.last=k;if(placing.erase)unTrack(k);else if(S.tk[k]==null){const r=trackOK(k);if(r){toast(r);snd('no');st.stop=1;return;}if(!canPay(C_TRACK)){toast('Il faut 1 bois par case de voie.');snd('no');st.stop=1;return;}pay(C_TRACK);S.tk[k]=0;st.n=(st.n||0)+1;}return;}
-  if(k===st.last)return;
-  let cx=colOf(st.last),cy=rowOf(st.last);const ex=colOf(k),ey=rowOf(k);
-  while(cx!==ex||cy!==ey){const nx=cx!==ex?cx+Math.sign(ex-cx):cx,ny=cx!==ex?cy:cy+Math.sign(ey-cy),a=key(cx,cy),b=key(nx,ny);
-    if(placing.erase)unTrack(b);else{if(!link(a,b)){st.stop=1;return;}st.n=(st.n||0)+1;}
-    cx=nx;cy=ny;}
-  st.last=k;
+  const k=key(Math.floor(tx),Math.floor(ty));
+  if(st.a==null){st.a=k;placing.pv=[k];return;}
+  if(k===st.b)return;st.b=k;
+  if(st.h==null&&k!==st.a){const dx=Math.abs(colOf(k)-colOf(st.a)),dy=Math.abs(rowOf(k)-rowOf(st.a));if(dx||dy)st.h=dx>=dy;}
+  placing.pv=lPath(st.a,k,st.h!=null?st.h:true);
+}
+function trackCommit(st){
+  const P=placing.pv||[];placing.pv=null;if(!P.length)return;
+  if(placing.erase){let n=0;for(const k of P)if(S.tk[k]!=null){unTrack(k);n++;}if(n)snd('drop');return;}
+  if(P.length===1){if(S.tk[P[0]]==null){toast('Glisse le doigt pour tracer une voie.');}return;}
+  const ck=pathCheck(P);if(ck.bad){toast(ck.bad);snd('no');return;}
+  for(let i=1;i<P.length;i++)link(P[i-1],P[i]);snd('build');jlog('voie',ck.n);
 }
 /* =================== son =================== */
 let AC=null,muted=false;
@@ -755,7 +786,7 @@ const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 function showIntro(){const sv=load();
   modal(`<div class="over">PROTOTYPE 2 · LES PETITES USINES</div><h1>La Grande Ligne</h1>
   <p>Pousse ta voie ferrée jusqu’au <b>km 100</b>.</p>
-  <p style="font-size:15px">Le <b>train principal</b> suit la grande ligne : dépôt, gares, chantier. <b>Sur les côtés</b>, à toi de construire : foreuses sur le minerai, fabricateurs que tu règles, voies tracées au doigt, et <b>petits trains</b> qui font circuler tes matériaux jusqu’à une gare.</p>
+  <p style="font-size:15px">Le <b>train principal</b> suit la grande ligne : dépôt, quais, chantier. <b>Sur les côtés</b>, à toi de construire : foreuses sur le minerai, fabricateurs que tu règles, voies tracées au doigt, et <b>petits trains</b> qui font circuler tes matériaux jusqu’à un quai.</p>
   <p style="font-size:15px">Le chantier pose 1 km avec ${RPK.rails} rails et ${RPK.traverse} traverses.</p>
   <div class="acts">${sv&&!sv.done?'<button class="btn" data-act="cont">Continuer la partie</button><button class="btn ghost" data-act="new">Nouvelle partie</button>':'<button class="btn" data-act="new">Commencer</button>'}</div>`);}
 function showMenu(){modal(`<div class="over">MENU</div><h1 style="font-size:26px">Pause</h1>
@@ -774,7 +805,7 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act],[data-build]');if(!t)return;ensureAudio();
   if(t.dataset.build){startPlace(t.dataset.build);return;}
   const a=t.dataset.act,T=t.dataset.id?tById(+t.dataset.id):null;
-  if(a==='pok'){const o=placing&&placing.o&&spot(placing.type,placing.o.bx,placing.o.by);if(!o||!o.ok){if(placing)placing.o=o;snd('no');updSelbar();return;}const b=build(o);stopPlace();sel={k:'b',id:b.id};updSelbar();toast(BT[b.type].n+' construite.'+(b.type==='fab'?' Choisis ce qu’il fabrique.':''));}
+  if(a==='pok'){const o=placing&&placing.o&&spot(placing.type,placing.o.bx,placing.o.by);if(!o||!o.ok){if(placing)placing.o=o;snd('no');updSelbar();return;}const b=build(o);stopPlace();sel={k:'b',id:b.id};updSelbar();toast(BT[b.type].n+(b.type==='fab'||b.type==='quai'?' construit.':' construite.')+(b.type==='fab'?' Choisis ce qu’il fabrique.':''));}
   else if(a==='pdone')stopPlace();
   else if(a==='erase'){placing.erase=!placing.erase;updSelbar();}
   else if(a==='buys'){if(!canPay(C_SMALL)){toast(missTxt(C_SMALL)+'.');snd('no');return;}startPlace('train');}
@@ -829,7 +860,7 @@ cvs.addEventListener('pointermove',e=>{
   ptr.y=e.clientY;
 });
 function endPtr(e){if(!ptr||e.pointerId!==ptr.id)return;
-  if(ptr.tr){if(ptr.tr.n){snd('build');jlog('voie',ptr.tr.n);}ptr=null;updSelbar();return;}
+  if(ptr.tr){trackCommit(ptr.tr);ptr=null;updSelbar();return;}
   if(ptr.mode==='x'){const dx=e.clientX-ptr.x0;if(Math.abs(dx)>40)setView(clamp(view+(dx>0?-1:1),0,2));ptr=null;return;}
   if(!ptr.moved)tap(e.clientX,e.clientY);else if(performance.now()-ptr.t>90)vel=0;ptr=null;}
 cvs.addEventListener('pointerup',endPtr);cvs.addEventListener('pointercancel',()=>{ptr=null;});
