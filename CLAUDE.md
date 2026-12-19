@@ -146,6 +146,10 @@ Mehmet joue la 1.2 et fait **une grande liste** d'idées ; on la traitera ensuit
    - Piège : si la mine de charbon a besoin de charbon, une panne de charbon arrête tout. Proposition : sans alimentation, le bâtiment **tourne au ralenti** au lieu de s'arrêter, comme le tender (« charbon avec filet »).
    - À savoir : la forge consomme déjà du charbon (minerai + charbon → fer).
 
+7. **Ramasser à la main au tout début, comme dans Factorio** (idée de Mehmet). C'est la vraie solution au piège du n°6 : si tout est en panne, on peut toujours ramasser à la main, donc la partie ne se bloque jamais. Ça pourrait aussi remplacer la « 1re scierie offerte ».
+   - Forme proposée : le train s'arrête à côté d'un gisement ou d'une forêt **sans bâtiment** ; on le touche, et l'équipe remplit un wagon, **lentement** (bien moins vite qu'une mine).
+   - À éviter : un toucher = 1 unité. Taper 50 fois sur un téléphone, c'est pénible. Mehmet trouve déjà les attentes trop longues.
+
 ## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
 Le code peut être repris, c'est un seul fichier HTML5 canvas en JS pur :
 - **Réseau :** rails = arêtes entre cases (`ek(a,b)`), adjacence `ADJ`. Les cases d'un bâtiment sont reliées entre elles, donc les trains traversent les bâtiments.
