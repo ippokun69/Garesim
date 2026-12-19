@@ -15,23 +15,24 @@
 html,body{margin:0;height:100%;background:#17100b;color:var(--ink);font-family:'Barlow Semi Condensed',system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit;cursor:pointer;border:0}
 #app{position:relative;max-width:520px;margin:0 auto;height:100%;height:100dvh;display:flex;flex-direction:column;background:var(--sand);overflow:hidden}
-#top{display:flex;align-items:center;gap:5px;padding:8px;padding-top:max(8px,env(safe-area-inset-top));background:var(--wood);color:#F4E4BC;z-index:3}
-.chip{display:flex;align-items:center;gap:4px;background:var(--wood2);border-radius:8px;padding:5px 7px;font-weight:700;font-size:16px;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
-.chip svg{width:18px;height:18px;flex:none}
-.chip.km{background:var(--rust);margin-left:auto}
+#sheet .sh{padding-right:46px}
+#sheetX{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;background:var(--paper);color:var(--ink);font-size:18px;font-weight:700;z-index:1}
+#railL,#railR{position:absolute;top:max(6px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:5px;z-index:3;width:44px}
+#railL{left:3px}#railR{right:3px}
+.chip{display:flex;flex-direction:column;align-items:center;gap:2px;background:#2A1D14e8;color:#F4E4BC;border-radius:9px;padding:5px 2px;font-weight:700;font-size:13px;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip svg{width:17px;height:17px;flex:none}
+.chip.km{background:var(--rust)}
 .chip.bump{animation:bump .45s ease-out}@keyframes bump{35%{transform:scale(1.12)}}
-#gear{width:36px;height:30px;border-radius:8px;background:var(--wood2);display:flex;align-items:center;justify-content:center;flex:none}
-#gear svg{width:18px;height:18px}
 #stage{position:relative;flex:1;min-height:0;touch-action:none;overflow:hidden}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
 #frame{position:absolute;inset:0;border:4px solid var(--gold);box-shadow:inset 0 0 18px #e2b04a88;pointer-events:none}
 #frame[hidden]{display:none}
-#hint{position:absolute;left:8px;right:8px;top:8px;background:#FBF3E0f0;border:2px solid var(--line);border-radius:12px;padding:7px 11px;font-size:15px;font-weight:600;line-height:1.25;pointer-events:none;box-shadow:0 3px 0 #2a1d1422}
+#hint{position:absolute;left:52px;right:52px;top:max(6px,env(safe-area-inset-top));background:#FBF3E0f0;border:2px solid var(--line);border-radius:12px;padding:7px 11px;font-size:15px;font-weight:600;line-height:1.25;pointer-events:none;box-shadow:0 3px 0 #2a1d1422}
 #hint[hidden]{display:none}#hint.new{animation:hin .35s ease-out}@keyframes hin{from{transform:translateY(-6px);opacity:.3}}
-#banner{position:absolute;left:8px;right:8px;top:8px;background:var(--wood);color:#F4E4BC;border-radius:12px;padding:6px 6px 6px 12px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;line-height:1.2}
+#banner{position:absolute;left:52px;right:52px;top:max(6px,env(safe-area-inset-top));background:var(--wood);color:#F4E4BC;border-radius:12px;padding:6px 6px 6px 12px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;line-height:1.2}
 #banner[hidden]{display:none}#banner span{flex:1}
 #banner button{width:40px;height:36px;border-radius:9px;background:var(--wood2);color:#F4E4BC;font-size:18px;flex:none}
-#toasts{position:absolute;left:8px;right:8px;top:58px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#toasts{position:absolute;left:52px;right:52px;top:58px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 .toast{background:#2A1D14ee;color:#F4E4BC;padding:7px 12px;border-radius:10px;font-size:15px;font-weight:600;animation:tin .25s ease-out;max-width:100%;text-align:center}
 .toast.big{background:var(--gold);color:var(--ink);font-weight:700;font-size:17px}
 .toast.out{transition:opacity .35s,transform .35s;opacity:0;transform:translateY(-6px)}
@@ -39,7 +40,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 #radar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:var(--wood);color:#F4E4BC;border-radius:999px;padding:8px 14px;font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;white-space:nowrap;box-shadow:0 3px 0 #0003}
 #radar[hidden]{display:none}#radar.bad{background:var(--rust)}
 #radar svg{width:16px;height:16px}
-#selbar{position:absolute;left:8px;right:8px;bottom:8px;background:var(--cream);border:2px solid var(--line);border-radius:14px;padding:9px 10px 9px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 0 #2a1d1430}
+#selbar{position:absolute;left:6px;right:6px;bottom:max(6px,env(safe-area-inset-bottom));z-index:4;background:var(--cream);border:2px solid var(--line);border-radius:14px;padding:9px 10px 9px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 0 #2a1d1430}
 #selbar[hidden]{display:none}
 .tq{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:700;font-size:15px;color:var(--soft)}
 #selbar.col{flex-direction:column;align-items:stretch;gap:5px;padding:8px 10px}
@@ -79,14 +80,13 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .btn.dark{background:var(--wood2);color:#F4E4BC}
 .btn.sm{min-height:38px;padding:0 10px;font-size:14px}
 .btn:disabled{background:#d9c9a8;color:#7a6a55;cursor:default}
-#nav{display:flex;gap:8px;padding:8px 10px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--wood);z-index:3}
-#nav button{flex:1;height:58px;border-radius:12px;background:var(--wood2);color:#F4E4BC;font-weight:700;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;transition:transform .08s}
-#nav button:active{transform:scale(.96)}
-#nav button.on{background:var(--rust);color:var(--cream)}
-#nav button svg{width:24px;height:24px}
-#nav .dot{position:absolute;top:7px;right:calc(50% - 22px);width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 2px var(--wood2)}
-#nav .dot[hidden]{display:none}
-#sheet{position:absolute;left:0;right:0;bottom:0;max-height:86%;overflow-y:auto;background:var(--cream);border-radius:20px 20px 0 0;box-shadow:0 -6px 0 #2a1d1422;padding:8px 14px 16px;transform:translateY(105%);transition:transform .25s ease-out;z-index:4}
+#railR button{width:44px;height:50px;border-radius:10px;background:#2A1D14e8;color:#F4E4BC;font-weight:700;font-size:9.5px;letter-spacing:-.2px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;transition:transform .08s}
+#railR button:active{transform:scale(.96)}
+#railR button.on{background:var(--rust);color:var(--cream)}
+#railR button svg{width:21px;height:21px}
+#railR .dot{position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 2px var(--wood2)}
+#railR .dot[hidden]{display:none}
+#sheet{position:absolute;left:0;right:0;bottom:0;max-height:86%;overflow-y:auto;background:var(--cream);border-radius:20px 20px 0 0;box-shadow:0 -6px 0 #2a1d1422;padding:8px 14px 16px;transform:translateY(105%);transition:transform .25s ease-out;z-index:5}
 #sheet.open{transform:none}
 .grab{width:44px;height:5px;border-radius:3px;background:#C9B58E;margin:2px auto 8px}
 .sh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
@@ -127,13 +127,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 </head>
 <body>
 <div id="app">
-  <header id="top">
-    <div class="chip" id="cBois" title="Bois en stock"></div>
-    <div class="chip" id="cFer" title="Fer en stock"></div>
-    <div class="chip" id="cCh" title="Charbon en stock"></div>
-    <div class="chip km" id="cKm" title="Kilomètres posés"></div>
-    <button id="gear" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="#F4E4BC" stroke-width="2.2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  </header>
   <div id="stage">
     <canvas id="c"></canvas>
     <div id="frame" hidden></div>
@@ -142,13 +135,22 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
     <div id="toasts"></div>
     <button id="radar" hidden></button>
     <div id="selbar" hidden></div>
-    <div id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
-  </div>
-  <nav id="nav">
+    <div id="railL">
+    <div class="chip" id="cBois" title="Bois en stock"></div>
+    <div class="chip" id="cFer" title="Fer en stock"></div>
+    <div class="chip" id="cCh" title="Charbon en stock"></div>
+    <div class="chip km" id="cKm" title="Kilomètres posés"></div>
+    </div>
+    <nav id="railR">
+    <button id="gear" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="#F4E4BC" stroke-width="2.2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
     <button id="bBatir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4l6 6-3 3-6-6zM12 9L4 17l3 3 8-8"/></svg>Bâtir<i class="dot" id="dotBatir" hidden></i></button>
     <button id="bTrains"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14M9 20l-2 2M15 20l2 2M8 16v4M16 16v4"/><circle cx="9" cy="13" r=".6"/><circle cx="15" cy="13" r=".6"/></svg>Trains<i class="dot" id="dotTrains" hidden></i></button>
     <button id="bGo"><svg id="goIc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v16M6 14l6 6 6-6"/></svg><span id="goT">Chantier</span></button>
-  </nav>
+    <button id="bFull" aria-label="Plein écran"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Écran</button>
+    </nav>
+
+    <div id="sheet"><div class="grab"></div><button id="sheetX" aria-label="Fermer">✕</button><div id="sheetBody"></div></div>
+  </div>
   <div id="modal" hidden></div>
 </div>
 <script>
@@ -184,7 +186,7 @@ const ORDER=['scierie','mineF','mineC','forge','atelier'];
 const BDESC={scierie:'sur une forêt',mineF:'sur du fer',mineC:'sur du charbon',forge:'minerai + charbon → fer',atelier:'fer + bois → 2 rails'};
 const C_SMALL={fer:12,bois:8},C_WAGON={fer:5,bois:3},C_CRAFT={fer:2,bois:2},CRAFT_N=4,CRAFT_T=4;
 const RS={
-  auto:{n:'Chargement automatique',d:'Les trains en tournée (« Répéter ») chargent seuls : chaque wagon vide prend ce que propose l’arrêt.',cost:{fer:10,bois:10},t:20},
+  auto:{n:'Chargement automatique',d:'Débloque « Tracer » : un train fait seul sa tournée, et chaque wagon vide prend ce que propose l’arrêt.',cost:{fer:10,bois:10},t:20},
   ded:{n:'Wagons dédiés',d:'Sur un train en tournée, touche un wagon pour le réserver à une marchandise.',cost:{fer:20,bois:20},t:40,req:'auto'},
 };
 const RORDER=['auto','ded'];
@@ -996,7 +998,7 @@ let W=300,H=500,DPR=1,ts=30,th=24,camY=6,vel=0;
 const K=.8,ZF=.5,CH=16;
 const X=x=>(x-7.5)*ts+W/2,Y=(y,z)=>(y-camY)*th+H/2-(z||0)*ts*ZF;
 const groundChunks=new Map();
-function resize(){const r=cvs.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);W=Math.max(100,r.width);H=Math.max(100,r.height);cvs.width=Math.round(W*DPR);cvs.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);ts=W/13;th=ts*K;groundChunks.clear();if(S)clampCam();}
+function resize(){const r=cvs.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);W=Math.max(100,r.width);H=Math.max(100,r.height);cvs.width=Math.round(W*DPR);cvs.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);ts=W/13.6;th=ts*K;groundChunks.clear();if(S)clampCam();}
 const minCam=()=>H/2/th-2.2;
 function maxCam(){return Math.max(minCam(),S.R+FOG+2-H/2/th);}
 function clampCam(){camY=clamp(camY,minCam(),maxCam());}
@@ -1270,7 +1272,7 @@ const short=g=>{const n=gName(g).replace(/^(le |la |l’)/,'');return n.charAt(0
 function routeTxt(r){return r.map(short).join(' → ');}
 function updHUD(){
   setChip('#cBois','bois',Math.floor(S.stock.bois));setChip('#cFer','fer',Math.floor(S.stock.fer));setChip('#cCh','chW',Math.floor(S.stock.charbon));
-  setChip('#cKm','km','km '+km());
+  setChip('#cKm','km',km()+' km');
   let h=placing||routing?'':hintText();const el=$('#hint');
   /* Un conseil reste au moins 3 s : sinon deux conseils peuvent alterner chaque seconde. */
   if(h&&lastHint&&h!==lastHint&&perfT-hintT<3)h=lastHint;
@@ -1607,6 +1609,14 @@ $('#bBatir').onclick=()=>{ensureAudio();if(sheetK==='batir')closeSheet();else op
 $('#bTrains').onclick=()=>{ensureAudio();if(sheetK==='trains')closeSheet();else openSheet('trains');};
 $('#bGo').onclick=()=>{ensureAudio();closeSheet();const C=camp();const near=Math.abs(camY-(C.y+1))<H/th*.35;goTo(near?minCam():C.y+1);};
 $('#radar').onclick=()=>goTo(camp().y+1);
+$('#bFull').onclick=()=>{
+  const d=document,e=d.documentElement,no=()=>toast('Le plein écran est bloqué ici. Ouvre le jeu dans le navigateur (Chrome), puis réessaie.');
+  if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);return;}
+  const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f)return no();
+  try{const r=f.call(e,{navigationUI:'hide'});if(r&&r.then)r.then(()=>{try{screen.orientation.lock('portrait').catch(()=>{});}catch(_){}},no);}catch(_){no();}
+};
+document.addEventListener('fullscreenchange',()=>setTimeout(resize,60));
+$('#sheetX').onclick=()=>closeSheet();
 $('#gear').onclick=()=>{ensureAudio();jlog('menu','pause');showMenu();};
 $('#bannerX').onclick=()=>{jlog('annule');if(routing)stopRoute();else stopPlace();};
 let goAnim=null;function goTo(y){goAnim={from:camY,to:clamp(y,minCam(),maxCam()),t:0};vel=0;}

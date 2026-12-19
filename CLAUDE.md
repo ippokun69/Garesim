@@ -193,6 +193,13 @@ Mehmet a validé 6 points ; j'en ai ajouté un 7e, petit.
 - Bugs trouvés par le bot en route, tous de vrais blocages : arrivée au chantier « au milieu des usines », attente sans fin à mi-zone, train principal garé devant les usines quand le front est proche.
 - **Bot 1.4** (`botlib14.js`) : petits trains sur la chaîne des usines jusqu'au chantier, train principal au front quand le chantier est à plus de 18 rangées des usines, évitements le long de la ligne. **Seulement 2 parties sur 8 finies en 75 min (39 et 46 min) ; les autres s'arrêtent entre km 29 et km 96.** On ne sait pas encore si le jeu est trop lent ou si le bot joue mal (petits trains de 2 wagons, croisements).
 - Tests interface (iPhone 13) : tout passe, y compris tracé, évitement, train de chantier, sauvegarde et rechargement.
+- **Menus sur les côtés** (demande de Mehmet : les menus prenaient trop de place ; il veut voir le plus possible de la ligne verticale). Plus de barre en haut ni en bas :
+  - colonne gauche (`#railL`) : bois, fer, charbon, km ;
+  - colonne droite (`#railR`) : Menu, Bâtir, Trains, Chantier/Dépôt, Plein écran ;
+  - les colonnes (44 px) se posent sur les marges décoratives, et la carte est un peu plus étroite (`ts=W/13.6`) ;
+  - le menu du bas (feuille) a une croix ✕.
+  - Résultat : 21,5 rangées visibles au-dessus du panneau du train au lieu de 15,4 (+40 %) sur un iPhone 13.
+- **Bouton Plein écran** : Fullscreen API, puis verrouillage en portrait si possible. Mehmet a un téléphone Android (il installait des APK). Dans l'appli Claude, le cadre de l'artifact peut refuser le plein écran : un message propose alors d'ouvrir le jeu dans Chrome. Pas vérifié sur un vrai téléphone.
 
 ## Prochaine étape (proposée à Mehmet, pas encore tranchée)
 Mehmet joue la 1.2 et fait **une grande liste** d'idées ; on la traitera ensuite. Conseil donné : on la code par petits lots testés, pas tout d'un coup.
