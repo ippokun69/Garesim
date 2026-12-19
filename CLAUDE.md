@@ -8,7 +8,8 @@ Jeu de Mehmet, fait en vibe coding : Claude code, Mehmet teste et décide. Il ne
 - Son piège, selon lui : penser à trop de choses à la fois, puis abandonner quand il est insatisfait. Il faut donc un noyau solide d'abord, puis une couche à la fois, chacune peaufinée.
 - Ambition : un jeu **profond et original**, pas un petit jeu IA qui recopie un gameplay. On emprunte des idées qui marchent, mais le mélange doit être neuf.
 - Pour les artifacts, ne dis jamais « publié » : dis « j'ai créé » ou « j'ai mis à jour ».
-- Pas de pull request. On pousse sur des branches ; on ne touche à `main` (la version en ligne) que si Mehmet le demande.
+- Pas de pull request. Depuis le 19/12, `main` ne contient que le prototype 2 (à la racine, `index.html`), à la demande de Mehmet ; on travaille sur `grande-ligne` et on ne met `main` à jour que s'il le demande.
+- Les anciens fichiers (Gare du Désert, Mégasonique, prototypes 0 et 1, `archives/`) ont été retirés de `main` et de `grande-ligne` le 19/12 ; ils restent dans l'historique git (dernier commit qui les contient : 88e84c8).
 
 ## Le jeu (détail dans le GDD)
 - **Pitch :** construis le chemin de fer du Far West vers l'Ouest : extrais, fabrique, et pousse ta ligne jusqu'au Clou d'or. Un Factorio sur une seule voie ferrée, jouable au téléphone tenu vertical.
@@ -268,7 +269,7 @@ Diagnostic : à la main, dans un bloc compact, un seul train fait tout. Automati
 - **Plus tard** : alimentation et ramassage à la main, recherche avec « fioles », voies totalement libres.
 - Option plus légère, si la 1.4 fait peur : seulement espacer les gisements et rendre le stock du dépôt aux wagons. Moins risqué, mais ne règle pas « automatiser ne sert à rien ».
 
-## Prototype 2 : « les petites usines » (`grandeligne/prototype2.html`, branche `grande-ligne`)
+## Prototype 2 : « les petites usines » (`index.html` à la racine ; avant le 19/12 : `grandeligne/prototype2.html`)
 Artifact : https://claude.ai/artifact/T5qFLqsRjgHy8hAnRtq33W (slug d33a504d-67f2-4881-a9f7-7f0f3780c949). Le prototype 1 reste à son lien, en 1.4.
 
 **La vision de Mehmet, enfin claire** (après la 1.4 refusée et une tentative de convoyeurs arrêtée) :
