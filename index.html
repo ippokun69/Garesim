@@ -1110,6 +1110,8 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 window.addEventListener('resize',resize);
+/* La zone de jeu change aussi de taille sans « resize » (barre du bas qui apparaît, polices chargées) : sinon l'image est étirée et le toucher tombe une case à côté. */
+try{new ResizeObserver(()=>resize()).observe(cvs);}catch(e){}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 resize();begin(fresh(SEED0));showIntro();requestAnimationFrame(frame);
 /* =================== accès pour les tests =================== */
