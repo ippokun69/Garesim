@@ -725,7 +725,7 @@ function updSelbar(){
       parts.tx=`<b>${t.n}</b>${o?(o.ok?'Ici, c’est bon · '+invCount(placing.type)+' dans ton inventaire'+(o.zone?' · zone : '+Object.keys(o.zone).map(i=>'<span class="ing" title="'+INAME[i]+'">'+(ICON[i]||INAME[i])+'</span>').join(' '):''):'<span class="bad">'+o.reason+'</span>'):'Touche un emplacement.'}`;}
   }else if(sel&&sel.k==='t'){
     const T=tById(sel.id);if(!T){sel=null;return updSelbar();}col=true;
-    const acts=(T.kind!=='main'?(T.mode==='auto'?`<button class="btn dark sm" data-act="drive" data-id="${T.id}">Conduire</button>`:`<button class="btn sm" data-act="trace" data-id="${T.id}">Tracer</button>`):'')+`<button class="btn ghost sm" data-act="unl" data-id="${T.id}">${T.noUnl?'Déch. ✋':'Déch. auto'}</button><button class="btn ghost sm" data-act="box" data-id="${T.id}">Ouvrir</button><button class="btn ghost sm" data-act="wagon" data-id="${T.id}">+ Wagon</button>`;
+    const acts=(T.kind!=='main'?(T.mode==='auto'?`<button class="btn dark sm" data-act="drive" data-id="${T.id}">Conduire</button>`:`<button class="btn sm" data-act="trace" data-id="${T.id}">Tracer</button>`):'')+`<button class="btn ghost sm" data-act="unl" data-id="${T.id}">${T.noUnl?'Déch. ✋':'Déch. auto'}</button><button class="btn ghost sm" data-act="box" data-id="${T.id}">Ouvrir</button>`;
     key='t'+T.id+acts;
     sk=`<div class="sbh"><div class="nm" data-f="nm"></div></div><div class="tacts">${acts}</div><div class="wg" data-f="wgx"></div><div class="sbs" data-f="st"></div>`;
     parts.nm=`${tName(T,1)} <small>· ${T.mode==='auto'?'tournée':'à la main'}</small>`;
@@ -964,7 +964,6 @@ document.addEventListener('click',e=>{
     updSheet();}
   else if(a==='tab'){invTab=t.dataset.t;invSel=null;invMove=null;updSheet();}
   else if(a==='hot'){if(performance.now()-hotSw<400)return;const s=S.inv[+t.dataset.i];if(!s)return;const pt=placing&&(placing.type==='voie'?'rails':placing.type==='train'?'ptrain':placing.type);if(pt===s.it){stopPlace();return;}if(routing)stopRoute();placeFrom(+t.dataset.i);updHUD();}
-  else if(a==='wagon'){if(T){if(invCount('wagon')<1){if(queueCraft('wagon'))toast('Wagon en fabrication ('+HCRAFT.wagon.t+' s) : retouche « + Wagon » quand il est prêt.');return;}addWagon(T);}}
   else if(a==='see'){if(T){closeSheet();sel={k:'t',id:T.id};const c=lastCars.find(c=>c.T===T&&c.k===0);if(c){camY=clamp(c.y,minCam(),maxCam());const v=c.x<MC-1?0:c.x>MC+2?2:1;setView(v);}updSelbar();}}
   else if(a==='trace'){if(T)startRoute(T);}
   else if(a==='rok')okRoute();
@@ -1006,7 +1005,10 @@ function addWagon(T){
   if(invCount('wagon')<1){toast('Pas de wagon dans ton inventaire : fabrique-le (Artisanat).');snd('no');return false;}
   if(T.wag.length>=(T.kind==='main'?6:4)){toast('Pas plus de wagons pour ce train.');snd('no');return false;}
   if(T.st!=='park'){toast('Arrête d’abord le train.');snd('no');return false;}
-  if(T.kind==='main'){if(!T.trail.some(k=>rowOf(k)<=2)){toast('Le wagon s’attache au dépôt : fais-y passer le train principal.');snd('no');return false;}invTake('wagon',1);T.wag.push({it:null,n:0});const top=Math.min(...T.trail.map(rowOf));T.trail.push(key(MC,top-1));}
+  if(T.kind==='main'){/* partout sur la grande ligne : le wagon s'ajoute derrière la queue, si la case est libre */
+    const tl=T.trail[T.trail.length-1],hd=T.trail[0],dir=T.trail.length>1?Math.sign(rowOf(tl)-rowOf(hd))||-1:-1,r=rowOf(tl)+dir,k=key(MC,r);
+    if(r<-3||r>S.R||(RES.has(k)&&RES.get(k)!==T.id)||T.trail.includes(k)){toast('Pas de place derrière le train principal pour un wagon.');snd('no');return false;}
+    invTake('wagon',1);T.wag.push({it:null,n:0});T.trail.push(k);if(RES.has(tl))RES.set(k,T.id);}
   else{const tail=T.trail[T.trail.length-1],n=nbrs(T,tail).find(q=>!RES.has(q)&&!T.trail.includes(q));if(!n){toast('Il faut une case de voie libre derrière le train.');snd('no');return false;}invTake('wagon',1);T.wag.push({it:null,n:0});T.trail.push(n);RES.set(n,T.id);}
   jlog('wagon',tName(T));snd('build');toast('Wagon accroché : '+tName(T)+' a '+T.wag.length+' wagon'+(T.wag.length>1?'s':'')+'.');updSheet();updSelbar();return true;}
 let xAnim=null;
