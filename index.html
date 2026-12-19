@@ -135,7 +135,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .crafts{display:grid;grid-template-columns:1fr 1fr;gap:6px}.crow{display:flex;gap:8px;align-items:center;text-align:left;background:var(--paper);border-radius:10px;padding:7px}.crow svg{width:30px;height:30px;flex:none}.crow b{display:block;font-size:14px}.crow small{display:block;font-size:12px;color:var(--soft)}.crow.no{opacity:.42}.cic{position:relative;flex:none;display:flex}.cn{position:absolute;right:-5px;bottom:-4px;font-style:normal;font-size:11px;font-weight:700;line-height:1;background:var(--ink);color:var(--cream);border-radius:7px;padding:1px 4px;min-width:14px;text-align:center}.cn:empty{display:none}
 .ings{display:flex!important;align-items:center;gap:6px;flex-wrap:wrap}.ing{display:inline-flex;align-items:center;gap:1px}.crow .ing svg{width:17px;height:17px}.ing i{font-style:normal;font-weight:700;color:var(--ink);font-size:12px}.ings em{font-style:normal;margin-left:auto}
 #tabInv .slots{touch-action:none}.slot.drag{opacity:.3}.slot.over{outline:3px dashed var(--rust)}#ivghost{position:fixed;z-index:50;pointer-events:none;width:56px;height:46px;border-radius:9px;background:var(--paper);box-shadow:0 6px 14px #0006;display:flex;align-items:center;justify-content:center;transform:translate(-50%,-70%) scale(1.1)}#ivghost svg{width:62%;height:62%}#ivghost b{position:absolute;right:4px;bottom:2px;font-size:12px}
-.cq{display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap}.cq span{position:relative;width:38px;height:38px;background:var(--paper);border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}.cq svg{width:26px;height:26px}.cq i{position:absolute;left:0;bottom:0;height:4px;background:var(--rust)}
+.cq{display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap;align-items:center}.cqx{width:38px;height:38px;border-radius:50%;border:0;background:var(--rust);color:var(--cream);font-size:16px;font-weight:700;margin-left:auto;padding:0}.cq span{position:relative;width:38px;height:38px;background:var(--paper);border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}.cq svg{width:26px;height:26px}.cq i{position:absolute;left:0;bottom:0;height:4px;background:var(--rust)}
 </style>
 </head>
 <body>
@@ -371,6 +371,8 @@ function pay(c){for(const[k,v]of Object.entries(c))invTake(k,v);}
 function refund(c,f){for(const[k,v]of Object.entries(c))invGive(k,Math.floor(v*f));}
 /* Artisanat : une file, une fabrication à la fois. Les ingrédients sont pris au départ. */
 function queueCraft(r){const R=HCRAFT[r];if(!R)return false;if(!canPay(R.in)){toast(missTxt(R.in)+'.');snd('no');return false;}if(S.cq.length>=10){toast('10 fabrications en attente au plus.');snd('no');return false;}pay(R.in);S.cq.push({r,p:0});snd('click');jlog('craft',r);return true;}
+/* Annuler la file d'artisanat : seulement ce qui n'a pas commencé ; les ingrédients reviennent (le surplus va au dépôt). */
+function cancelCraft(){const L=S.cq.splice(1);for(const q of L)refund(HCRAFT[q.r].in,1);if(L.length){snd('drop');jlog('craft','annule',L.length);toast(L.length+' fabrication'+(L.length>1?'s annulées':' annulée')+' : ingrédients rendus.');}return L.length;}
 function tickCraft(dt){const q=S.cq[0];if(!q)return;q.p+=dt/HCRAFT[q.r].t;if(q.p>=1){S.cq.shift();for(const[i,n]of Object.entries(HCRAFT[q.r].out))invGive(i,n);snd('drop');}}
 const costTxt=c=>Object.entries(c).map(([k,v])=>v+' '+k).join(' · ')||'offerte';
 const missTxt=c=>'Il manque '+Object.entries(c).filter(([k,v])=>have(k)<v).map(([k,v])=>Math.ceil(v-have(k))+' '+(INAME[k]||k)).join(' et ')+' dans ton inventaire';
@@ -755,7 +757,7 @@ function updSheet(){
   /* Artisanat : grisé si impossible, et dans le coin de l'icône, combien de fois on peut le fabriquer avec l'inventaire. */
   if($('#tabCraft'))for(const c of $('#tabCraft').querySelectorAll('.crow')){const R=HCRAFT[c.dataset.r],n=Math.min(...Object.entries(R.in).map(([k,v])=>Math.floor(have(k)/v))),no=n<1;
     if(c.classList.contains('no')!==no)c.classList.toggle('no',no);const e=c.querySelector('.cn'),t=n>0?String(n):'';if(e&&e.textContent!==t)e.textContent=t;}
-  if($('#cqg'))set('#cqg',S.cq.length?'<div class="cq">'+S.cq.map((q,i)=>`<span>${ICON[Object.keys(HCRAFT[q.r].out)[0]]||''}${i===0?'<i style="width:'+Math.round(q.p*100)+'%"></i>':''}</span>`).join('')+'</div>':'');}
+  if($('#cqg'))set('#cqg',S.cq.length?'<div class="cq">'+S.cq.map((q,i)=>`<span>${ICON[Object.keys(HCRAFT[q.r].out)[0]]||''}${i===0?'<i style="width:'+Math.round(q.p*100)+'%"></i>':''}</span>`).join('')+(S.cq.length>1?'<button class="cqx" data-act="cqx" aria-label="Annuler la file">✕</button>':'')+'</div>':'');}
 function closeSheet(){sheetK=null;ivDragEnd(null);$('#sheet').classList.remove('open','craftbg');}
 /* Barre de raccourcis : la 1re rangée de l'inventaire. Un toucher = poser. */
 let invTab='inv',invSel=null,invMove=null;
@@ -926,6 +928,7 @@ document.addEventListener('click',e=>{
   else if(a==='pdone')stopPlace();
   else if(a==='erase'){placing.erase=!placing.erase;updSelbar();}
   else if(a==='craft'){queueCraft(t.dataset.r);updSheet();}
+  else if(a==='cqx'){cancelCraft();updSheet();updHUD();}
   else if(a==='box'){boxT=T?{k:'t',id:T.id}:sel&&sel.k==='b'?{k:'b',id:sel.id}:null;if(boxT)openSheet('box');}
   else if(a==='bx'){boxTake(+t.dataset.i);updSheet();}
   else if(a==='iv'){boxPut(+t.dataset.i);updSheet();}
