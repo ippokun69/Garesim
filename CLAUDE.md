@@ -163,6 +163,7 @@ Mehmet a validé 6 points ; j'en ai ajouté un 7e, petit.
 - **Vider un seul wagon** : toucher un wagon qui gêne (il clignote, ou il n'a rien à charger ici) l'arme. Le toucher encore dans les 4 s le vide (perdu). Noté dans le journal.
 - **Bug du 1er conseil corrigé** : il se base sur les rails que le train porte vraiment, et « Le train descend vers le chantier… » ne s'affiche que s'il y va.
 - **7e point, pas demandé : le train reste sélectionné** après le menu Bâtir ou la pose d'un bâtiment (`keepSel` / `backSel`). Avant, toucher une mine juste après une pose ouvrait sa fiche au lieu de charger. C'est peut-être le souci de chargement refusé que Mehmet a décrit.
+- **Boutons « Tes trains »** (demande de Mehmet : au tout début, il devait passer par « Trains » puis « Voir »). Quand rien n'est sélectionné, le panneau du bas montre un bouton par train (« Principal », « Petit 1 »…). Un toucher sélectionne le train et y amène la carte. Le bouton « Chantier » flottant remonte au-dessus de ce panneau. Pas de place dans la barre du haut : il reste 5 px sur un écran de 360 px.
 - Records remis à zéro (`grandeligne-p1d-rec`). La sauvegarde reste en v:4 : une partie en cours continue avec les nouvelles règles.
 - Tests : interface iPhone 13, chacun des 6 points ; sauvegarde et rechargement ; journal ; torture (0 collision, 0 erreur). 0,04 ms par pas.
 

@@ -41,6 +41,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 #radar svg{width:16px;height:16px}
 #selbar{position:absolute;left:8px;right:8px;bottom:8px;background:var(--cream);border:2px solid var(--line);border-radius:14px;padding:9px 10px 9px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 0 #2a1d1430}
 #selbar[hidden]{display:none}
+.tq{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:700;font-size:15px;color:var(--soft)}
 #selbar.col{flex-direction:column;align-items:stretch;gap:5px;padding:8px 10px}
 #selbar .t{flex:1;min-width:0;font-size:14px;line-height:1.3}
 #selbar .t b{font-size:16px;display:block}
@@ -901,7 +902,7 @@ function hintText(){
   if(!S.f.del1){const r=carry(M,'rails');
     if(!r)S.f.del1=1;
     else if(M.mv){if(M.tgt&&M.tgt.t==='b'&&M.tgt.id===C.id)return'Le train descend vers le chantier…';}
-    else return mSel?'Ton train porte '+r+' rails. Touche le chantier (les tentes, en bas) pour l’y envoyer.':'Touche ton train, puis touche le chantier.';}
+    else return mSel?'Ton train porte '+r+' rails. Touche le chantier (les tentes, en bas) pour l’y envoyer.':'Touche « Principal » en bas (ou ton train), puis touche le chantier.';}
   if(M.tender<TENDER*.2&&!M.mv)return'Le train principal n’a presque plus de charbon : arrête-le au camp, au dépôt ou à une mine de charbon.';
   for(const t of ORDER)if(!has(t)){
     const nm={scierie:'une scierie sur la forêt',mineF:'une mine sur le gisement de fer (pierres rouille)',mineC:'une mine sur le gisement de charbon (pierres noires)',forge:'une forge : minerai + charbon donnent du fer',atelier:'un atelier de rails : fer + bois donnent des rails'}[t];
@@ -1221,7 +1222,7 @@ function updHUD(){
   el.hidden=!h||!!sheetK||!!placing;
   {const tb=$('#toasts'),tp=(!el.hidden?el.offsetHeight+16:!$('#banner').hidden?$('#banner').offsetHeight+16:8)+'px';if(tb.style.top!==tp)tb.style.top=tp;}
   const C=camp(),cy=Y(C.y+1),off=cy>H-10||cy<10,rd=$('#radar');
-  if(off&&!sel&&!placing&&!sheetK){const bad=(C.buf.rails||0)<RPK&&!C.lay&&!S.done;const up=cy<10;const h2=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="${up?'M12 20V4M6 10l6-6 6 6':'M12 4v16M6 14l6 6 6-6'}"/></svg>Chantier · km ${km()}${bad?' · manque de rails':''}`;if(rd._h!==h2){rd.innerHTML=h2;rd._h=h2;}rd.classList.toggle('bad',bad);rd.hidden=false;}else rd.hidden=true;
+  if(off&&!sel&&!placing&&!sheetK){const bad=(C.buf.rails||0)<RPK&&!C.lay&&!S.done;const up=cy<10;const h2=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="${up?'M12 20V4M6 10l6-6 6 6':'M12 4v16M6 14l6 6 6-6'}"/></svg>Chantier · km ${km()}${bad?' · manque de rails':''}`;if(rd._h!==h2){rd.innerHTML=h2;rd._h=h2;}rd.classList.toggle('bad',bad);const sb=$('#selbar'),rb=(sb.hidden?10:sb.offsetHeight+18)+'px';if(rd.style.bottom!==rb)rd.style.bottom=rb;rd.hidden=false;}else rd.hidden=true;
   const nearCamp=Math.abs(camY-(C.y+1))<H/th*.35;$('#goT').textContent=nearCamp?'Dépôt':'Chantier';$('#goIc').innerHTML=nearCamp?'<path d="M12 20V4M6 10l6-6 6 6"/>':'<path d="M12 4v16M6 14l6 6 6-6"/>';
   $('#dotBatir').hidden=!/Bâtir|pose |Pose /.test(lastHint)||sheetK==='batir';
   $('#dotTrains').hidden=!/« Trains »/.test(lastHint)||sheetK==='trains';
@@ -1336,6 +1337,10 @@ function updSelbar(){
       const[tx,acts]=bInfo(b);key='b'+b.id+acts;
       sk=`<div class="t" data-f="tx"></div><div class="acts">${acts}</div>`;parts.tx=tx;
     }
+  }else if(S&&!sheetK&&!S.done){
+    /* Rien de sélectionné : un bouton par train, pour le retrouver d'un toucher. */
+    key='tq'+S.trains.map(T=>T.id+T.mode).join();
+    sk=`<div class="tq"><span>Tes trains :</span>${S.trains.map(T=>`<button class="btn ghost sm" data-act="see" data-id="${T.id}">${T.kind==='main'?'Principal':'Petit '+T.n}${T.mode==='auto'?' (auto)':''}</button>`).join('')}</div>`;
   }
   if(!key){el.hidden=true;el._key='';return;}
   if(el._key!==key){el.innerHTML=sk;el._key=key;}
@@ -1499,7 +1504,7 @@ document.addEventListener('click',e=>{
   if(a==='craft'){craft();updSheet();}
   else if(a==='buys')buySmall();
   else if(a==='wagon'){if(T)buyWagon(T);updSheet();}
-  else if(a==='see'){if(T){closeSheet();sel={k:'t',id:T.id};const c=carsOf(T)[0];goTo(c?c.y:minCam());updSelbar();}}
+  else if(a==='see'){if(T){jlog('menu','train '+tn(T));closeSheet();sel={k:'t',id:T.id};const c=carsOf(T)[0];goTo(c?c.y:minCam());updSelbar();}}
   else if(a==='rep'){if(T)repeat(T);updSelbar();}
   else if(a==='resume'){if(T)repeat(T,1);updSelbar();}
   else if(a==='drive'){if(T)drive(T);updSelbar();}
