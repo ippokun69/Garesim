@@ -130,6 +130,12 @@ Tests 1.2 :
 2. **Les voies plus libres.** C'est son 1er reproche, et ça revient depuis 3 prototypes. Il teste la 1.2 **sans poser de voies**, car c'est « trop pénible actuellement ». Il doit d'abord dessiner sur une capture ce qu'il voulait faire. Contrainte : le réseau « monotone » (chaque pas change de ligne) garantit l'absence de blocage ; des formes libres = réécrire le cœur des trains. Garder le pilier « une seule grande ligne ».
 3. **Remplacer « Répéter » par un tracé de trajet** : on touche les arrêts 1, 2, 3 sur la carte, on valide. Je le recommande : plus visible, et c'est la planification qui est amusante (comme Mini Metro).
 
+4. **Zone de stockage** (demande de Mehmet, « à ajouter prochainement »). Pas encore précisé. À trancher avec lui :
+   - quoi on y range : tout, ou une seule marchandise par zone ;
+   - si ce stock compte pour payer les constructions, ou s'il faut le transporter.
+   Piège : si les trains y déchargent tout seuls, elle avale tout et la forge n'a plus rien, comme les rails au dépôt en 1.1. Donc on y décharge sur ordre (toucher), et on y charge comme à un bâtiment.
+   À savoir : le chantier sert déjà de stock pour le bois, le fer et le charbon (ils vont dans le stock commun).
+
 ## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
 Le code peut être repris, c'est un seul fichier HTML5 canvas en JS pur :
 - **Réseau :** rails = arêtes entre cases (`ek(a,b)`), adjacence `ADJ`. Les cases d'un bâtiment sont reliées entre elles, donc les trains traversent les bâtiments.
