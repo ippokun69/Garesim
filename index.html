@@ -134,7 +134,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .slot svg{width:62%;height:62%}.slot b{position:absolute;right:4px;bottom:2px;font-size:12px;font-weight:700}.slot.e{opacity:.5}.slot small{font-size:11px;color:var(--soft)}
 .crafts{display:grid;grid-template-columns:1fr 1fr;gap:6px}.crow{display:flex;gap:8px;align-items:center;text-align:left;background:var(--paper);border-radius:10px;padding:7px}.crow svg{width:30px;height:30px;flex:none}.crow b{display:block;font-size:14px}.crow small{display:block;font-size:12px;color:var(--soft)}.crow.no{opacity:.42}.cic{position:relative;flex:none;display:flex}.cn{position:absolute;right:-5px;bottom:-4px;font-style:normal;font-size:11px;font-weight:700;line-height:1;background:var(--ink);color:var(--cream);border-radius:7px;padding:1px 4px;min-width:14px;text-align:center}.cn:empty{display:none}
 .ings{display:flex!important;align-items:center;gap:6px;flex-wrap:wrap}.ing{display:inline-flex;align-items:center;gap:1px;vertical-align:middle;margin-right:4px}.ing svg{width:17px;height:17px}.arr{margin:0 5px 0 1px;font-weight:700}.rc .btn .ing svg{width:20px;height:20px}.wc .ing svg{width:15px;height:15px}.crow .ing svg{width:17px;height:17px}.ing i{font-style:normal;font-weight:700;color:var(--ink);font-size:12px}.ings em{font-style:normal;margin-left:auto}
-#tabInv .slots{touch-action:none}.bsl{margin-top:6px;grid-template-columns:repeat(6,1fr)}.bsl .slot{aspect-ratio:5/4}.bsl>small{grid-column:1/-1;padding:4px 0}#selbar.oversheet{z-index:6}#selbar.drop{outline:3px dashed var(--rust);outline-offset:2px}.slot.drag{opacity:.3}.slot.over{outline:3px dashed var(--rust)}#ivghost{position:fixed;z-index:50;pointer-events:none;width:56px;height:46px;border-radius:9px;background:var(--paper);box-shadow:0 6px 14px #0006;display:flex;align-items:center;justify-content:center;transform:translate(-50%,-70%) scale(1.1)}#ivghost svg{width:62%;height:62%}#ivghost b{position:absolute;right:4px;bottom:2px;font-size:12px}
+#tabInv .slots{touch-action:none}.tacts .btn{white-space:nowrap;padding-left:6px;padding-right:6px;font-size:13px;flex:1 1 auto}.bsl{margin-top:6px;grid-template-columns:repeat(6,1fr)}.bsl .slot{aspect-ratio:5/4}.bsl>small{grid-column:1/-1;padding:4px 0}#selbar.oversheet{z-index:6}#selbar.drop{outline:3px dashed var(--rust);outline-offset:2px}.slot.drag{opacity:.3}.slot.over{outline:3px dashed var(--rust)}#ivghost{position:fixed;z-index:50;pointer-events:none;width:56px;height:46px;border-radius:9px;background:var(--paper);box-shadow:0 6px 14px #0006;display:flex;align-items:center;justify-content:center;transform:translate(-50%,-70%) scale(1.1)}#ivghost svg{width:62%;height:62%}#ivghost b{position:absolute;right:4px;bottom:2px;font-size:12px}
 .cq{display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap;align-items:center}.cqx{width:38px;height:38px;border-radius:50%;border:0;background:var(--rust);color:var(--cream);font-size:16px;font-weight:700;margin-left:auto;padding:0}.cq span{position:relative;width:38px;height:38px;background:var(--paper);border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}.cq svg{width:26px;height:26px}.cq i{position:absolute;left:0;bottom:0;height:4px;background:var(--rust)}
 </style>
 </head>
@@ -730,7 +730,7 @@ function updSelbar(){
       parts.tx=`<b>${t.n}</b>${o?(o.ok?'Ici, c’est bon · '+invCount(placing.type)+' dans ton inventaire'+(o.zone?' · zone : '+Object.keys(o.zone).map(i=>'<span class="ing" title="'+INAME[i]+'">'+(ICON[i]||INAME[i])+'</span>').join(' '):''):'<span class="bad">'+o.reason+'</span>'):'Touche un emplacement.'}`;}
   }else if(sel&&sel.k==='t'){
     const T=tById(sel.id);if(!T){sel=null;return updSelbar();}col=true;
-    const acts=(T.kind!=='main'?(T.mode==='auto'?`<button class="btn dark sm" data-act="drive" data-id="${T.id}">Conduire</button>`:`<button class="btn sm" data-act="trace" data-id="${T.id}">Tracer</button>`):'')+`<button class="btn ghost sm" data-act="unl" data-id="${T.id}">${T.noUnl?'Déch. ✋':'Déch. auto'}</button><button class="btn ghost sm" data-act="box" data-id="${T.id}">Ouvrir</button>`;
+    const acts=(T.kind!=='main'?(T.mode==='auto'?`<button class="btn dark sm" data-act="drive" data-id="${T.id}">Conduire</button>`:`<button class="btn sm" data-act="trace" data-id="${T.id}">Tracer</button>`):'')+`<button class="btn ghost sm" data-act="unl" data-id="${T.id}">${T.noUnl?'Déch. ✋':'Déch. auto'}</button><button class="btn ghost sm" data-act="box" data-id="${T.id}">Ouvrir</button>${T.wag.length?`<button class="btn ghost sm" data-act="unwag" data-id="${T.id}">− Wagon</button>`:''}${T.kind!=='main'?`<button class="btn ghost sm" data-act="untrain" data-id="${T.id}">Ranger</button>`:''}`;
     key='t'+T.id+acts;
     sk=`<div class="sbh"><div class="nm" data-f="nm"></div></div><div class="tacts">${acts}</div><div class="wg" data-f="wgx"></div><div class="sbs" data-f="st"></div>`;
     parts.nm=`${tName(T,1)} <small>· ${T.mode==='auto'?'tournée':'à la main'}</small>`;
@@ -980,6 +980,8 @@ document.addEventListener('click',e=>{
   else if(a==='rback'){if(routing){routing.st.pop();updSelbar();}}
   else if(a==='drive'){if(T){T.mode='man';T.route=[];T.tgt=null;if(T.st==='wait')T.st='park';toast('Tu reprends '+tName(T)+'.');updSelbar();}}
   else if(a==='unl'){if(T){T.noUnl=T.noUnl?0:1;toast(T.noUnl?'Déchargement à la main : touche un wagon pour le vider ici.':'Déchargement automatique.');updSelbar();}}
+  else if(a==='unwag'){if(T)removeWagon(T);}
+  else if(a==='untrain'){if(T)removeTrain(T);}
   else if(a==='wag'){if(T)tapWagon(T,+t.dataset.i);updSelbar();}
   else if(a==='rec'){const b=sel&&BYID.get(sel.id);if(b){b.rec=t.dataset.r;b.prog=0;jlog('recette',b.rec);snd('click');updSelbar();}}
   else if(a==='demo'){const b=sel&&BYID.get(sel.id);if(b)demolish(b);sel=null;updSelbar();}
@@ -1021,6 +1023,17 @@ function addWagon(T){
     invTake('wagon',1);T.wag.push({it:null,n:0});T.trail.push(k);if(RES.has(tl))RES.set(k,T.id);}
   else{const tail=T.trail[T.trail.length-1],n=nbrs(T,tail).find(q=>!RES.has(q)&&!T.trail.includes(q));if(!n){toast('Il faut une case de voie libre derrière le train.');snd('no');return false;}invTake('wagon',1);T.wag.push({it:null,n:0});T.trail.push(n);RES.set(n,T.id);}
   jlog('wagon',tName(T));snd('build');toast('Wagon accroché : '+tName(T)+' a '+T.wag.length+' wagon'+(T.wag.length>1?'s':'')+'.');updSheet();updSelbar();return true;}
+/* Reprendre : le dernier wagon (avec sa cargaison) ou toute la motrice, dans l'inventaire. Train à l'arrêt. */
+function cargoBack(w){if(w&&w.it&&w.n>=1)invGive(w.it,Math.floor(w.n));}
+function removeWagon(T){
+  if(!T.wag.length)return false;if(T.st!=='park'){toast('Arrête d’abord le train.');snd('no');return false;}
+  const w=T.wag.pop(),k=T.trail.pop();if(RES.get(k)===T.id)RES.delete(k);cargoBack(w);invGive('wagon',1);
+  jlog('wagon','-',tName(T));snd('drop');toast('Wagon décroché, rangé dans ton inventaire'+(w.it&&w.n>=1?' avec sa cargaison':'')+'.');updSelbar();updHUD();return true;}
+function removeTrain(T){
+  if(T.kind==='main')return false;if(T.st!=='park'&&T.st!=='wait'){toast('Arrête d’abord le train.');snd('no');return false;}
+  for(const w of T.wag)cargoBack(w);invGive('wagon',T.wag.length);invGive('ptrain',1);
+  for(const[k,id]of[...RES])if(id===T.id)RES.delete(k);S.trains.splice(S.trains.indexOf(T),1);sel=null;netBuild();
+  jlog('train','rangé',tName(T));snd('drop');toast(tName(T,1)+' rangé : motrice'+(T.wag.length?' et '+T.wag.length+' wagon'+(T.wag.length>1?'s':''):'')+' dans ton inventaire.');updSelbar();updHUD();return true;}
 let xAnim=null;
 function setView(v){if(v!==1&&S)S.f.side=1;view=v;velX=0;xAnim={from:camX,to:VIEWS[v],t:0};snd('click');updHUD();}
 /* =================== doigt ===================
