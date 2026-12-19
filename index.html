@@ -497,7 +497,9 @@ function exchange(T,dt){
   if(did)T.idleX=0;else T.idleX+=dt;
 }
 function loadHere(T,b,quiet){
-  const os=outsOf(b);if(!os.length){if(!quiet){toast(bName(b,1)+' n’a rien à donner pour l’instant.');snd('no');}return false;}
+  let os=outsOf(b);if(!os.length){if(!quiet){toast(bName(b,1)+' n’a rien à donner pour l’instant.');snd('no');}return false;}
+  /* Le train principal charge d'abord ce que veut le chantier (rails, traverses), puis ce que demande la ville. */
+  if(T.kind==='main'){const pr=['rails','traverse',S.ct&&S.ct.it];const r=i=>{const k=pr.indexOf(i);return k<0?9:k;};os=os.slice().sort((a,c)=>r(a)-r(c));}
   /* Chaque toucher prend d'abord une marchandise que le train n'a pas encore. */
   const it=os.find(i=>!T.wag.some(w=>w.it===i||w.ld===i))||os[0],free=w=>!w.ld&&(!w.n||(w.it===it&&w.n<WCAP));
   let i=T.wag.findIndex(w=>free(w)&&w.n>0);if(i<0)i=T.wag.findIndex(free);
