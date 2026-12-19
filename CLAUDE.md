@@ -179,6 +179,21 @@ Mehmet a validé 6 points ; j'en ai ajouté un 7e, petit.
 - À 18:45, il démolit scierie, forge et atelier pour les reconstruire plus bas (km 8 à 11), près des nouvelles mines : il déplace son usine.
 - Idée à lui proposer (gros changement) : **le train principal devient le train de chantier.** Le chantier ne pose des rails que si le train principal est à côté. Il faut alors des petits trains automatiques pour l'approvisionner, et l'automatisation devient nécessaire. Ça rejoint son idée de départ (« un train principal, et des trains moins importants pour automatiser »).
 
+### Version 1.4 « train de chantier » (à l'essai, pas encore équilibrée)
+- **Le chantier ne pose que si le train principal est au front.** Zone du chantier = les 12 dernières rangées de la ligne (`FZ`, quai du camp dans `netBuild`).
+  - Le train principal envoyé au chantier va **au bout de la ligne** (`goalFn` et `atGoal` alignés : rangée ≥ `S.R-1`). Les autres trains s'arrêtent à l'entrée de la zone.
+  - Le train principal suit seul le chantier quand on l'y a envoyé (`M.front`, but « case » au bout dans `tickCamp`).
+  - Le bois, le fer et le charbon ne vont au stock que si le train est venu exprès au chantier (`T.campStop`). Sinon, au début, la zone couvre les usines et avalerait leur fer.
+  - Étiquette « attend le train » sur le chantier, et un conseil.
+- **Tracer le trajet** remplace « Répéter » : bouton « Tracer » ; on touche les arrêts (carte ou boutons « Aller à ») ; ils sont numérotés sur la carte ; ↶ retire le dernier ; ✓ valide (`routing`, `setRoute`). La tournée d'un train automatique sélectionné est aussi numérotée.
+- **Évitement en un toucher** : l'outil voie propose d'abord un évitement de 6 cases (10 rails), sinon un tiroir.
+- **1er charbon plus loin** (rangée ~15 au lieu de ~9), 8 à 10 rangées après le 1er fer (vérifié sur 300 cartes).
+- **Filet : la 1re forge ne coûte que du bois.** Sinon : wagons achetés, plus de fer, pas de forge = blocage (le bot l'a trouvé). La démolition rend la moitié de ce qui a été payé.
+- Conseil quand plusieurs trains roulent sans évitement.
+- Bugs trouvés par le bot en route, tous de vrais blocages : arrivée au chantier « au milieu des usines », attente sans fin à mi-zone, train principal garé devant les usines quand le front est proche.
+- **Bot 1.4** (`botlib14.js`) : petits trains sur la chaîne des usines jusqu'au chantier, train principal au front quand le chantier est à plus de 18 rangées des usines, évitements le long de la ligne. **Seulement 2 parties sur 8 finies en 75 min (39 et 46 min) ; les autres s'arrêtent entre km 29 et km 96.** On ne sait pas encore si le jeu est trop lent ou si le bot joue mal (petits trains de 2 wagons, croisements).
+- Tests interface (iPhone 13) : tout passe, y compris tracé, évitement, train de chantier, sauvegarde et rechargement.
+
 ## Prochaine étape (proposée à Mehmet, pas encore tranchée)
 Mehmet joue la 1.2 et fait **une grande liste** d'idées ; on la traitera ensuite. Conseil donné : on la code par petits lots testés, pas tout d'un coup.
 1. Il teste la 1.3 (la partie est-elle plus longue sans être pénible ? Doit-il automatiser maintenant ?).
@@ -227,7 +242,9 @@ Mehmet joue la 1.2 et fait **une grande liste** d'idées ; on la traitera ensuit
 - Durée de vie, plus tard : zone de stockage (n°4), alimentation (n°6), ramasser à la main (n°7, va avec le n°6), recherche avec argent et « fioles » (n°11), poutres et charpenterie (n°10, version complète).
 (Numéros de ce fichier ; dans la conversation avec Mehmet, chaque numéro vaut 1 de moins.)
 
-**Feuille de route proposée à Mehmet (après la 1.3, pas encore validée)**
+**Pilier validé par Mehmet (la boucle de Factorio)** : au début, faire quelque chose à la main prend du temps ; on trouve comment l'automatiser, et on accumule très vite ; puis de nouveaux besoins apparaissent, beaucoup plus gros, et il faut revoir toute sa production. Chaque version doit servir cette boucle.
+
+**Feuille de route (Mehmet a dit « vas-y » pour la 1.4)**
 Diagnostic : à la main, dans un bloc compact, un seul train fait tout. Automatiser, avoir plusieurs trains ou poser des voies ne sert à rien. Le cœur visé : faire suivre une logistique à un front qui s'éloigne.
 - **1.4, « le train de chantier »** :
   - le chantier ne pose que si le train principal est à côté (il devient le train de travaux) ;
