@@ -147,7 +147,8 @@ Mehmet joue la 1.2 et fait **une grande liste** d'idées ; on la traitera ensuit
    - À savoir : la forge consomme déjà du charbon (minerai + charbon → fer).
 
 7. **Ramasser à la main au tout début, comme dans Factorio** (idée de Mehmet). C'est la vraie solution au piège du n°6 : si tout est en panne, on peut toujours ramasser à la main, donc la partie ne se bloque jamais. Ça pourrait aussi remplacer la « 1re scierie offerte ».
-   - Forme proposée : le train s'arrête à côté d'un gisement ou d'une forêt **sans bâtiment** ; on le touche, et l'équipe remplit un wagon, **lentement** (bien moins vite qu'une mine).
+   - Forme : le train s'arrête à côté d'un gisement ou d'une forêt **sans bâtiment**. **Geste choisi par Mehmet : rester appuyé dessus** (comme le clic droit maintenu de Factorio). Le wagon se remplit tant que le doigt reste posé, **lentement** (bien moins vite qu'une mine), avec un anneau de progression au-dessus du doigt. Lever le doigt arrête.
+   - À régler en le codant : bouger le doigt fait défiler la carte et annule le ramassage. Bloquer le menu d'appui long d'iPhone. Vitesse : environ 5 s d'appui pour un wagon, à tester.
    - À éviter : un toucher = 1 unité. Taper 50 fois sur un téléphone, c'est pénible. Mehmet trouve déjà les attentes trop longues.
 
 ## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
