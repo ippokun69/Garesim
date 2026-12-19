@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#2A1D14">
+<title>La Grande Ligne — prototype 2</title>
+<meta name="claude:search" content="Jeu de chemin de fer au Far West, joué au téléphone tenu vertical. Le train principal suit la grande ligne ; sur les côtés, on trace librement des voies secondaires, on pose des foreuses sur les gisements et des fabricateurs réglables, et des petits trains font circuler les matériaux jusqu’aux gares, pour pousser la ligne jusqu’au kilomètre 100.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rye&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--sand:#DCC18B;--wood:#2A1D14;--wood2:#3D2B1E;--rust:#B5532A;--cream:#FBF3E0;--paper:#EFE0BF;--line:#E3D2AE;--ink:#2A1D14;--soft:#6E4A2F;--gold:#E2B04A;--green:#4F6B2E}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#17100b;color:var(--ink);font-family:'Barlow Semi Condensed',system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+#app{position:relative;max-width:520px;margin:0 auto;height:100%;height:100dvh;display:flex;flex-direction:column;background:var(--sand);overflow:hidden}
+#sheet .sh{padding-right:46px}
+#sheetX{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;background:var(--paper);color:var(--ink);font-size:18px;font-weight:700;z-index:1}
+#railL,#railR{position:absolute;top:max(6px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:5px;z-index:3;width:44px}
+#railL{left:3px}#railR{right:3px}
+.chip{display:flex;flex-direction:column;align-items:center;gap:2px;background:#2A1D14e8;color:#F4E4BC;border-radius:9px;padding:5px 2px;font-weight:700;font-size:13px;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip svg{width:17px;height:17px;flex:none}
+.chip.km{background:var(--rust)}
+.chip.bump{animation:bump .45s ease-out}@keyframes bump{35%{transform:scale(1.12)}}
+#stage{position:relative;flex:1;min-height:0;touch-action:none;overflow:hidden}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+#frame{position:absolute;inset:0;border:4px solid var(--gold);box-shadow:inset 0 0 18px #e2b04a88;pointer-events:none}
+#frame[hidden]{display:none}
+#hint{position:absolute;left:52px;right:52px;top:max(6px,env(safe-area-inset-top));background:rgba(251,243,224,.2);border:0;border-radius:12px;padding:7px 11px;font-size:15px;font-weight:700;line-height:1.25;pointer-events:none;color:#2A1D14;text-shadow:0 0 2px #FBF3E0,0 0 4px #FBF3E0,0 0 7px #FBF3E0}
+#hint[hidden]{display:none}#hint.new{animation:hin .35s ease-out}@keyframes hin{from{transform:translateY(-6px);opacity:.3}}
+#banner{position:absolute;left:52px;right:52px;top:max(6px,env(safe-area-inset-top));background:var(--wood);color:#F4E4BC;border-radius:12px;padding:6px 6px 6px 12px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;line-height:1.2}
+#banner[hidden]{display:none}#banner span{flex:1}
+#banner button{width:40px;height:36px;border-radius:9px;background:var(--wood2);color:#F4E4BC;font-size:18px;flex:none}
+#toasts{position:absolute;left:52px;right:52px;top:58px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.toast{background:#2A1D14ee;color:#F4E4BC;padding:7px 12px;border-radius:10px;font-size:15px;font-weight:600;animation:tin .25s ease-out;max-width:100%;text-align:center}
+.toast.big{background:var(--gold);color:var(--ink);font-weight:700;font-size:17px}
+.toast.out{transition:opacity .35s,transform .35s;opacity:0;transform:translateY(-6px)}
+@keyframes tin{from{transform:translateY(8px);opacity:0}}
+#radar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:var(--wood);color:#F4E4BC;border-radius:999px;padding:8px 14px;font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;white-space:nowrap;box-shadow:0 3px 0 #0003}
+#radar[hidden]{display:none}#radar.bad{background:var(--rust)}
+#radar svg{width:16px;height:16px}
+#selbar{position:absolute;left:6px;right:6px;bottom:max(6px,env(safe-area-inset-bottom));z-index:4;background:var(--cream);border:2px solid var(--line);border-radius:14px;padding:9px 10px 9px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 0 #2a1d1430}
+#selbar[hidden]{display:none}
+.tq{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:700;font-size:15px;color:var(--soft)}
+#selbar.col{flex-direction:column;align-items:stretch;gap:5px;padding:8px 10px}
+#selbar .t{flex:1;min-width:0;font-size:14px;line-height:1.3}
+#selbar .t b{font-size:16px;display:block}
+.bad{color:#A3361F;font-weight:700}
+#selbar .acts{display:flex;gap:6px;flex:none}
+.sbh{display:flex;align-items:center;gap:6px}
+.sbh .nm{flex:1;min-width:0;font-size:16px;font-weight:700;line-height:1.15;text-align:left;background:none;padding:4px 0;color:var(--ink)}
+.sbh .nm small{font-weight:600;color:var(--soft);font-size:13px}
+.sbs{font-size:14px;line-height:1.3}
+.dst{display:flex;gap:5px;overflow-x:auto;touch-action:pan-x;overscroll-behavior:contain;margin-top:4px;padding-bottom:2px;scrollbar-width:none}.dst::-webkit-scrollbar{display:none}
+.dst .btn{flex:none;min-height:34px;padding:0 9px}.dst .btn[aria-current]{background:var(--gold)}
+.sbs .g{color:var(--soft)}
+.wg{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.wc{height:34px;min-width:46px;border-radius:9px;background:var(--paper);border:2px solid var(--line);display:inline-flex;align-items:center;justify-content:center;gap:3px;padding:0 6px;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+.wc .pl{opacity:.4;display:inline-flex}
+.wc.lk{border-color:var(--rust);background:#F5DCC6}
+.wc.ld{border-color:var(--rust);border-style:dashed;animation:wcp 1s ease-in-out infinite}
+.wc .ldm{color:var(--rust);font-weight:800;margin-left:1px}
+@keyframes wcp{50%{background:#F5DCC6}}
+.wc.bl{border-color:var(--rust);animation:wbl .45s ease-in-out infinite alternate}@keyframes wbl{to{background:#E9A27F;transform:scale(1.08)}}
+.wc svg{width:17px;height:17px;flex:none}
+.wc .li{width:11px;height:11px;color:var(--rust)}
+.wc.pend{opacity:.55;border-style:dashed}
+.fuel{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-size:13px;font-weight:700;color:var(--soft)}
+.fuel svg{width:16px;height:16px}
+.fuel i{display:block;width:46px;height:9px;border-radius:5px;background:var(--line);overflow:hidden;position:relative}
+.fuel i b{position:absolute;left:0;top:0;bottom:0;background:#3a3330}
+.fuel.low i b{background:#C8361E}.fuel.low{color:#A3361F}
+.tctl{display:flex;gap:5px}.tctl .btn{flex:1;padding:0 4px;min-width:0;font-size:17px}
+.tctl .btn.k{flex:2;font-size:14px}
+.btn{min-height:44px;border-radius:11px;background:var(--rust);color:var(--cream);font-weight:700;font-size:15px;padding:0 13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .08s}
+.btn:active:not(:disabled){transform:scale(.96)}
+.btn *,.wc *{pointer-events:none}
+.btn.ghost{background:var(--paper);color:var(--ink)}
+.btn.dark{background:var(--wood2);color:#F4E4BC}
+.btn.sm{min-height:38px;padding:0 10px;font-size:14px}
+.btn:disabled{background:#d9c9a8;color:#7a6a55;cursor:default}
+#railR button{width:44px;height:50px;border-radius:10px;background:#2A1D14e8;color:#F4E4BC;font-weight:700;font-size:9.5px;letter-spacing:-.2px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;transition:transform .08s}
+#railR button:active{transform:scale(.96)}
+#railR button.on{background:var(--rust);color:var(--cream)}
+#railR button svg{width:21px;height:21px}
+#railR .dot{position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 2px var(--wood2)}
+#railR .dot[hidden]{display:none}
+#sheet{position:absolute;left:0;right:0;bottom:0;max-height:86%;overflow-y:auto;background:var(--cream);border-radius:20px 20px 0 0;box-shadow:0 -6px 0 #2a1d1422;padding:8px 14px 16px;transform:translateY(105%);transition:transform .25s ease-out;z-index:5}
+#sheet.open{transform:none}
+.grab{width:44px;height:5px;border-radius:3px;background:#C9B58E;margin:2px auto 8px}
+.sh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.sh h2{margin:0;font-family:Rye,serif;font-weight:400;font-size:25px}
+.sh span{font-size:14px;font-weight:600;color:var(--soft)}
+.inv{display:flex;gap:6px;margin-bottom:12px}
+.inv div{flex:1;display:flex;flex-direction:column;align-items:center;background:var(--paper);border-radius:10px;padding:6px 0;gap:2px}
+.inv b{font-size:19px;display:flex;align-items:center;gap:4px}.inv b svg{width:18px;height:18px}
+.inv small{font-size:12px;font-weight:700;color:var(--soft);letter-spacing:.5px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.card{background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.card canvas{width:56px;height:40px}
+.card b{font-size:15px;line-height:1.1}.card small{font-size:13px;color:var(--soft);line-height:1.15}
+.card.no small{color:#A3361F}
+.card:active{transform:scale(.97)}
+.sep{height:1px;background:var(--line);margin:14px 0 10px}
+.h3{font-family:Rye,serif;font-size:18px;margin-bottom:8px}
+.row{display:flex;align-items:center;gap:8px;background:var(--paper);border-radius:12px;padding:10px 10px 10px 12px;margin-bottom:8px}
+.row .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.row .grow b{font-size:16px}.row .grow small{font-size:13px;color:var(--soft);line-height:1.25}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--rust)}
+.note{font-size:14px;color:var(--soft);margin:10px 2px 0;line-height:1.35}
+#modal{position:absolute;inset:0;background:#1c130dc4;display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+#modal[hidden]{display:none}
+#jlTa{width:100%;height:34vh;margin:8px 0 4px;padding:8px;border:2px solid var(--line);border-radius:10px;background:#fff8;font:11px/1.35 ui-monospace,Menlo,monospace;color:var(--ink);resize:none;user-select:text;-webkit-user-select:text;white-space:pre-wrap;overflow:auto}
+#jlSt{font-size:14px;font-weight:700;color:var(--green);min-height:18px}
+.mcard{background:var(--cream);border-radius:18px;padding:20px 18px 18px;width:100%;max-width:360px;box-shadow:0 8px 0 #0004;max-height:100%;overflow-y:auto}
+.mcard h1{margin:0;font-family:Rye,serif;font-weight:400;font-size:32px;line-height:1.1}
+.mcard .over{font-size:13px;font-weight:700;letter-spacing:1.2px;color:var(--rust)}
+.mcard p{margin:10px 0 0;font-size:16px;line-height:1.35}
+.mcard .acts{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.mcard .acts .btn{width:100%;min-height:48px;font-size:16px}
+.seg{display:flex;gap:6px;margin-top:6px}.seg .btn{flex:1}
+.seg .btn.on{background:var(--rust);color:var(--cream)}
+.mlabel{font-size:13px;font-weight:700;color:var(--soft);margin-top:14px;letter-spacing:.5px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>
+#viewNav{display:flex;gap:4px}
+#viewNav button{width:20px!important;height:40px!important;font-size:14px!important;padding:0}
+.rc{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.rc .btn{min-height:40px;font-size:14px}
+.rc .btn.on{background:var(--rust);color:var(--cream)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="frame" hidden></div>
+    <div id="hint" hidden></div>
+    <div id="banner" hidden><span id="bannerT"></span><button id="bannerX" aria-label="Annuler">✕</button></div>
+    <div id="toasts"></div>
+    <div id="selbar" hidden></div>
+    <div id="railL">
+      <div class="chip" id="cBois" title="Bois au dépôt"></div>
+      <div class="chip" id="cFer" title="Fer au dépôt"></div>
+      <div class="chip" id="cCh" title="Charbon au dépôt"></div>
+      <div class="chip km" id="cKm" title="Kilomètres posés"></div>
+    </div>
+    <nav id="railR">
+      <button id="gear" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="#F4E4BC" stroke-width="2.2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+      <button id="bBatir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4l6 6-3 3-6-6zM12 9L4 17l3 3 8-8"/></svg>Bâtir</button>
+      <button id="bTrains"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14M9 20l-2 2M15 20l2 2M8 16v4M16 16v4"/></svg>Trains</button>
+      <button id="bGo"><svg id="goIc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v16M6 14l6 6 6-6"/></svg><span id="goT">Chantier</span></button>
+      <button id="bLeft" aria-label="Côté gauche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M15 5l-7 7 7 7"/></svg>Gauche</button>
+      <button id="bRight" aria-label="Côté droit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M9 5l7 7-7 7"/></svg>Droite</button>
+      <button id="bFull" aria-label="Plein écran"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Écran</button>
+    </nav>
+    <div id="sheet"><div class="grab"></div><button id="sheetX" aria-label="Fermer">✕</button><div id="sheetBody"></div></div>
+  </div>
+  <div id="modal" hidden></div>
+</div>
+<script>
+(()=>{'use strict';
+/* =================== outils =================== */
+const $=s=>document.querySelector(s);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const key=(x,y)=>x+','+y;
+const colOf=k=>+k.slice(0,k.indexOf(',')),rowOf=k=>+k.slice(k.indexOf(',')+1);
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hash(x,y){let h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296;}
+const sstep=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+
+/* =================== règles ===================
+   Prototype 2 : la grande ligne est verticale (colonne MC). Sur les côtés, le joueur trace
+   librement des voies secondaires (4 directions), pose des foreuses sur les cases de minerai,
+   des fabricateurs qu'il règle, et des gares au bord de la grande ligne.
+   Les petits trains roulent sur les voies secondaires (jamais sur la grande ligne) ;
+   le train principal ne roule que sur la grande ligne : dépôt ↔ gares ↔ chantier. */
+const MC=16,COLS=33,ROW0=12,GOAL=100,ROWS=ROW0+GOAL+16,FOG=8,SEED0=1869;
+const K=.8,ZF=.5;
+const SAVE='grandeligne-p2',REC='grandeligne-p2-rec';
+const VIEWS=[MC+.5-4.4,MC+.5,MC+.5+4.4];
+const RPK={rails:2,traverse:2},LAY=3,CAMPCAP=60,GCAP=40,INCAP=20,OUTCAP=20,STORECAP=999,WCAP=10,XFER=.07;
+const VMAX=3,VSLOW=1,ACC=3;
+const ITEMS=['bois','minerai','charbon','fer','traverse','rails'];
+const INAME={bois:'bois',minerai:'minerai de fer',charbon:'charbon',fer:'fer',traverse:'traverses',rails:'rails'};
+const du=it=>({bois:'du bois',minerai:'du minerai',charbon:'du charbon',fer:'du fer',traverse:'des traverses',rails:'des rails'})[it]||it;
+/* Recettes des fabricateurs. */
+const RECIPES={
+  fer:{n:'Fer',in:{minerai:1,charbon:1},out:{fer:1},t:2.5},
+  traverse:{n:'Traverses',in:{bois:2},out:{traverse:1},t:2},
+  rails:{n:'Rails',in:{fer:1},out:{rails:2},t:2.5},
+};
+const BT={
+  foreuse:{n:'Foreuse',cost:{bois:8,fer:4},zone:1,ore:['minerai','charbon'],rate:.45,d:'extrait le minerai sous sa zone'},
+  scierie:{n:'Scierie',cost:{bois:6},zone:1,ore:['bois'],rate:.5,d:'coupe les arbres sous sa zone'},
+  fab:{n:'Fabricateur',cost:{bois:10,fer:6},d:'transforme : à régler'},
+  gare:{n:'Gare',cost:{bois:10},d:'collée à la grande ligne : échange entre petits et grand train'},
+};
+const BORDER=['foreuse','scierie','fab','gare'];
+const C_SMALL={fer:12,bois:8},C_WAGON={fer:4,bois:2},C_TRACK={bois:1};
+
+/* =================== carte ===================
+   Minerai par case, comme des gisements : chaque case a une sorte et une quantité. */
+function gen(seed){
+  const r=mulberry(seed),ore={};
+  function blob(k,cx,cy,rad){
+    for(let y=Math.floor(cy-rad-1);y<=Math.ceil(cy+rad+1);y++)for(let x=Math.floor(cx-rad-1);x<=Math.ceil(cx+rad+1);x++){
+      if(x<1||x>COLS-2||Math.abs(x-MC)<2||y<4||y>=ROWS)continue;
+      if(Math.hypot(x+.5-cx,y+.5-cy)>rad*(.75+.35*hash(x*3+seed,y*5)))continue;
+      const kk=key(x,y);if(ore[kk])continue;
+      ore[kk]={k,a:k==='bois'?999:Math.round(30+r()*60)};
+    }
+  }
+  /* Départ garanti : fer et charbon à gauche, forêts des deux côtés. */
+  blob('minerai',MC-7.5,7.5,2.1);blob('charbon',MC-4.5,14.5,1.9);blob('bois',MC-9,15,2.2);
+  blob('bois',MC+6,8,2.2);blob('minerai',MC+8.5,17,2);
+  for(let y=24;y<ROWS-4;y+=7+Math.floor(r()*5)){
+    for(const sg of[-1,1]){if(r()<.25)continue;const k=r()<.36?'minerai':r()<.55?'charbon':'bois';
+      blob(k,MC+sg*(3+r()*8)+.5,y+r()*3,1.6+r()*1);}
+  }
+  return ore;
+}
+
+/* =================== état =================== */
+let S=null;
+let BYID=new Map(),BLD=new Map(),RES=new Map(),TBYID=new Map();
+const depot=()=>S.b[0],camp=()=>S.b[1],km=()=>S.R-ROW0,mainT=()=>S.trains[0];
+const tById=id=>S.trains.find(t=>t.id===id);
+function newTrain(s,kind,trail){
+  const nW=kind==='main'?2:2;
+  return{id:s.nextId++,kind,n:kind==='main'?0:(s.nSmall=(s.nSmall||0)+1),trail,wag:Array.from({length:nW},()=>({it:null,n:0})),
+    path:[],p:0,v:0,st:'park',tgt:null,route:[],ri:0,mode:'man',idleX:0,xq:0,wt:0,retry:0,noUnl:0,pq:null,log:[]};
+}
+function fresh(seed){
+  const s={v:1,seed,t:0,speed:1,R:ROW0,stock:{bois:60,fer:30,charbon:0},ore:gen(seed),tk:{},b:[],trains:[],nextId:1,done:0,f:{},RES:[]};
+  s.b.push({id:s.nextId++,type:'depot',x:MC-1,y:0,w:3,h:3,buf:{}});
+  s.b.push({id:s.nextId++,type:'camp',x:MC,y:ROW0-1,w:1,h:2,buf:{rails:12,traverse:12},prog:0,lay:0});
+  const M=newTrain(s,'main',[key(MC,2),key(MC,1),key(MC,0)]);M.trail=[key(MC,2),key(MC,1),key(MC,0)];s.trains.push(M);
+  return s;
+}
+
+/* =================== voies secondaires ===================
+   S.tk[case] = masque des liaisons : 1 haut, 2 droite, 4 bas, 8 gauche. */
+const DIRS=[[0,-1,1],[1,0,2],[0,1,4],[-1,0,8]],OPP={1:4,2:8,4:1,8:2};
+function trackOK(k){const x=colOf(k),y=rowOf(k);if(x<0||x>=COLS)return'Hors de la carte.';if(x===MC)return'Pas sur la grande ligne.';if(y<3)return'Trop près du dépôt.';if(y>=camp().y)return'Le rail n’est pas encore arrivé ici.';if(BLD.has(k))return'Un bâtiment est là.';return'';}
+function link(a,b){
+  const dx=colOf(b)-colOf(a),dy=rowOf(b)-rowOf(a);const d=DIRS.find(q=>q[0]===dx&&q[1]===dy);if(!d)return false;
+  for(const k of[a,b])if(S.tk[k]==null){const r=trackOK(k);if(r){toast(r);snd('no');return false;}if(!canPay(C_TRACK)){toast('Il faut 1 bois par case de voie.');snd('no');return false;}pay(C_TRACK);S.tk[k]=0;}
+  S.tk[a]|=d[2];S.tk[b]|=OPP[d[2]];return true;
+}
+function unTrack(k){
+  if(S.tk[k]==null)return;if(RES.has(k)){toast('Un train est dessus.');snd('no');return;}
+  for(const d of DIRS){const n=key(colOf(k)+d[0],rowOf(k)+d[1]);if(S.tk[n]!=null)S.tk[n]&=~OPP[d[2]];}
+  delete S.tk[k];refund(C_TRACK,1);
+}
+/* Voisins praticables d'une case pour un train. Le train principal ne connaît que la grande ligne. */
+function nbrs(T,k){
+  const o=[],x=colOf(k),y=rowOf(k);
+  if(T.kind==='main'){if(x!==MC)return o;if(y>0)o.push(key(MC,y-1));if(y<S.R)o.push(key(MC,y+1));return o;}
+  const m=S.tk[k];if(m==null)return o;
+  for(const d of DIRS)if(m&d[2]){const n=key(x+d[0],y+d[1]);if(S.tk[n]!=null&&(S.tk[n]&OPP[d[2]]))o.push(n);}
+  return o;
+}
+
+/* =================== bâtiments =================== */
+function bTiles(b){const o=[];for(let j=0;j<b.h;j++)for(let i=0;i<b.w;i++)o.push(key(b.x+i,b.y+j));return o;}
+function zoneTiles(b){const o=[];for(let j=-1;j<=b.h;j++)for(let i=-1;i<=b.w;i++)o.push(key(b.x+i,b.y+j));return o;}
+function ringTiles(b){const o=[];for(let i=0;i<b.w;i++)o.push(key(b.x+i,b.y-1),key(b.x+i,b.y+b.h));for(let j=0;j<b.h;j++)o.push(key(b.x-1,b.y+j),key(b.x+b.w,b.y+j));return o;}
+function netBuild(){BYID=new Map();BLD=new Map();TBYID=new Map();for(const b of S.b){BYID.set(b.id,b);if(b.type!=='camp')for(const k of bTiles(b))BLD.set(k,b.id);}for(const T of S.trains)TBYID.set(T.id,T);}
+const bCost=t=>t==='scierie'&&!S.b.some(b=>b.type==='scierie')?{}:BT[t].cost;
+function zoneOre(b){const m={};for(const k of zoneTiles(b)){const o=S.ore[k];if(o&&o.a>0&&BT[b.type].ore.includes(o.k))m[o.k]=(m[o.k]||0)+(o.k==='bois'?1:o.a);}return m;}
+function spot(type,bx,by){
+  const C=camp(),o={type,bx,by,ok:false},bad=r=>(o.reason=r,o);
+  const b={x:bx,y:by,w:2,h:2,type};
+  const tiles=bTiles(b);
+  if(tiles.some(k=>{const x=colOf(k);return x<0||x>=COLS||x===MC;}))return bad('Pas sur la grande ligne.');
+  if(by<3)return bad('Trop près du dépôt.');
+  if(by+1>=C.y)return bad('Le rail n’est pas encore arrivé ici.');
+  if(tiles.some(k=>BLD.has(k)))return bad('La place est prise.');
+  if(tiles.some(k=>S.tk[k]!=null))return bad('Une voie passe ici.');
+  if(type==='gare'&&!(bx===MC-2||bx===MC+1))return bad('Une gare se colle à la grande ligne.');
+  if(BT[type].zone){const z=zoneOre(b);if(!Object.keys(z).length)return bad(type==='scierie'?'Pose-la sur une forêt.':'Pose-la sur du minerai (fer ou charbon).');o.zone=z;}
+  o.geo=true;const cs=bCost(type);if(!canPay(cs))return bad(missTxt(cs)+'.');
+  o.ok=true;return o;
+}
+function build(o){
+  if(!o||!o.ok)return null;const cost=bCost(o.type);pay(cost);
+  const b={id:S.nextId++,type:o.type,x:o.bx,y:o.by,w:2,h:2,buf:{},prog:0,born:S.t,paid:cost,rec:null,zi:0};
+  S.b.push(b);netBuild();snd('build');jlog('b',BT[o.type].n);return b;
+}
+function demolish(b){
+  if(b.type==='depot'||b.type==='camp')return;
+  S.b.splice(S.b.indexOf(b),1);refund(b.paid||{},.5);
+  for(const T of S.trains){T.route=T.route.filter(id=>id!==b.id);if(T.route.length<2&&T.mode==='auto'){T.mode='man';T.route=[];}if(T.tgt&&T.tgt.b===b.id){T.tgt=null;}}
+  netBuild();snd('build');toast(BT[b.type].n+' démolie, la moitié est rendue.');
+}
+/* Production. */
+function tickB(dt){
+  for(const b of S.b){
+    const t=BT[b.type];if(!t)continue;
+    if(t.zone){
+      const z=zoneTiles(b).filter(k=>{const o=S.ore[k];return o&&o.a>0&&t.ore.includes(o.k);});
+      if(!z.length){b.st2='vide';continue;}
+      const tot=ITEMS.reduce((a,i)=>a+(b.buf[i]||0),0);if(tot>=OUTCAP){b.st2='plein';continue;}
+      b.st2='';b.prog+=dt*t.rate;
+      while(b.prog>=1){b.prog-=1;const k=z[(b.zi++)%z.length],o=S.ore[k];b.buf[o.k]=(b.buf[o.k]||0)+1;if(o.k!=='bois'){o.a--;if(o.a<=0)delete S.ore[k];}}
+    }else if(b.type==='fab'){
+      const R=RECIPES[b.rec];if(!R){b.st2='à régler';continue;}
+      if(Object.keys(R.out).some(i=>(b.buf[i]||0)>=OUTCAP)){b.st2='plein';continue;}
+      if(!(b.prog>0)){if(!Object.entries(R.in).every(([i,n])=>(b.buf[i]||0)>=n)){b.st2='manque';continue;}for(const[i,n]of Object.entries(R.in))b.buf[i]-=n;b.prog=1e-6;}
+      b.st2='';b.prog+=dt/R.t;if(b.prog>=1){b.prog=0;for(const[i,n]of Object.entries(R.out))b.buf[i]=(b.buf[i]||0)+n;}
+    }
+  }
+}
+/* Ce qu'un bâtiment accepte et donne. */
+function accepts(b,it){
+  if(b.type==='depot')return it!=='rails'&&it!=='traverse'&&(S.stock[it]||0)<STORECAP;
+  if(b.type==='camp')return(it==='rails'||it==='traverse')&&(b.buf[it]||0)<CAMPCAP;
+  if(b.type==='gare')return(b.buf[it]||0)<GCAP;
+  if(b.type==='fab'){const R=RECIPES[b.rec];return!!R&&!!R.in[it]&&(b.buf[it]||0)<INCAP;}
+  return false;
+}
+function outsOf(b){
+  if(b.type==='gare')return ITEMS.filter(i=>(b.buf[i]||0)>=1).sort((x,y)=>b.buf[y]-b.buf[x]);
+  if(BT[b.type]&&BT[b.type].zone)return ITEMS.filter(i=>(b.buf[i]||0)>=1);
+  if(b.type==='fab'){const R=RECIPES[b.rec];return R?Object.keys(R.out).filter(i=>(b.buf[i]||0)>=1):[];}
+  return[];
+}
+function put(b,it){if(b.type==='depot')S.stock[it]=(S.stock[it]||0)+1;else b.buf[it]=(b.buf[it]||0)+1;}
+function takeOut(b,it){b.buf[it]--;}
+
+/* =================== paiements =================== */
+const have=k=>S.stock[k]||0;
+const canPay=c=>Object.entries(c).every(([k,v])=>have(k)>=v);
+function pay(c){for(const[k,v]of Object.entries(c))S.stock[k]-=v;}
+function refund(c,f){for(const[k,v]of Object.entries(c))S.stock[k]=(S.stock[k]||0)+Math.floor(v*f);}
+const costTxt=c=>Object.entries(c).map(([k,v])=>v+' '+k).join(' · ')||'offerte';
+const missTxt=c=>'Il manque '+Object.entries(c).filter(([k,v])=>have(k)<v).map(([k,v])=>Math.ceil(v-have(k))+' '+k).join(' et ')+' au dépôt';
+
+/* =================== trains ===================
+   Un train = une file de cases (tête en premier). Il roule sur un chemin réservé d'un coup ;
+   chaque case est libérée quand la queue la quitte. À l'arrêt, il peut repartir dans les deux sens. */
+function stopsAt(T){
+  if(T.path.length&&T.st==='move')return[];
+  const out=[],seen=new Set();
+  if(T.kind==='main'){
+    if(T.trail.some(k=>rowOf(k)<=2))out.push(depot());
+    const C=camp();if(T.trail.some(k=>rowOf(k)>=C.y-1))out.push(C);
+    for(const k of T.trail)for(const dx of[-1,1]){const id=BLD.get(key(colOf(k)+dx,rowOf(k)));if(id!=null&&!seen.has(id)){const b=BYID.get(id);if(b.type==='gare'){seen.add(id);out.push(b);}}}
+    return out;
+  }
+  for(const k of T.trail)for(const d of DIRS){const id=BLD.get(key(colOf(k)+d[0],rowOf(k)+d[1]));if(id!=null&&!seen.has(id)){seen.add(id);const b=BYID.get(id);if(b.type!=='depot')out.push(b);}}
+  return out;
+}
+function goalTest(T,g){
+  if(!g)return null;
+  if(g.tile)return k=>k===g.tile;
+  const b=BYID.get(g.b);if(!b)return null;
+  if(T.kind==='main'){
+    if(b.type==='depot')return k=>rowOf(k)===2;
+    if(b.type==='camp')return k=>rowOf(k)===S.R;
+    return k=>rowOf(k)>=b.y&&rowOf(k)<=b.y+1;
+  }
+  const near=new Set(ringTiles(b));return k=>near.has(k);
+}
+function atGoal(T,g){const f=goalTest(T,g);if(!f)return false;if(T.kind==='main'&&g.b===depot().id)return T.trail.some(k=>rowOf(k)<=2);return T.trail.some(f);}
+/* Plus court chemin depuis une extrémité du train, sans traverser son propre corps ni les autres trains. */
+function bfs(T,start,body,f,others){
+  const prev=new Map([[start,null]]),q=[start];
+  while(q.length){const k=q.shift();if(k!==start&&f(k)){const p=[];let c=k;while(c!==start){p.unshift(c);c=prev.get(c);}return p;}
+    for(const n of nbrs(T,k)){if(prev.has(n)||body.has(n))continue;if(others){const o=RES.get(n);if(o!=null&&o!==T.id)continue;}prev.set(n,k);q.push(n);}}
+  return null;
+}
+function plan(T,g,others){
+  const f=goalTest(T,g);if(!f)return null;
+  const head=T.trail[0],tail=T.trail[T.trail.length-1];
+  const bodyH=new Set(T.trail.slice(1)),bodyT=new Set(T.trail.slice(0,-1));
+  const a=bfs(T,head,bodyH,f,others),b2=T.trail.length>1?bfs(T,tail,bodyT,f,others):null;
+  if(a&&(!b2||a.length<=b2.length))return{rev:false,path:a};
+  if(b2)return{rev:true,path:b2};
+  return null;
+}
+function setGoal(T,g){T.tgt=g;T.st='wait';T.retry=0;T.wt=0;}
+function tryGo(T){
+  const g=T.tgt;if(!g){T.st='park';return;}
+  if(atGoal(T,g)){arrive(T);return;}
+  const p=plan(T,g,true);
+  if(p){if(p.rev)T.trail.reverse();T.path=p.path;for(const k of p.path)RES.set(k,T.id);T.st='move';T.p=0;T.v=0;T.blk=null;return;}
+  if(!plan(T,g,false)){if(T.mode==='man'){toast('Pas de voie jusque-là.');snd('no');}T.tgt=null;T.st='park';if(T.mode==='auto')nextStop(T);return;}
+  T.st='wait';
+}
+function moveT(T,dt){
+  const n=T.path.length,vmax=T.kind==='main'?VMAX:VMAX*.8;
+  const allow=Math.sqrt(2*ACC*Math.max(0,n-T.p));
+  T.v=Math.min(T.v+ACC*dt,vmax,Math.max(allow,.4));T.p+=T.v*dt;
+  while(T.p>=1&&T.path.length){T.p-=1;const k=T.path.shift();T.trail.unshift(k);const out=T.trail.pop();if(RES.get(out)===T.id&&!T.trail.includes(out)&&!T.path.includes(out))RES.delete(out);}
+  if(!T.path.length){T.p=0;T.v=0;arrive(T);}
+}
+function arrive(T){
+  T.st='park';T.idleX=0;T.xq=0;T.dwell=0;
+  if(T.pq){const b=BYID.get(T.pq.b),n=T.pq.n;T.pq=null;if(b&&stopsAt(T).includes(b))for(let i=0;i<n;i++)if(!loadHere(T,b,1))break;}
+  if(T.tgt&&T.mode==='man'){const b=T.tgt.b!=null&&BYID.get(T.tgt.b);if(b&&b.type==='camp'&&T.kind==='main')S.f.del1=1;}
+  T.tgt=null;
+}
+function nextStop(T){if(!T.route.length)return;T.ri=(T.ri+1)%T.route.length;setGoal(T,{b:T.route[T.ri]});}
+function tickTrain(T,dt){
+  if(T.st==='move'){if(T.wag.some(w=>w.ld))for(const w of T.wag){w.ld=null;w.lq=null;}moveT(T,dt);return;}
+  exchange(T,dt);
+  if(T.st==='wait'){T.wt+=dt;T.retry-=dt;if(T.retry<=0){T.retry=.5;tryGo(T);}return;}
+  if(T.st==='park'&&T.mode==='auto'&&T.route.length){T.dwell+=dt;if(T.idleX>.9||T.dwell>45)nextStop(T);}
+}
+/* Échanges à l'arrêt. */
+function routeWants(T,it){if(T.mode!=='auto')return true;return T.route.some(id=>{const b=BYID.get(id);return b&&accepts(b,it);});}
+function xferStep(T,st){
+  for(const w of T.wag){if(!w.n||(T.noUnl&&w.ld!=='<'))continue;for(const b of st)if(accepts(b,w.it)&&!(T.kind!=='main'&&b.type==='camp')&&!(T.kind==='main'&&b.type==='gare'&&w.ld!=='<')){put(b,w.it);w.n--;if(!w.n){w.it=null;if(w.ld==='<')w.ld=null;}return true;}}
+  for(const w of T.wag){if(!w.ld||w.ld==='<')continue;if(w.n>=WCAP||(w.n&&w.it!==w.ld)){w.ld=null;continue;}
+    const b=st.find(b=>outsOf(b).includes(w.ld));if(b){takeOut(b,w.ld);w.it=w.ld;w.n++;w.lq=(w.lq==null?WCAP:w.lq)-1;if(w.n>=WCAP||w.lq<=0){w.ld=null;w.lq=null;}return true;}}
+  if(T.mode==='auto')for(const b of st){if(b.type==='gare'||b.type==='depot')continue;for(const it of outsOf(b)){if(!routeWants(T,it))continue;const w=T.wag.find(w=>w.it===it&&w.n>0&&w.n<WCAP)||T.wag.find(w=>!w.n);if(w){takeOut(b,it);w.it=it;w.n++;return true;}}}
+  return false;
+}
+function exchange(T,dt){
+  const st=stopsAt(T);if(!st.length){T.idleX+=dt;return;}
+  /* Un ordre de chargement s'arrête si plus rien ne vient depuis 1 s. */
+  T.wag.forEach((w,i)=>{if(!w.ld||w.ld==='<'){w.lw=0;return;}if(st.some(b=>outsOf(b).includes(w.ld))){w.lw=0;return;}w.lw=(w.lw||0)+dt;if(w.lw>1){w.ld=null;w.lq=null;w.lw=0;}});
+  T.xq+=dt;let did=false;
+  while(T.xq>=XFER){T.xq-=XFER;if(!xferStep(T,st)){T.xq=0;break;}did=true;}
+  if(did)T.idleX=0;else T.idleX+=dt;
+}
+function loadHere(T,b,quiet){
+  const os=outsOf(b);if(!os.length){if(!quiet){toast(bName(b,1)+' n’a rien à donner pour l’instant.');snd('no');}return false;}
+  /* Chaque toucher prend d'abord une marchandise que le train n'a pas encore. */
+  const it=os.find(i=>!T.wag.some(w=>w.it===i||w.ld===i))||os[0],free=w=>!w.ld&&(!w.n||(w.it===it&&w.n<WCAP));
+  let i=T.wag.findIndex(w=>free(w)&&w.n>0);if(i<0)i=T.wag.findIndex(free);
+  if(i<0){if(!quiet){toast('Plus de wagon libre.');snd('no');}return false;}
+  const w=T.wag[i];w.ld=it;w.lq=Math.min(10,WCAP-w.n);if(!quiet){snd('click');toast('Wagon '+(i+1)+' : on charge '+du(it)+' ('+w.lq+').');}
+  return true;
+}
+/* Le chantier pose 1 km toutes les LAY secondes, s'il a ses rails et ses traverses. */
+function tickCamp(dt){
+  const C=camp();if(S.done)return;
+  if(Object.entries(RPK).every(([k,v])=>(C.buf[k]||0)>=v)&&km()<GOAL){
+    C.prog+=dt/LAY;C.lay=1;
+    if(C.prog>=1){C.prog=0;for(const[k,v]of Object.entries(RPK))C.buf[k]-=v;S.R++;if(S.R-(C.y+1)>=3)C.y=S.R-1;onKm();}
+  }else C.lay=0;
+}
+function onKm(){const k=km();if(k>=GOAL){S.done=S.t;snd('win');setTimeout(showEnd,900);return;}if(k%10===0){toast('Kilomètre '+k+' !','big');snd('km');}}
+
+/* =================== rendu =================== */
+const cvs=$('#c'),ctx=cvs.getContext('2d');
+let W=300,H=500,DPR=1,ts=30,th=24,camY=6,camX=VIEWS[1],view=1,vel=0,perfT=0;
+const X=x=>(x-camX)*ts+W/2,Y=(y,z)=>(y-camY)*th+H/2-(z||0)*ts*ZF;
+function resize(){const r=cvs.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);W=Math.max(100,r.width);H=Math.max(100,r.height);cvs.width=Math.round(W*DPR);cvs.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);ts=W/13.6;th=ts*K;if(S)clampCam();}
+const minCam=()=>H/2/th-8.2,depCam=()=>H/2/th-4.6;
+function maxCam(){return Math.max(minCam(),S.R+FOG+2-H/2/th);}
+function clampCam(){camY=clamp(camY,minCam(),maxCam());}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function box(x,y,w,h,z,top,front){
+  const x0=X(x),y0=Y(y,z),ww=w*ts,hh=h*th,zz=z*ts*ZF;
+  ctx.fillStyle='rgba(60,35,15,.2)';ctx.fillRect(x0+ts*.1,Y(y+h)-th*.05,ww,th*.22);
+  ctx.fillStyle=front;ctx.fillRect(x0,y0+hh,ww,zz);
+  ctx.fillStyle=top;ctx.fillRect(x0,y0,ww,hh);
+}
+function itemIcon(it,cx,cy,s){
+  ctx.save();ctx.translate(cx,cy);
+  if(it==='bois'){ctx.fillStyle='#a26b3c';rr(-s*.5,-s*.42,s,s*.36,s*.18);ctx.fill();ctx.fillStyle='#8a5a32';rr(-s*.5,s*.04,s,s*.36,s*.18);ctx.fill();ctx.fillStyle='#e0b882';ctx.beginPath();ctx.arc(s*.34,-s*.24,s*.12,0,7);ctx.arc(s*.34,s*.22,s*.12,0,7);ctx.fill();}
+  else if(it==='fer'){ctx.fillStyle='#c3cad0';ctx.beginPath();ctx.moveTo(-s*.5,s*.25);ctx.lineTo(-s*.28,-s*.25);ctx.lineTo(s*.28,-s*.25);ctx.lineTo(s*.5,s*.25);ctx.closePath();ctx.fill();ctx.fillStyle='#8a939b';ctx.fillRect(-s*.5,s*.25,s,s*.18);}
+  else if(it==='rails'){ctx.strokeStyle='#5d636a';ctx.lineWidth=s*.18;for(const yy of[-.22,.22]){ctx.beginPath();ctx.moveTo(-s*.5,yy*s);ctx.lineTo(s*.5,yy*s);ctx.stroke();}}
+  else if(it==='traverse'){ctx.fillStyle='#7a5233';for(const xx of[-.3,0,.3]){ctx.fillRect(xx*s-s*.1,-s*.45,s*.2,s*.9);}}
+  else{const c=it==='minerai'?['#8c5a44','#c27a55']:['#1f1c1a','#4a4440'];ctx.fillStyle=c[0];ctx.beginPath();ctx.arc(-s*.18,s*.12,s*.3,0,7);ctx.arc(s*.22,s*.1,s*.26,0,7);ctx.fill();ctx.fillStyle=c[1];ctx.beginPath();ctx.arc(s*.02,-s*.16,s*.26,0,7);ctx.fill();}
+  ctx.restore();
+}
+function pill(x,y,txt,bg,fg,icon){
+  const fs=Math.round(clamp(ts*.38,10,14));ctx.font=`700 ${fs}px 'Barlow Semi Condensed',system-ui,sans-serif`;
+  const tw=ctx.measureText(txt).width,iw=icon?fs+3:0,w=tw+iw+12,h=fs+8;
+  ctx.fillStyle=bg;rr(x-w/2,y-h/2,w,h,h/2);ctx.fill();
+  if(icon)itemIcon(icon,x-w/2+6+fs/2,y,fs*.95);
+  ctx.fillStyle=fg;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(txt,x-w/2+6+iw,y+1);
+}
+/* Une seule étiquette : icône + nombre pour chaque marchandise. */
+function stockPill(x,y,L){
+  const fs=Math.round(clamp(ts*.36,10,13));ctx.font=`700 ${fs}px 'Barlow Semi Condensed',system-ui,sans-serif`;
+  const parts=L.map(([it,n])=>({it,t:String(n),w:fs+2+ctx.measureText(String(n)).width}));const w=parts.reduce((a,p)=>a+p.w+5,7),h=fs+8;
+  ctx.fillStyle='#FBF3E0ee';rr(x-w/2,y-h/2,w,h,h/2);ctx.fill();let cx=x-w/2+6;
+  for(const p of parts){itemIcon(p.it,cx+fs/2,y,fs*.9);ctx.fillStyle='#2A1D14';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(p.t,cx+fs+1,y+1);cx+=p.w+5;}
+}
+function drawTree(x,y,s){const px=X(x);ctx.fillStyle='rgba(50,40,15,.22)';ctx.beginPath();ctx.ellipse(px+ts*.08,Y(y),ts*.28*s,th*.16*s,0,0,7);ctx.fill();ctx.fillStyle='#5a3c24';ctx.fillRect(px-1.5,Y(y,.35*s),3,ts*.18*s);ctx.fillStyle='#4a7034';ctx.beginPath();ctx.arc(px,Y(y,.6*s),ts*.27*s,0,7);ctx.fill();ctx.fillStyle='#5f8a43';ctx.beginPath();ctx.arc(px-ts*.07*s,Y(y,.68*s),ts*.15*s,0,7);ctx.fill();}
+function drawOre(k,o){const x=colOf(k),y=rowOf(k),n=Math.min(3,1+Math.floor(o.a/30)),c=o.k==='minerai'?['#8c5a44','#c27a55']:['#1f1c1a','#4a4440'];
+  ctx.fillStyle=o.k==='minerai'?'rgba(176,109,76,.16)':'rgba(40,36,34,.13)';ctx.fillRect(X(x),Y(y),ts,th);
+  for(let i=0;i<n;i++){const hx=hash(x*7+i,y*3),hy=hash(x*5,y*11+i);const px=X(x+.2+hx*.6),py=Y(y+.25+hy*.55);ctx.fillStyle=c[0];ctx.beginPath();ctx.ellipse(px,py,ts*.14,th*.12,0,0,7);ctx.fill();ctx.fillStyle=c[1];ctx.beginPath();ctx.ellipse(px-1,py-2,ts*.08,th*.07,0,0,7);ctx.fill();}}
+/* Voie : traverses et rails depuis le centre vers chaque liaison. */
+function drawTrackTile(k,m,alpha){
+  const cx=X(colOf(k)+.5),cy=Y(rowOf(k)+.5);ctx.globalAlpha=alpha||1;
+  for(const d of DIRS){if(!(m&d[2]))continue;const ex=cx+d[0]*ts*.5,ey=cy+d[1]*th*.5;
+    ctx.strokeStyle='#7a5233';ctx.lineWidth=ts*.44;ctx.setLineDash([2,5]);ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);}
+  const any=m||0;ctx.strokeStyle='#4a4038';ctx.lineWidth=1.8;
+  for(const d of DIRS){if(!(any&d[2]))continue;const ex=cx+d[0]*ts*.5,ey=cy+d[1]*th*.5,nx=-d[1]*ts*.14,ny=d[0]*th*.14;for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(cx+nx*s,cy+ny*s);ctx.lineTo(ex+nx*s,ey+ny*s);ctx.stroke();}}
+  if(!any){ctx.fillStyle='#7a5233';ctx.fillRect(cx-ts*.2,cy-th*.2,ts*.4,th*.4);}
+  ctx.globalAlpha=1;
+}
+function drawMainLine(top,bot){
+  const x=X(MC+.5);for(let y=Math.max(0,top);y<=Math.min(S.R,bot);y++){const py=Y(y);
+    ctx.fillStyle='#7a5233';for(let i=0;i<3;i++)ctx.fillRect(x-ts*.32,py+th*(i/3)+1,ts*.64,th*.14);}
+  ctx.strokeStyle='#3f3832';ctx.lineWidth=2.4;for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(x+s*ts*.17,Y(Math.max(0,top)));ctx.lineTo(x+s*ts*.17,Y(Math.min(S.R+1,bot)));ctx.stroke();}
+  if(S.R<bot){ctx.strokeStyle='rgba(122,82,51,.35)';ctx.setLineDash([4,6]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,Y(S.R+1));ctx.lineTo(x,Y(Math.min(ROWS,bot)));ctx.stroke();ctx.setLineDash([]);}
+}
+function bColor(t){return{foreuse:['#5E5650','#3F3A36'],scierie:['#9A6A44','#6E4A2F'],fab:['#4E5D6A','#33404B'],gare:['#8a6a45','#5e4630']}[t]||['#888','#555'];}
+function drawBuilding(b){
+  const{x,y}=b;
+  if(b.type==='depot'){box(x+.12,y+.12,2.76,2.05,.8,'#A0582E','#6C3A1E');ctx.fillStyle='#F4E4BC';ctx.fillRect(X(x+.7),Y(y+1.6,.8)+2,ts*1.6,th*.5);ctx.fillStyle='#2A1D14';ctx.font=`400 ${Math.round(ts*.34)}px Rye,serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('DÉPÔT',X(x+1.5),Y(y+1.85,.8)+2);return;}
+  const c=bColor(b.type);box(x+.12,y+.2,1.76,1.3,.55,c[0],c[1]);
+  if(b.type==='foreuse'){const hx=X(x+1),hy=Y(y+.85,.55),a=b.st2?0:perfT*6;ctx.strokeStyle='#c9b58e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hx-ts*.3,hy+th*.25);ctx.lineTo(hx,hy-ts*.5);ctx.lineTo(hx+ts*.3,hy+th*.25);ctx.stroke();ctx.fillStyle='#d8c08a';ctx.beginPath();ctx.arc(hx+Math.cos(a)*3,hy-ts*.5+Math.sin(a)*2,ts*.08,0,7);ctx.fill();}
+  else if(b.type==='scierie'){ctx.strokeStyle='#c9c1b0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(X(x+1.3),Y(y+.6,.55),ts*.18,0,7);ctx.stroke();}
+  else if(b.type==='fab'){const R=RECIPES[b.rec];if(R)itemIcon(Object.keys(R.out)[0],X(x+1),Y(y+.8,.55),ts*.5);else{ctx.fillStyle='#FBF3E0';ctx.font=`700 ${Math.round(ts*.5)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',X(x+1),Y(y+.85,.55));}
+    if(b.prog>0){ctx.fillStyle='#E2B04A';ctx.fillRect(X(x+.3),Y(y+1.42,.55),ts*1.4*b.prog,3);}}
+  else if(b.type==='gare'){ctx.fillStyle='#B5532A';ctx.beginPath();ctx.moveTo(X(x+.05),Y(y+.3,.55));ctx.lineTo(X(x+1),Y(y+.05,1.1));ctx.lineTo(X(x+1.95),Y(y+.3,.55));ctx.fill();}
+  /* Ce qu'il y a dedans. */
+  const L=ITEMS.filter(i=>(b.buf[i]||0)>=1);if(L.length)stockPill(X(x+1),Y(y+1.8),L.slice(0,4).map(it=>[it,Math.floor(b.buf[it])]));
+  if(b.st2==='vide'||b.st2==='manque'||b.st2==='à régler'){pill(X(x+1),Y(y-.1,.6),b.st2==='vide'?'épuisée':b.st2==='manque'?'manque':'à régler','#B5532A','#FBF3E0');}
+}
+function drawCamp(b){
+  const y=b.y,lay=b.lay&&!S.done;
+  for(const[tx,ty]of[[MC-1.3,y+.35],[MC-.6,y+1.3],[MC+1.7,y+.6],[MC+2.5,y+1.45]]){const px=X(tx),py=Y(ty);ctx.fillStyle='#EADBC0';ctx.strokeStyle='#8A6A45';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(px-ts*.32,py);ctx.lineTo(px,Y(ty,.75));ctx.lineTo(px+ts*.32,py);ctx.closePath();ctx.fill();ctx.stroke();}
+  for(let i=0;i<3;i++){const ph=(perfT*.35+i*.33)%1,u=lay?(ph<.5?ph*2:(1-ph)*2):.3,wy=y+1.6+(S.R+.5-y-1.6)*u;ctx.fillStyle='#2A1D14';ctx.beginPath();ctx.arc(X(MC+.5+(i-1)*.45),Y(wy,.3),ts*.1,0,7);ctx.fill();}
+  const r=b.buf.rails||0,t=b.buf.traverse||0;pill(X(MC+3.2),Y(y-.3,.6),r+' rails · '+t+' trav.',(r<RPK.rails||t<RPK.traverse)&&!lay?'#B5532A':'#2A1D14','#F4E4BC');
+}
+/* Position d'une voiture : entre sa case et la case vers laquelle elle avance. */
+const ctr=k=>[colOf(k)+.5,rowOf(k)+.5];
+function carsOf(T){
+  const o=[],moving=T.st==='move'&&T.path.length,p=moving?T.p:0;
+  for(let i=0;i<T.trail.length;i++){const a=ctr(T.trail[i]),nk=i===0?(moving?T.path[0]:null):T.trail[i-1],b=nk?ctr(nk):a;
+    const x=a[0]+(b[0]-a[0])*p,y=a[1]+(b[1]-a[1])*p;let dx=b[0]-a[0],dy=b[1]-a[1];
+    if(!dx&&!dy){const q=i>0?ctr(T.trail[i-1]):T.trail[1]?ctr(T.trail[1]):null;if(q){dx=i>0?q[0]-a[0]:a[0]-q[0];dy=i>0?q[1]-a[1]:a[1]-q[1];}}
+    o.push({T,k:i,x,y,ang:Math.atan2(dy*th,dx*ts)});}
+  return o;
+}
+function drawCar(c){
+  const T=c.T,small=T.kind!=='main';ctx.save();ctx.translate(X(c.x),Y(c.y,.18));ctx.rotate(c.ang);
+  const L=ts*.46,Wd=ts*(small?.3:.36);
+  if(c.k===0){ctx.fillStyle=small?'#3D5A40':'#2A1D14';rr(-L,-Wd,L*2,Wd*2,4);ctx.fill();ctx.fillStyle='#B5532A';ctx.fillRect(L*.35,-Wd*.7,L*.5,Wd*1.4);ctx.fillStyle='#E2B04A';ctx.beginPath();ctx.arc(L*.85,0,2.2,0,7);ctx.fill();}
+  else{const w=T.wag[c.k-1];ctx.fillStyle=w&&w.ld?'#F5DCC6':'#8a6a45';rr(-L,-Wd,L*2,Wd*2,3);ctx.fill();ctx.strokeStyle='#5e4630';ctx.lineWidth=1.2;ctx.stroke();if(w&&w.n){ctx.rotate(-c.ang);itemIcon(w.it,0,0,ts*.36);}}
+  ctx.restore();
+}
+
+let sel=null,placing=null,sheetK=null,lastHint='',hintT=-9,routing=null,lastCars=[];
+function render(){
+  ctx.fillStyle='#d6bd86';ctx.fillRect(0,0,W,H);
+  const top=Math.floor(camY-H/2/th)-1,bot=Math.ceil(camY+H/2/th)+2,l=Math.floor(camX-W/2/ts)-1,r=Math.ceil(camX+W/2/ts)+1;
+  for(let y=top;y<=bot;y++)for(let x=l;x<=r;x++){const a=hash(x,y);ctx.fillStyle=a<.5?`rgba(150,120,60,${.03+a*.05})`:`rgba(255,244,214,${(a-.5)*.12})`;ctx.fillRect(X(x),Y(y),ts+1,th+1);}
+  ctx.fillStyle='rgba(42,29,20,.08)';if(X(0)>0)ctx.fillRect(0,0,X(0),H);if(X(COLS)<W)ctx.fillRect(X(COLS),0,W-X(COLS),H);
+  for(const k in S.ore){const y=rowOf(k);if(y<top||y>bot)continue;const o=S.ore[k];if(o.k!=='bois')drawOre(k,o);}
+  drawMainLine(top,bot);
+  for(const k in S.tk){const y=rowOf(k);if(y<top||y>bot)continue;drawTrackTile(k,S.tk[k]);}
+  if(placing&&placing.type==='voie'&&placing.pv)for(const k of placing.pv)drawTrackTile(k,S.tk[k]||0,.5);
+  if(S.R<bot){ctx.fillStyle='rgba(30,20,10,.5)';const fy=Y(S.R+2);const g=ctx.createLinearGradient(0,fy,0,fy+th*FOG*.6);g.addColorStop(0,'rgba(30,20,10,0)');g.addColorStop(1,'rgba(30,20,10,.75)');ctx.fillStyle=g;ctx.fillRect(0,fy,W,H);}
+  /* zone d'extraction */
+  const zb=placing&&placing.o&&BT[placing.type]&&BT[placing.type].zone?{x:placing.o.bx,y:placing.o.by,w:2,h:2,type:placing.type}:sel&&sel.k==='b'&&BYID.get(sel.id)&&BT[BYID.get(sel.id).type]&&BT[BYID.get(sel.id).type].zone?BYID.get(sel.id):null;
+  if(zb){ctx.fillStyle='rgba(226,176,74,.18)';ctx.strokeStyle='#E2B04A';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.fillRect(X(zb.x-1),Y(zb.y-1),ts*(zb.w+2),th*(zb.h+2));ctx.strokeRect(X(zb.x-1),Y(zb.y-1),ts*(zb.w+2),th*(zb.h+2));ctx.setLineDash([]);}
+  const E=[],add=(y,f)=>E.push([y,f]);
+  for(const k in S.ore){const o=S.ore[k];if(o.k!=='bois')continue;const x=colOf(k),y=rowOf(k);if(y<top||y>bot||BLD.has(k)||S.tk[k]!=null)continue;const a=hash(x*3,y*7);add(y+.45,()=>drawTree(x+.3+a*.4,y+.55,.8+a*.3));}
+  for(const b of S.b){if(b.y>bot+1||b.y+b.h<top-2)continue;if(b.type==='camp')add(b.y+1.5,()=>drawCamp(b));else add(b.y+b.h,()=>drawBuilding(b));}
+  lastCars=[];for(const T of S.trains)for(const c of carsOf(T)){lastCars.push(c);if(c.y>top-1&&c.y<bot+1)add(c.y,()=>drawCar(c));}
+  E.sort((a,b)=>a[0]-b[0]);for(const e of E)e[1]();
+  if(placing&&placing.o&&placing.type!=='voie'){const o=placing.o;ctx.fillStyle=o.ok?'rgba(79,107,46,.4)':'rgba(181,83,42,.4)';ctx.strokeStyle=o.ok?'#4F6B2E':'#B5532A';ctx.lineWidth=2.5;ctx.fillRect(X(o.bx),Y(o.by),ts*2,th*2);ctx.strokeRect(X(o.bx),Y(o.by),ts*2,th*2);}
+  if(sel&&sel.k==='b'){const b=BYID.get(sel.id);if(b){ctx.strokeStyle='#E2B04A';ctx.lineWidth=3;ctx.setLineDash([6,4]);ctx.strokeRect(X(b.x),Y(b.y),ts*b.w,th*b.h);ctx.setLineDash([]);}}
+  const sT=selTrain();
+  if(sT){const c=lastCars.find(c=>c.T===sT&&c.k===0);if(c){ctx.strokeStyle='#E2B04A';ctx.lineWidth=3;ctx.beginPath();ctx.arc(X(c.x),Y(c.y,.18),ts*.62,0,7);ctx.stroke();}
+    if(sT.path.length){ctx.strokeStyle='rgba(226,176,74,.7)';ctx.lineWidth=ts*.14;ctx.lineCap='round';ctx.beginPath();const h=ctr(sT.trail[0]);ctx.moveTo(X(h[0]),Y(h[1]));for(const k of sT.path){const q=ctr(k);ctx.lineTo(X(q[0]),Y(q[1]));}ctx.stroke();}}
+  const RL=routing?routing.st:sT&&sT.mode==='auto'?sT.route:null;
+  if(RL)RL.forEach((id,i)=>{const b=BYID.get(id);if(!b)return;const px=X(b.x+.4+(i%2)*.4),py=Y(b.y-.1,1);ctx.fillStyle=routing?'#B5532A':'#2A1D14';ctx.beginPath();ctx.arc(px,py,ts*.3,0,7);ctx.fill();ctx.fillStyle='#FBF3E0';ctx.font='700 '+Math.round(ts*.36)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),px,py+1);});
+  for(const f of FX){const a=1-f.age/f.life;ctx.globalAlpha=Math.min(1,a*2);pill(X(f.x),Y(f.y,.9),f.t,'#2A1D14',f.col);}ctx.globalAlpha=1;
+}
+const FX=[];function floatText(x,y,t,col){FX.push({x,y,t,col:col||'#FBF3E0',life:1.6,age:0});}
+
+/* =================== interface =================== */
+const ICON={
+  bois:'<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="6" rx="3" fill="#a26b3c"/><rect x="2" y="13" width="20" height="6" rx="3" fill="#8a5a32"/></svg>',
+  fer:'<svg viewBox="0 0 24 24"><path d="M3 15l4-7h10l4 7z" fill="#c3cad0"/><path d="M3 15h18v3H3z" fill="#8a939b"/></svg>',
+  charbon:'<svg viewBox="0 0 24 24" style="filter:brightness(2.2)"><circle cx="8" cy="15" r="5" fill="#1f1c1a"/><circle cx="16.5" cy="15" r="4.5" fill="#2d2926"/><circle cx="12" cy="9" r="4.8" fill="#4a4440"/></svg>',
+  km:'<svg viewBox="0 0 24 24" fill="none" stroke="#FBF3E0" stroke-width="2.6"><path d="M12 4v16M6 14l6 6 6-6"/></svg>',
+};
+function setChip(id,ic,txt){const el=$(id);const h=ICON[ic]+'<b>'+txt+'</b>';if(el._h!==h){el.innerHTML=h;el._h=h;}}
+const selTrain=()=>sel&&sel.k==='t'?tById(sel.id):null;
+function tName(T,cap){const s=T.kind==='main'?'le train principal':'le petit train '+T.n;return cap?s.charAt(0).toUpperCase()+s.slice(1):s;}
+function bName(b,cap){const s=b.type==='depot'?'le dépôt':b.type==='camp'?'le chantier':({foreuse:'la foreuse',scierie:'la scierie',fab:'le fabricateur',gare:'la gare'})[b.type];return cap?s.charAt(0).toUpperCase()+s.slice(1):s;}
+function toast(msg,cls){jlog('msg',msg);const box=$('#toasts'),d=document.createElement('div');d.className='toast'+(cls?' '+cls:'');d.textContent=msg;box.appendChild(d);while(box.children.length>2)box.removeChild(box.firstChild);setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),360);},3600);}
+function hintText(){
+  if(!S||S.done)return'';
+  const has=t=>S.b.some(b=>b.type===t),M=mainT(),small=S.trains.filter(T=>T.kind!=='main');
+  if(!S.f.side&&view===1)return'Glisse l’écran vers la gauche ou la droite (ou les flèches à droite) : tes usines se construisent sur les côtés.';
+  if(!S.b.some(b=>b.type==='foreuse'&&zoneOre(b).minerai))return'« Bâtir » → Foreuse, sur les cailloux rouille (minerai de fer). Sa zone d’extraction s’affiche quand tu la poses.';
+  if(!S.b.some(b=>b.type==='foreuse'&&zoneOre(b).charbon))return'Pose une 2ᵉ foreuse sur les cailloux noirs (charbon).';
+  if(!has('fab'))return'« Bâtir » → Fabricateur, entre tes foreuses. Il transformera minerai + charbon en fer.';
+  if(S.b.some(b=>b.type==='fab'&&!b.rec))return'Touche ton fabricateur et choisis ce qu’il fabrique (par exemple « Fer »).';
+  if(!has('gare'))return'« Bâtir » → Gare, collée à la grande ligne. C’est là que tes petits trains déposent, et que le train principal charge.';
+  if(Object.keys(S.tk).length<4)return'« Bâtir » → Voie : trace au doigt une voie qui passe le long de tes foreuses, du fabricateur et de la gare.';
+  if(!small.length)return'« Trains » → Acheter un petit train, puis touche ta voie pour l’y poser.';
+  if(small.every(T=>T.mode!=='auto'))return'Touche ton petit train, puis « Tracer » : touche ses arrêts dans l’ordre (foreuses → fabricateur → gare).';
+  if(!has('scierie'))return'Pour les traverses, il faut du bois : pose une scierie sur une forêt, et un fabricateur réglé sur « Traverses ».';
+  const C=camp();if((C.buf.rails||0)<RPK.rails||(C.buf.traverse||0)<RPK.traverse)return'Le chantier attend des rails et des traverses : charge le train principal à la gare (touche la gare), puis touche le chantier.';
+  return'';
+}
+function updHUD(){
+  setChip('#cBois','bois',Math.floor(have('bois')));setChip('#cFer','fer',Math.floor(have('fer')));setChip('#cCh','charbon',Math.floor(have('charbon')));setChip('#cKm','km',km()+' km');
+  let h=placing||routing?'':hintText();const el=$('#hint');
+  if(h&&lastHint&&h!==lastHint&&perfT-hintT<3)h=lastHint;
+  if(h!==lastHint){if(h)jlog('hint',h);lastHint=h;hintT=perfT;el.textContent=h;}
+  el.hidden=!h||!!sheetK||!!placing||!!routing;
+  {const tb=$('#toasts'),tp=(!el.hidden?el.offsetHeight+16:!$('#banner').hidden?$('#banner').offsetHeight+16:8)+'px';if(tb.style.top!==tp)tb.style.top=tp;}
+  const C=camp(),near=Math.abs(camY-(C.y+1))<H/th*.35;$('#goT').textContent=near?'Dépôt':'Chantier';$('#goIc').innerHTML=near?'<path d="M12 20V4M6 10l6-6 6 6"/>':'<path d="M12 4v16M6 14l6 6 6-6"/>';
+  $('#bBatir').classList.toggle('on',sheetK==='batir'||(!!placing));$('#bTrains').classList.toggle('on',sheetK==='trains');
+  $('#bLeft').classList.toggle('on',view===0);$('#bRight').classList.toggle('on',view===2);
+  if(sheetK)updSheet();updSelbar();
+}
+function region(el,f,h){const n=el.querySelector('[data-f="'+f+'"]');if(n&&n._h!==h){n.innerHTML=h;n._h=h;}}
+const chipHTML=w=>(w.n?'<span class="ic"></span>'+'<span>'+w.n+' '+(INAME[w.it]||'')+'</span>':w.ld&&w.ld!=='<'?'<span style="color:var(--soft)">→ '+INAME[w.ld]+'</span>':'<span style="color:var(--soft)">vide</span>')+(w.ld?'<span class="ldm">'+(w.ld==='<'?'↓':'+')+'</span>':'');
+function updSelbar(){
+  const el=$('#selbar');let key=null,sk='',parts={},col=false;
+  if(routing){
+    const L=routing.st;col=true;key='route'+L.length;
+    sk=`<div class="sbh"><div class="nm">Tournée <small>· ${L.length} arrêt${L.length>1?'s':''}</small></div><button class="btn ghost sm" data-act="rback"${L.length?'':' disabled'}>↶</button><button class="btn sm" data-act="rok"${L.length>1?'':' disabled'}>✓ Valider</button></div><div class="sbs" data-f="rt"></div>`;
+    parts.rt=L.length?L.map((id,i)=>'<b>'+(i+1)+'</b> '+bName(BYID.get(id),1)).join(' → ')+(L.length>1?' → <b>1</b>':''):'<span class="g">Touche les bâtiments dans l’ordre. Il chargera ce qu’ils produisent et déchargera là où on en veut.</span>';
+  }else if(placing){
+    if(placing.type==='voie'){key='voie'+placing.erase;sk=`<div class="t"><b>Voie</b>${placing.erase?'Gomme : glisse sur une voie pour la retirer.':'Glisse le doigt pour tracer. 1 bois la case. Elle peut tourner et se croiser.'}<br><span class="g">Pour faire défiler : glisse sur la grande ligne.</span></div><div class="acts"><button class="btn ghost sm" data-act="erase">${placing.erase?'Tracer':'Gomme'}</button><button class="btn sm" data-act="pdone">✓</button></div>`;}
+    else if(placing.type==='train'){key='ptr';sk=`<div class="t"><b>Petit train</b>Touche une de tes voies (3 cases libres d’affilée).</div>`;}
+    else{const t=BT[placing.type],o=placing.o;key='pl'+placing.type;sk=`<div class="t" data-f="tx"></div><div class="acts"><button class="btn" data-act="pok">✓</button></div>`;
+      parts.tx=`<b>${t.n}</b>${o?(o.ok?'Ici, c’est bon · '+costTxt(bCost(placing.type))+(o.zone?' · zone : '+Object.keys(o.zone).map(i=>INAME[i]).join(', '):''):'<span class="bad">'+o.reason+'</span>'):'Touche un emplacement.'}`;}
+  }else if(sel&&sel.k==='t'){
+    const T=tById(sel.id);if(!T){sel=null;return updSelbar();}col=true;
+    const acts=(T.kind!=='main'?(T.mode==='auto'?`<button class="btn dark sm" data-act="drive" data-id="${T.id}">Conduire</button>`:`<button class="btn sm" data-act="trace" data-id="${T.id}">Tracer</button>`):'')+`<button class="btn ghost sm" data-act="unl" data-id="${T.id}">${T.noUnl?'Déch. ✋':'Déch. auto'}</button>`;
+    key='t'+T.id+acts;
+    sk=`<div class="sbh"><div class="nm" data-f="nm"></div>${acts}</div><div class="wg" data-f="wgx"></div><div class="sbs" data-f="st"></div>`;
+    parts.nm=`${tName(T,1)} <small>· ${T.mode==='auto'?'tournée':'à la main'}</small>`;
+    parts.wgx=T.wag.map((w,i)=>`<button class="wc${w.ld?' ld':''}" data-act="wag" data-id="${T.id}" data-i="${i}">${w.n?w.n+' '+INAME[w.it]:w.ld&&w.ld!=='<'?'→ '+INAME[w.ld]:'vide'}${w.ld?' '+(w.ld==='<'?'↓':'+'):''}</button>`).join('');
+    const st=stopsAt(T);parts.st=T.st==='move'?'En route.':T.st==='wait'?'<span class="bad">Attend : la voie est occupée.</span>':st.length?'À l’arrêt : '+st.map(b=>bName(b)).join(', ')+'.':'<span class="g">'+(T.kind==='main'?'Touche le dépôt, une gare ou le chantier.':'Touche un bâtiment au bord de sa voie pour l’y envoyer.')+'</span>';
+  }else if(sel&&sel.k==='b'){
+    const b=BYID.get(sel.id);if(!b){sel=null;return updSelbar();}col=true;key='b'+b.id+(b.rec||'');
+    const L=ITEMS.filter(i=>(b.buf[i]||0)>=1).map(i=>Math.floor(b.buf[i])+' '+INAME[i]).join(' · ')||'vide';
+    let extra='';
+    if(b.type==='fab')extra=`<div class="rc">${Object.entries(RECIPES).map(([k,R])=>`<button class="btn ghost${b.rec===k?' on':''}" data-act="rec" data-r="${k}">${R.n}</button>`).join('')}</div>`;
+    sk=`<div class="sbh"><div class="nm">${b.type==='depot'?'Dépôt':b.type==='camp'?'Chantier':BT[b.type].n}</div>${BT[b.type]?'<button class="btn ghost sm" data-act="demo">Démolir</button>':''}</div><div class="sbs" data-f="st"></div>${extra}`;
+    const R=RECIPES[b.rec];
+    parts.st=b.type==='depot'?'Stock : '+ITEMS.filter(i=>have(i)).map(i=>Math.floor(have(i))+' '+INAME[i]).join(' · ')+'. Le train principal y décharge ce qui sert à construire.':b.type==='camp'?'Pose 1 km toutes les '+LAY+' s avec '+RPK.rails+' rails et '+RPK.traverse+' traverses. Sur place : '+(b.buf.rails||0)+' rails, '+(b.buf.traverse||0)+' traverses.':
+      (b.type==='fab'?(R?'Fabrique : '+Object.entries(R.in).map(([i,n])=>n+' '+INAME[i]).join(' + ')+' → '+Object.entries(R.out).map(([i,n])=>n+' '+INAME[i]).join(' + ')+' ('+R.t+' s). ':'<span class="bad">Choisis ce qu’il fabrique :</span> '):BT[b.type].zone?'Zone : '+(Object.keys(zoneOre(b)).map(i=>INAME[i]).join(', ')||'épuisée')+'. ':b.type==='gare'?'Les petits trains y déposent, le train principal y charge (touche la gare). ':'')+'Contient : '+L+'.';
+  }else if(S&&!sheetK&&!S.done){
+    key='tq'+S.trains.map(T=>T.id).join();sk=`<div class="tq"><span>Tes trains :</span>${S.trains.map(T=>`<button class="btn ghost sm" data-act="see" data-id="${T.id}">${T.kind==='main'?'Principal':'Petit '+T.n}</button>`).join('')}</div>`;
+  }
+  if(!key){el.hidden=true;el._key='';return;}
+  if(el._key!==key){el.innerHTML=sk;el._key=key;}
+  for(const f in parts)region(el,f,parts[f]);
+  el.classList.toggle('col',col);el.hidden=false;
+}
+function openSheet(k){if(placing)stopPlace();if(routing)stopRoute();sel=null;sheetK=k;jlog('menu',k);const b=$('#sheetBody');
+  if(k==='batir'){
+    b.innerHTML=`<div class="sh"><h2>Bâtir</h2><span>paie au dépôt</span></div>
+    <div class="grid"><button class="card" data-build="voie"><b>Voie</b><small>1 bois la case</small></button>${BORDER.map(t=>`<button class="card" data-build="${t}"><b>${BT[t].n}</b><small>${costTxt(bCost(t))}</small></button>`).join('')}</div>
+    <p class="note">Foreuse : extrait le minerai sous sa zone (fer ou charbon). Scierie : coupe le bois de sa zone. Fabricateur : tu choisis ce qu’il fabrique (fer, traverses, rails). Gare : collée à la grande ligne, elle fait passer les marchandises des petits trains au train principal. Le chantier pose 1 km avec ${RPK.rails} rails et ${RPK.traverse} traverses.</p>`;
+  }else{
+    b.innerHTML=`<div class="sh"><h2>Trains</h2><span>petits trains = tes convoyeurs</span></div><div id="tlist"></div>
+    <button class="btn" data-act="buys" style="width:100%;min-height:50px;margin-top:6px">Acheter un petit train · ${costTxt(C_SMALL)}</button>
+    <p class="note">Un wagon porte ${WCAP} marchandises d’une seule sorte. Un petit train roule sur tes voies ; touche-le puis « Tracer » pour lui donner une tournée : il charge ce que produisent ses arrêts et décharge là où on en veut.</p>`;
+  }
+  $('#sheet').classList.add('open');updSheet();updSelbar();
+}
+function updSheet(){const L=$('#tlist');if(L){const h=S.trains.map(T=>`<div class="row"><div class="grow"><b>${tName(T,1)} · ${T.wag.length} wagons</b><small>${T.mode==='auto'?'En tournée':'Conduit à la main'}</small></div><button class="btn ghost sm" data-act="see" data-id="${T.id}">Voir</button><button class="btn ghost sm" data-act="wagon" data-id="${T.id}">+ Wagon</button></div>`).join('');if(L._h!==h){L.innerHTML=h;L._h=h;}}}
+function closeSheet(){sheetK=null;$('#sheet').classList.remove('open');}
+function startPlace(type){closeSheet();sel=null;placing={type};jlog('pose',type);
+  if(type==='voie'){placing.erase=false;placing.pv=null;$('#bannerT').textContent='Voie : glisse le doigt pour la tracer';}
+  else if(type==='train')$('#bannerT').textContent='Pose ton petit train sur une voie';
+  else $('#bannerT').textContent='Placer : '+BT[type].n;
+  $('#banner').hidden=false;$('#frame').hidden=false;updSelbar();}
+function stopPlace(){placing=null;$('#banner').hidden=true;$('#frame').hidden=true;updSelbar();}
+function startRoute(T){closeSheet();routing={id:T.id,st:[]};$('#bannerT').textContent='Tournée '+(T.kind==='main'?'du train principal':'du petit train '+T.n)+' : touche ses arrêts';$('#banner').hidden=false;$('#frame').hidden=false;updSelbar();}
+function stopRoute(){routing=null;$('#banner').hidden=true;$('#frame').hidden=true;updSelbar();}
+function okRoute(){const T=tById(routing.id),L=routing.st.slice();if(!T||L.length<2){toast('Il faut au moins 2 arrêts.');return;}stopRoute();T.route=L;T.mode='auto';T.ri=0;T.pq=null;setGoal(T,{b:L[0]});jlog('trace',tName(T),L.length);snd('build');toast(tName(T,1)+' fait sa tournée.');sel={k:'t',id:T.id};updSelbar();}
+/* Poser un petit train : 3 cases de voie libres d'affilée. */
+function placeTrain(k){
+  if(S.tk[k]==null){toast('Touche une de tes voies.');snd('no');return;}
+  const T0={kind:'small'},chain=[k];let prev=null,cur=k;
+  while(chain.length<3){const n=nbrs(T0,cur).filter(q=>q!==prev&&!chain.includes(q)&&!RES.has(q));if(!n.length)break;prev=cur;cur=n[0];chain.push(cur);}
+  if(chain.length<3||chain.some(q=>RES.has(q))){toast('Il faut 3 cases de voie libres d’affilée.');snd('no');return;}
+  if(!canPay(C_SMALL)){toast(missTxt(C_SMALL)+'.');snd('no');return;}
+  pay(C_SMALL);const T=newTrain(S,'small',chain);S.trains.push(T);for(const q of chain)RES.set(q,T.id);netBuild();stopPlace();sel={k:'t',id:T.id};snd('build');toast(tName(T,1)+' est sur ta voie. Touche « Tracer ».');
+}
+/* Toucher la carte. */
+function toTile(cx,cy){const r=cvs.getBoundingClientRect();return[(cx-r.left-W/2)/ts+camX,(cy-r.top-H/2)/th+camY];}
+function hitB(tx,ty){
+  if(ty<3&&Math.abs(tx-(MC+.5))<1.8)return depot();
+  const C=camp();if(Math.abs(tx-(MC+.5))<2.5&&ty>C.y-.6&&ty<C.y+2.6)return C;
+  const id=BLD.get(key(Math.floor(tx),Math.floor(ty)));return id!=null?BYID.get(id):null;
+}
+function tap(cx,cy){
+  const[tx,ty]=toTile(cx,cy);
+  if(sheetK){closeSheet();updSelbar();return;}
+  if(placing){
+    if(placing.type==='train'){placeTrain(key(Math.floor(tx),Math.floor(ty)));return;}
+    if(placing.type!=='voie'){const bx=Math.round(tx-1),by=Math.round(ty-1);placing.o=spot(placing.type,bx,by);updSelbar();snd('click');}
+    return;
+  }
+  const b=hitB(tx,ty);
+  if(routing){if(b&&b.type!=='camp'&&b.type!=='depot'){const L=routing.st;if(L[L.length-1]!==b.id){L.push(b.id);snd('click');updSelbar();}}else{toast('Touche un bâtiment.');snd('no');}return;}
+  let best=null,bd=.7;for(const c of lastCars){const d=Math.hypot(c.x-tx,(c.y-ty)*1.1);if(d<bd){bd=d;best=c.T;}}
+  const T=selTrain();
+  if(best&&best!==T){sel={k:'t',id:best.id};updSelbar();snd('click');return;}
+  if(T&&T.mode==='man'&&b){orderTo(T,b);return;}
+  if(T&&T.mode==='man'&&!b&&T.kind!=='main'){const k=key(Math.floor(tx),Math.floor(ty));if(S.tk[k]!=null){T.pq=null;setGoal(T,{tile:k});tryGo(T);snd('click');return;}}
+  if(b){sel={k:'b',id:b.id};updSelbar();snd('click');return;}
+  sel=null;updSelbar();
+}
+function orderTo(T,b){
+  if(T.kind==='main'&&b.type!=='depot'&&b.type!=='camp'&&b.type!=='gare'){sel={k:'b',id:b.id};updSelbar();return;}
+  const g={b:b.id};
+  if(T.st!=='move'&&stopsAt(T).includes(b)&&b.type!=='camp'&&b.type!=='depot'){loadHere(T,b);updSelbar();return;}
+  if(T.tgt&&T.tgt.b===b.id){if(outsOf(b).length||b.type==='gare'){T.pq=T.pq&&T.pq.b===b.id?{b:b.id,n:T.pq.n+1}:{b:b.id,n:1};toast('En arrivant : '+T.pq.n+' wagon'+(T.pq.n>1?'s':'')+' à charger.');snd('click');}return;}
+  T.pq=null;setGoal(T,g);jlog('go',tName(T),bName(b));tryGo(T);snd('click');updSelbar();
+}
+function tapWagon(T,i){
+  const w=T.wag[i];if(!w)return;if(T.st==='move'){toast('Arrête d’abord le train.');snd('no');return;}
+  const st=stopsAt(T),opts=[];for(const b of st)for(const it of outsOf(b))if(!opts.includes(it))opts.push(it);
+  const cyc=w.n?opts.filter(x=>x===w.it):opts.slice();
+  if(w.n&&st.some(b=>accepts(b,w.it)))cyc.unshift('<');
+  if(!cyc.length){if(w.n){w.n=0;w.it=null;w.ld=null;toast('Wagon '+(i+1)+' vidé.');snd('drop');return;}toast('Rien à charger ici.');snd('no');return;}
+  const k=w.ld?cyc.indexOf(w.ld)+1:0;w.ld=k<cyc.length?cyc[k]:null;w.lq=w.ld&&w.ld!=='<'?Math.min(10,WCAP-w.n):null;snd('click');
+  toast('Wagon '+(i+1)+' : '+(w.ld==='<'?'on décharge ici.':w.ld?'on charge '+du(w.ld)+'.':'on arrête.'));
+}
+/* =================== journal (léger) =================== */
+function jlog(...a){if(!S)return;if(!S.jl)S.jl=[];S.jl.push([Math.round(S.t),...a]);if(S.jl.length>3000)S.jl.splice(0,500);}
+const jT=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function jText(){return['JOURNAL · La Grande Ligne, prototype 2','Carte n°'+S.seed+' · temps '+jT(S.t)+' · km '+km()+' · trains '+S.trains.length+' · bâtiments '+(S.b.length-2)+' · voies '+Object.keys(S.tk).length,''].concat((S.jl||[]).map(e=>jT(e[0])+' '+e.slice(1).join(' '))).join('\n');}
+
+/* =================== tracé des voies au doigt =================== */
+function trackStroke(st,tx,ty){
+  const k=key(Math.floor(tx),Math.floor(ty));if(st.stop)return;
+  if(st.last==null){st.last=k;if(placing.erase)unTrack(k);else if(S.tk[k]==null){const r=trackOK(k);if(r){toast(r);snd('no');st.stop=1;return;}if(!canPay(C_TRACK)){toast('Il faut 1 bois par case de voie.');snd('no');st.stop=1;return;}pay(C_TRACK);S.tk[k]=0;st.n=(st.n||0)+1;}return;}
+  if(k===st.last)return;
+  let cx=colOf(st.last),cy=rowOf(st.last);const ex=colOf(k),ey=rowOf(k);
+  while(cx!==ex||cy!==ey){const nx=cx!==ex?cx+Math.sign(ex-cx):cx,ny=cx!==ex?cy:cy+Math.sign(ey-cy),a=key(cx,cy),b=key(nx,ny);
+    if(placing.erase)unTrack(b);else{if(!link(a,b)){st.stop=1;return;}st.n=(st.n||0)+1;}
+    cx=nx;cy=ny;}
+  st.last=k;
+}
+/* =================== son =================== */
+let AC=null,muted=false;
+function ensureAudio(){if(AC||muted)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;}}
+function tone(f,d,type,vol,delay){if(!AC||muted)return;try{const o=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime+(delay||0);o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(vol||.05,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+d+.02);}catch(e){}}
+function snd(k){if(!AC||muted)return;
+  if(k==='click')tone(660,.05,'triangle',.03);else if(k==='build'){tone(220,.12,'square',.035);tone(330,.12,'square',.03,.08);}
+  else if(k==='drop')tone(180,.09,'triangle',.04);else if(k==='no')tone(140,.16,'sawtooth',.03);
+  else if(k==='km'){tone(392,.25,'sine',.05);tone(523,.35,'sine',.05,.18);}else if(k==='win'){[392,523,659,784].forEach((f,i)=>tone(f,.35,'sine',.06,i*.16));}}
+/* =================== fenêtres =================== */
+function modal(h){const m=$('#modal');m.innerHTML=`<div class="mcard">${h}</div>`;m.hidden=false;}
+function closeModal(){$('#modal').hidden=true;}
+const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function showIntro(){const sv=load();
+  modal(`<div class="over">PROTOTYPE 2 · LES PETITES USINES</div><h1>La Grande Ligne</h1>
+  <p>Pousse ta voie ferrée jusqu’au <b>km 100</b>.</p>
+  <p style="font-size:15px">Le <b>train principal</b> suit la grande ligne : dépôt, gares, chantier. <b>Sur les côtés</b>, à toi de construire : foreuses sur le minerai, fabricateurs que tu règles, voies tracées au doigt, et <b>petits trains</b> qui font circuler tes matériaux jusqu’à une gare.</p>
+  <p style="font-size:15px">Le chantier pose 1 km avec ${RPK.rails} rails et ${RPK.traverse} traverses.</p>
+  <div class="acts">${sv&&!sv.done?'<button class="btn" data-act="cont">Continuer la partie</button><button class="btn ghost" data-act="new">Nouvelle partie</button>':'<button class="btn" data-act="new">Commencer</button>'}</div>`);}
+function showMenu(){modal(`<div class="over">MENU</div><h1 style="font-size:26px">Pause</h1>
+  <div class="mlabel">VITESSE</div><div class="seg">${[1,2,4].map(v=>`<button class="btn ghost ${S.speed===v?'on':''}" data-act="spd" data-v="${v}">×${v}</button>`).join('')}</div>
+  <p style="font-size:14px;color:var(--soft)">Temps de jeu : ${fmt(S.t)} · carte n°${S.seed}</p>
+  <div class="acts"><button class="btn" data-act="close">Reprendre</button><button class="btn ghost" data-act="jl">Journal de partie (pour Claude)</button><button class="btn ghost" data-act="new">Nouvelle partie</button></div>`);}
+function showJournal(){modal(`<div class="over">BOÎTE NOIRE</div><h1 style="font-size:26px">Journal</h1><textarea id="jlTa" readonly></textarea><div id="jlSt"></div><div class="acts"><button class="btn" data-act="jlcopy">Copier</button><button class="btn ghost" data-act="close">Fermer</button></div>`);$('#jlTa').value=jText();}
+function showEnd(){modal(`<div class="over">LE CHANTIER EST ARRIVÉ</div><h1>Km 100 !</h1><p>En <b>${fmt(S.done)}</b>, avec ${S.trains.length} trains et ${S.b.length-2} bâtiments.</p><div class="acts"><button class="btn" data-act="new">Nouvelle partie</button><button class="btn ghost" data-act="jl">Journal de partie (pour Claude)</button><button class="btn ghost" data-act="close">Regarder</button></div>`);}
+/* =================== sauvegarde =================== */
+function save(){if(!S)return;try{S.RES=[...RES.entries()];localStorage.setItem(SAVE,JSON.stringify(S));}catch(e){}}
+function load(){try{const o=JSON.parse(localStorage.getItem(SAVE));if(o&&o.v===1)return o;}catch(e){}return null;}
+function begin(s){S=s;RES=new Map(S.RES||[]);netBuild();placing=null;routing=null;sel={k:'t',id:mainT().id};view=1;camX=VIEWS[1];camY=depCam();closeSheet();lastHint='';updSelbar();}
+function newGame(seed){begin(fresh(seed));closeModal();save();}
+/* =================== clics =================== */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act],[data-build]');if(!t)return;ensureAudio();
+  if(t.dataset.build){startPlace(t.dataset.build);return;}
+  const a=t.dataset.act,T=t.dataset.id?tById(+t.dataset.id):null;
+  if(a==='pok'){const o=placing&&placing.o&&spot(placing.type,placing.o.bx,placing.o.by);if(!o||!o.ok){if(placing)placing.o=o;snd('no');updSelbar();return;}const b=build(o);stopPlace();sel={k:'b',id:b.id};updSelbar();toast(BT[b.type].n+' construite.'+(b.type==='fab'?' Choisis ce qu’il fabrique.':''));}
+  else if(a==='pdone')stopPlace();
+  else if(a==='erase'){placing.erase=!placing.erase;updSelbar();}
+  else if(a==='buys'){if(!canPay(C_SMALL)){toast(missTxt(C_SMALL)+'.');snd('no');return;}startPlace('train');}
+  else if(a==='wagon'){if(T){if(T.wag.length>=(T.kind==='main'?6:4)){toast('Pas plus de wagons pour ce train.');return;}if(!canPay(C_WAGON)){toast(missTxt(C_WAGON)+'.');snd('no');return;}if(T.st!=='park'){toast('Arrête d’abord le train.');return;}
+    if(T.kind==='main'){if(!T.trail.some(k=>rowOf(k)<=2)){toast('Le wagon s’attache au dépôt : fais-y passer le train principal.');return;}pay(C_WAGON);T.wag.push({it:null,n:0});const top=Math.min(...T.trail.map(rowOf));T.trail.push(key(MC,top-1));}
+    else{const tail=T.trail[T.trail.length-1],n=nbrs(T,tail).find(q=>!RES.has(q)&&!T.trail.includes(q));if(!n){toast('Il faut une case de voie libre derrière le train.');return;}pay(C_WAGON);T.wag.push({it:null,n:0});T.trail.push(n);RES.set(n,T.id);}
+    snd('build');updSheet();}}
+  else if(a==='see'){if(T){closeSheet();sel={k:'t',id:T.id};const c=lastCars.find(c=>c.T===T&&c.k===0);if(c){camY=clamp(c.y,minCam(),maxCam());const v=c.x<MC-1?0:c.x>MC+2?2:1;setView(v);}updSelbar();}}
+  else if(a==='trace'){if(T)startRoute(T);}
+  else if(a==='rok')okRoute();
+  else if(a==='rback'){if(routing){routing.st.pop();updSelbar();}}
+  else if(a==='drive'){if(T){T.mode='man';T.route=[];T.tgt=null;if(T.st==='wait')T.st='park';toast('Tu reprends '+tName(T)+'.');updSelbar();}}
+  else if(a==='unl'){if(T){T.noUnl=T.noUnl?0:1;toast(T.noUnl?'Déchargement à la main : touche un wagon pour le vider ici.':'Déchargement automatique.');updSelbar();}}
+  else if(a==='wag'){if(T)tapWagon(T,+t.dataset.i);updSelbar();}
+  else if(a==='rec'){const b=sel&&BYID.get(sel.id);if(b){b.rec=t.dataset.r;b.prog=0;jlog('recette',b.rec);snd('click');updSelbar();}}
+  else if(a==='demo'){const b=sel&&BYID.get(sel.id);if(b)demolish(b);sel=null;updSelbar();}
+  else if(a==='cont'){begin(load());closeModal();}
+  else if(a==='new')newGame(1+Math.floor(Math.random()*99999));
+  else if(a==='close')closeModal();
+  else if(a==='spd'){S.speed=+t.dataset.v;showMenu();}
+  else if(a==='jl')showJournal();
+  else if(a==='jlcopy'){const ta=$('#jlTa');ta.select();let ok=false;try{ok=document.execCommand('copy');}catch(_){}if(!ok&&navigator.clipboard)navigator.clipboard.writeText(ta.value).then(()=>$('#jlSt').textContent='Copié !');else $('#jlSt').textContent=ok?'Copié !':'Sélectionne le texte et copie-le.';}
+});
+$('#bBatir').onclick=()=>{ensureAudio();if(sheetK==='batir')closeSheet();else openSheet('batir');updSelbar();};
+$('#bTrains').onclick=()=>{ensureAudio();if(sheetK==='trains')closeSheet();else openSheet('trains');updSelbar();};
+$('#bGo').onclick=()=>{ensureAudio();closeSheet();const C=camp(),near=Math.abs(camY-(C.y+1))<H/th*.35;goTo(near?depCam():C.y+1);};
+$('#bLeft').onclick=()=>setView(Math.max(0,view-1));
+$('#bRight').onclick=()=>setView(Math.min(2,view+1));
+$('#gear').onclick=()=>{ensureAudio();showMenu();};
+$('#sheetX').onclick=()=>{closeSheet();updSelbar();};
+$('#bannerX').onclick=()=>{if(routing)stopRoute();else stopPlace();};
+$('#bFull').onclick=()=>{const d=document,e=d.documentElement;if(d.fullscreenElement){d.exitFullscreen();return;}const f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f){toast('Le plein écran est bloqué ici. Ouvre le jeu dans Chrome.');return;}try{const r=f.call(e);if(r&&r.catch)r.catch(()=>toast('Le plein écran est bloqué ici. Ouvre le jeu dans Chrome.'));}catch(_){}};
+document.addEventListener('fullscreenchange',()=>setTimeout(resize,60));
+let goAnim=null,xAnim=null;function goTo(y){goAnim={from:camY,to:clamp(y,minCam(),maxCam()),t:0};vel=0;}
+function setView(v){if(v!==1&&S)S.f.side=1;view=v;xAnim={from:camX,to:VIEWS[v],t:0};snd('click');updHUD();}
+/* =================== doigt ===================
+   Glisser verticalement : défiler. Glisser franchement à gauche/droite : changer de côté.
+   En pose de voie : glisser à partir d'une case constructible trace la voie. */
+let ptr=null;
+cvs.addEventListener('pointerdown',e=>{
+  ensureAudio();try{cvs.setPointerCapture(e.pointerId);}catch(_){}
+  ptr={id:e.pointerId,x0:e.clientX,y0:e.clientY,y:e.clientY,moved:false,t:performance.now(),mode:null};vel=0;goAnim=null;
+  if(placing&&placing.type==='voie'){const[tx,ty]=toTile(e.clientX,e.clientY);if(Math.floor(tx)!==MC){ptr.tr={};trackStroke(ptr.tr,tx,ty);}}
+});
+cvs.addEventListener('pointermove',e=>{
+  if(!ptr||e.pointerId!==ptr.id)return;
+  const dx=e.clientX-ptr.x0,dy0=e.clientY-ptr.y0;
+  if(!ptr.moved&&Math.hypot(dx,dy0)>9)ptr.moved=true;
+  if(ptr.tr){const[tx,ty]=toTile(e.clientX,e.clientY);trackStroke(ptr.tr,tx,ty);return;}
+  if(!ptr.mode&&ptr.moved)ptr.mode=Math.abs(dx)>Math.abs(dy0)*1.3?'x':'y';
+  if(ptr.mode==='y'){const dy=e.clientY-ptr.y,now=performance.now(),dt=Math.max(.008,(now-ptr.t)/1000);camY-=dy/th;vel=vel*.6+(-dy/th/dt)*.4;clampCam();ptr.t=now;}
+  ptr.y=e.clientY;
+});
+function endPtr(e){if(!ptr||e.pointerId!==ptr.id)return;
+  if(ptr.tr){if(ptr.tr.n){snd('build');jlog('voie',ptr.tr.n);}ptr=null;updSelbar();return;}
+  if(ptr.mode==='x'){const dx=e.clientX-ptr.x0;if(Math.abs(dx)>40)setView(clamp(view+(dx>0?-1:1),0,2));ptr=null;return;}
+  if(!ptr.moved)tap(e.clientX,e.clientY);else if(performance.now()-ptr.t>90)vel=0;ptr=null;}
+cvs.addEventListener('pointerup',endPtr);cvs.addEventListener('pointercancel',()=>{ptr=null;});
+cvs.addEventListener('wheel',e=>{e.preventDefault();camY+=e.deltaY/th*.6;clampCam();},{passive:false});
+$('#sheet').addEventListener('pointerdown',e=>e.stopPropagation());
+/* =================== boucle =================== */
+function update(dt){if(!S||S.done)return;S.t+=dt;tickB(dt);tickCamp(dt);for(const T of S.trains)tickTrain(T,dt);}
+let last=performance.now(),saveT=0,uiT=0;
+function frame(now){
+  const real=Math.min(.1,(now-last)/1000);last=now;perfT+=real;
+  if(S&&$('#modal').hidden&&!document.hidden){let t=real*S.speed;while(t>1e-6){const d=Math.min(.1,t);update(d);t-=d;}for(let i=FX.length-1;i>=0;i--){FX[i].age+=real;if(FX[i].age>=FX[i].life)FX.splice(i,1);}}
+  if(goAnim){goAnim.t+=real/.45;camY=goAnim.from+(goAnim.to-goAnim.from)*sstep(goAnim.t);if(goAnim.t>=1)goAnim=null;}
+  else if(!ptr&&Math.abs(vel)>.05){camY+=vel*real;vel*=Math.pow(.03,real);if(S)clampCam();}
+  if(xAnim){xAnim.t+=real/.35;camX=xAnim.from+(xAnim.to-xAnim.from)*sstep(xAnim.t);if(xAnim.t>=1)xAnim=null;}
+  if(S){render();uiT-=real;if(uiT<=0){uiT=.2;updHUD();}saveT+=real;if(saveT>4){saveT=0;save();}}
+  requestAnimationFrame(frame);
+}
+window.addEventListener('resize',resize);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
+resize();begin(fresh(SEED0));showIntro();requestAnimationFrame(frame);
+/* =================== accès pour les tests =================== */
+window.__g={get S(){return S;},get RES(){return RES;},update,fresh,begin,netBuild,spot,build,demolish,link,unTrack,nbrs,plan,setGoal,tryGo,stopsAt,placeTrain,startPlace,stopPlace,startRoute,okRoute,tap,toTile,orderTo,loadHere,tapWagon,hintText,updHUD,mainT,camp,depot,km,zoneOre,jText,setView,
+  get routing(){return routing;},get placing(){return placing;},get sel(){return sel;},set sel(v){sel=v;updSelbar();},X,Y,get ts(){return ts;},get th(){return th;},setCam:y=>{camY=y;clampCam();},get camX(){return camX;},get view(){return view;}};
+})();
+</script>
+</body>
+</html>

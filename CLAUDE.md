@@ -268,6 +268,33 @@ Diagnostic : à la main, dans un bloc compact, un seul train fait tout. Automati
 - **Plus tard** : alimentation et ramassage à la main, recherche avec « fioles », voies totalement libres.
 - Option plus légère, si la 1.4 fait peur : seulement espacer les gisements et rendre le stock du dépôt aux wagons. Moins risqué, mais ne règle pas « automatiser ne sert à rien ».
 
+## Prototype 2 : « les petites usines » (`grandeligne/prototype2.html`, branche `grande-ligne`)
+Artifact : https://claude.ai/artifact/T5qFLqsRjgHy8hAnRtq33W (slug d33a504d-67f2-4881-a9f7-7f0f3780c949). Le prototype 1 reste à son lien, en 1.4.
+
+**La vision de Mehmet, enfin claire** (après la 1.4 refusée et une tentative de convoyeurs arrêtée) :
+- À la verticale, la grande ligne et le **train principal**, qui fait les allers-retours dépôt ↔ gares ↔ chantier.
+- Sur les côtés, ses **petites usines** à lui : des **foreuses** posées sur le minerai (réparti par cases, comme dans Factorio), avec une **zone d'extraction visible** à la pose ; des **fabricateurs qu'il règle** sur une recette ; des **voies secondaires** qu'il trace librement, horizontales comprises.
+- Les **petits trains sont les convoyeurs** : ils font circuler les matériaux d'un bâtiment à l'autre, puis jusqu'à une gare au bord de la grande ligne.
+- Rien n'est donné directement au train : le but est de **ralentir le jeu**.
+- Caméra : on reste en vertical. Un glissement à gauche ou à droite fait passer sur un côté, et la grande ligne reste visible au bord.
+- Il ne veut ni convoyeurs, ni bâtiments qui se passent les marchandises tout seuls, ni usines toutes faites.
+
+**Choix faits en le codant :**
+- Carte de 33 colonnes, grande ligne en colonne 16. Trois vues (`VIEWS`) : gauche, ligne, droite. Glisser franchement à l'horizontale (ou les boutons Gauche / Droite) change de vue.
+- Minerai par case (`S.ore[case]={k,a}`) : minerai de fer, charbon, forêt. Au départ, fer et charbon à gauche, forêts des deux côtés, fer à droite.
+- Voies secondaires : `S.tk[case]` = masque des liaisons (1 haut, 2 droite, 4 bas, 8 gauche). On les trace au doigt, en 4 directions ; les croisements et embranchements se font tout seuls. 1 bois la case. Gomme pour retirer.
+- **Les petits trains ne vont jamais sur la grande ligne**, et le train principal ne quitte jamais la grande ligne. Le passage se fait par la **gare** (2×2, collée à la grande ligne). Conséquence : chaque côté a son propre réseau, et le moteur du train principal reste simple (une seule colonne).
+- Trains = file de cases. Chemin le plus court (parcours en largeur) depuis la tête ou la queue (le train repart dans les deux sens à l'arrêt), réservé d'un coup ; chaque case est libérée quand la queue la quitte. Pas encore d'esquive : deux trains face à face sur une voie unique restent bloqués.
+- Bâtiments : foreuse (minerai/charbon sous une zone 4×4), scierie (forêt, la 1re offerte), fabricateur (recettes Fer = minerai + charbon ; Traverses = 2 bois ; Rails = 1 fer → 2 rails), gare (stock de tout, 40 par sorte). Tout est disponible dès le début, sans recherche (demande de Mehmet).
+- Le chantier pose 1 km toutes les 3 s avec **2 rails + 2 traverses**. Les constructions se paient au **dépôt**, que le train principal remplit (il y décharge tout sauf rails et traverses).
+- Un petit train charge ce que produisent ses arrêts (si un autre arrêt de sa tournée en veut) et décharge où on en veut. « Tracer » dès le début ; coche « Déch. auto / ✋ » par train.
+- Le train principal ne décharge jamais tout seul dans une gare (il y vient pour charger). À la gare, chaque toucher charge d'abord une marchandise qu'il n'a pas encore.
+- Interface reprise de la 1.4 : menus sur les côtés, panneau du train, conseils transparents, journal léger.
+
+**Tests (Playwright, iPhone 13)** : gestes réels (glisser pour changer de côté, poser une foreuse avec sa zone, tracer une voie au doigt, poser un petit train, tracer sa tournée) ; une usine complète (2 foreuses → fabricateur « Fer » → gare) tourne seule ; train principal gare → chantier, le chantier avance ; sauvegarde et rechargement. Aucune erreur.
+
+**Pas encore fait / à voir avec Mehmet** : équilibre (rien de réglé), esquive entre petits trains, énergie, acier et ponts, journal complet, et les sources séparées (`patch/p2-*.js` dans le scratchpad, assemblées en un seul fichier).
+
 ## Ce qu'on garde de Mégasonique (megasonique/index.html, branche `megasonique`)
 Le code peut être repris, c'est un seul fichier HTML5 canvas en JS pur :
 - **Réseau :** rails = arêtes entre cases (`ek(a,b)`), adjacence `ADJ`. Les cases d'un bâtiment sont reliées entre elles, donc les trains traversent les bâtiments.
