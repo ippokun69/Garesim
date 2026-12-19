@@ -603,7 +603,7 @@ function drawCamp(b){
   const y=b.y,lay=b.lay&&!S.done;
   for(const[tx,ty]of[[MC-1.3,y+.35],[MC-.6,y+1.3],[MC+1.7,y+.6],[MC+2.5,y+1.45]]){const px=X(tx),py=Y(ty);ctx.fillStyle='#EADBC0';ctx.strokeStyle='#8A6A45';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(px-ts*.32,py);ctx.lineTo(px,Y(ty,.75));ctx.lineTo(px+ts*.32,py);ctx.closePath();ctx.fill();ctx.stroke();}
   for(let i=0;i<3;i++){const ph=(perfT*.35+i*.33)%1,u=lay?(ph<.5?ph*2:(1-ph)*2):.3,wy=y+1.6+(S.R+.5-y-1.6)*u;ctx.fillStyle='#2A1D14';ctx.beginPath();ctx.arc(X(MC+.5+(i-1)*.45),Y(wy,.3),ts*.1,0,7);ctx.fill();}
-  const r=b.buf.rails||0,t=b.buf.traverse||0;pill(X(MC+3.2),Y(y-.3,.6),r+' rails · '+t+' trav.',(r<RPK.rails||t<RPK.traverse)&&!lay?'#B5532A':'#2A1D14','#F4E4BC');
+  const r=b.buf.rails||0,t=b.buf.traverse||0;pill(X(MC+3.2),Y(y-.3,.6),(!lay&&t>=RPK.traverse&&r<RPK.rails?'⚠ ':'')+r+' rails · '+(!lay&&r>=RPK.rails&&t<RPK.traverse?'⚠ ':'')+t+' trav.',(r<RPK.rails||t<RPK.traverse)&&!lay?'#B5532A':'#2A1D14','#F4E4BC');
 }
 /* Position d'une voiture : entre sa case et la case vers laquelle elle avance. */
 const ctr=k=>[colOf(k)+.5,rowOf(k)+.5];
@@ -685,6 +685,10 @@ function hintText(){
   if(!S||S.done)return'';
   const has=t=>S.b.some(b=>b.type===t),M=mainT(),small=S.trains.filter(T=>T.kind!=='main');
   if(have('bois')<6&&!S.b.some(b=>b.type==='scierie'&&!b.st2))return'Plus assez de bois ? Reste appuyé sur une forêt : tu coupes du bois à la main, il va dans ton inventaire. Ça marche aussi sur le charbon et le minerai de fer (lent).';
+  /* Chantier arrêté parce qu'il a l'un mais pas l'autre : le dire tout de suite, avec la solution. */
+  {const C=camp(),r=C.buf.rails||0,t=C.buf.traverse||0;
+   if(r>=RPK.rails&&t<RPK.traverse)return'Le chantier est à l’arrêt : il a des rails mais pas de traverses (2 traverses par km). Fabrique des traverses (Artisanat : 2 bois chacune) ou règle un fabricateur sur « Traverses », mets-les dans le train principal (touche-le → « Ouvrir »), puis envoie-le au chantier.';
+   if(t>=RPK.traverse&&r<RPK.rails)return'Le chantier est à l’arrêt : il a des traverses mais pas de rails (2 rails par km). Fabrique des rails (Artisanat : 1 fer → 2 rails) ou règle un fabricateur sur « Rails », mets-les dans le train principal (touche-le → « Ouvrir »), puis envoie-le au chantier.';}
   if(!S.f.side&&view===1)return'Glisse l’écran vers la gauche ou la droite (ou touche les onglets ‹ › sur les bords) : tes usines se construisent sur les côtés. La barre à droite montre toute la ligne : touche-la pour t’y déplacer.';
   if(!S.b.some(b=>b.type==='foreuse'&&zoneOre(b).minerai))return'Fabrique une foreuse (glisse la barre du bas vers le haut → Artisanat), puis touche-la dans ta barre de raccourcis pour la poser sur les cailloux rouille (minerai de fer). Sa zone d’extraction s’affiche.';
   if(!S.b.some(b=>b.type==='foreuse'&&zoneOre(b).charbon))return'Pose une 2ᵉ foreuse sur les cailloux noirs (charbon).';
