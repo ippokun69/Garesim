@@ -482,7 +482,7 @@ function arrive(T){
 }
 function nextStop(T){if(!T.route.length)return;T.ri=(T.ri+1)%T.route.length;setGoal(T,{b:T.route[T.ri]});}
 function tickTrain(T,dt){
-  if(T.st==='move'){T.ls=0;if(T.wag.some(w=>w.ld||w.src))for(const w of T.wag){w.ld=null;w.lq=null;w.src=null;}moveT(T,dt);return;}
+  if(T.st==='move'){if(T.wag.some(w=>w.ld||w.src))for(const w of T.wag){w.ld=null;w.lq=null;w.src=null;}moveT(T,dt);return;}
   exchange(T,dt);
   if(T.st==='wait'){T.wt+=dt;T.retry-=dt;if(T.retry<=0){T.retry=.5;tryGo(T);}return;}
   if(T.st==='park'&&T.mode==='auto'&&T.route.length){T.dwell+=dt;if(T.idleX>.9||T.dwell>45)nextStop(T);}
@@ -498,9 +498,8 @@ function xferStep(T,st){
   if(T.mode==='auto')for(const b of st){const src=b.type==='quai'||b.type==='depot';if(T.kind==='main'?!src:src)continue;const outs=outsOf(b);for(const it of outs){if(!(T.kind==='main'?mainWants(T,it):routeWants(T,it)))continue;
     /* Train principal : un wagon vide va d'abord à une marchandise voulue qu'il ne porte pas encore (rails ET traverses). */
     const carries=i=>T.wag.some(x=>x.it===i&&x.n>0),other=T.kind==='main'&&carries(it)&&outs.some(o=>o!==it&&mainWants(T,o)&&!carries(o));
-    if((T.ls||0)>=WCAP)return false; /* en tournée : un wagon au plus chargé par arrêt */
     const fit=w=>!w.ded||w.ded===it;
-    const w=T.wag.find(w=>w.ded===it&&w.n<WCAP&&(!w.n||w.it===it))||T.wag.find(w=>fit(w)&&w.it===it&&w.n>0&&w.n<WCAP)||(other?null:T.wag.find(w=>fit(w)&&!w.n));if(!w)continue;takeOut(b,it);w.it=it;w.n++;w.src=b.id;T.ls=(T.ls||0)+1;return true;}}
+    const w=T.wag.find(w=>w.ded===it&&w.n<WCAP&&(!w.n||w.it===it))||T.wag.find(w=>fit(w)&&w.it===it&&w.n>0&&w.n<WCAP)||(other?null:T.wag.find(w=>fit(w)&&!w.n));if(!w)continue;takeOut(b,it);w.it=it;w.n++;w.src=b.id;return true;}}
   return false;
 }
 function exchange(T,dt){
