@@ -1109,11 +1109,13 @@ cvs.addEventListener('pointerdown',e=>{
 });
 /* Le wagon sous le doigt (la locomotive, k=0, n'a rien à vider). */
 function carAt(tx,ty){let best=null,bd=.6;for(const c of lastCars){if(c.k<1)continue;const d=Math.hypot(c.x-tx,(c.y-ty)*1.1);if(d<bd){bd=d;best=c;}}return best;}
+/* Ramasser en balayant : 10 objets au plus par bâtiment ou wagon et par geste (à la main, toujours plus lent qu'un train). */
+const SWEEPMAX=10;
 function sweepAt(P,cx,cy){const[tx,ty]=toTile(cx,cy),c=carAt(tx,ty);let got=0,fx,fy;
   if(c){const w=c.T.wag[c.k-1],id='w'+c.T.id+':'+c.k;if(!w||P.sweep.seen.has(id))return;P.sweep.seen.add(id);
-    if(w.it&&w.n>=1){const a=invAdd(w.it,Math.floor(w.n));if(a>0){P.sweep.got[w.it]=(P.sweep.got[w.it]||0)+a;w.n-=a;got=a;if(w.n<=0){w.n=0;w.it=null;}}}fx=c.x;fy=c.y-.3;}
+    if(w.it&&w.n>=1){const a=invAdd(w.it,Math.min(SWEEPMAX,Math.floor(w.n)));if(a>0){P.sweep.got[w.it]=(P.sweep.got[w.it]||0)+a;w.n-=a;got=a;if(w.n<=0){w.n=0;w.it=null;}}}fx=c.x;fy=c.y-.3;}
   else{const b=hitB(tx,ty);if(!b||b.type==='camp'||b.type==='depot'||b.type==='ville'||P.sweep.seen.has(b.id))return;P.sweep.seen.add(b.id);
-    for(const it of Object.keys(b.buf)){const n=Math.floor(b.buf[it]||0);if(n<1)continue;const a=invAdd(it,n);if(a>0){b.buf[it]-=a;P.sweep.got[it]=(P.sweep.got[it]||0)+a;got+=a;}}fx=b.x+(b.w||2)/2;fy=b.y+.3;}
+    for(const it of Object.keys(b.buf)){const n=Math.min(Math.floor(b.buf[it]||0),SWEEPMAX-got);if(n<1)continue;const a=invAdd(it,n);if(a>0){b.buf[it]-=a;P.sweep.got[it]=(P.sweep.got[it]||0)+a;got+=a;}}fx=b.x+(b.w||2)/2;fy=b.y+.3;}
   if(got){snd('drop');floatText(fx,fy,'+'+got);updHUD();updSelbar();}else snd('click');}
 cvs.addEventListener('pointermove',e=>{
   if(fingers.has(e.pointerId))fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
