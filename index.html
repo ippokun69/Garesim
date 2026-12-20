@@ -186,7 +186,7 @@ let RPK={rails:2,traverse:2},LAY=3,WCAP=10;const CAMPCAP=60,GCAP=60,INCAP=20,OUT
 const rpkAt=k=>{const n=Math.ceil(2*Math.pow(1.2,k/10)-1e-9);return{rails:n,traverse:n};};
 /* Économie : la ville achète par contrats, de plus en plus gros (×1,35). Les dollars paient la recherche. */
 const PRICE={bois:2,charbon:2,minerai:2,fer:5,traverse:5,rails:4,acier:16,poutre:40,engrenage:6,plan_r:10,plan_v:20};
-const CITEMS=['bois','traverse','fer','rails','charbon','traverse','rails','fer'];
+const CITEMS=['bois','traverse','fer','rails','charbon','engrenage','traverse','rails','acier','fer','poutre','rails'];
 function newContract(l){const it=CITEMS[l%CITEMS.length],n=Math.round(10*Math.pow(1.35,l));return{it,n,got:0,pay:Math.round(n*PRICE[it]*(1+l*.05)),lvl:l};}
 /* Recherches : chaque niveau coûte ×2,2 et dure plus longtemps. */
 const RS={
@@ -199,6 +199,8 @@ const RS={
   quaicap:{n:'Grands quais',d:'+30 places par quai',ic:'quai',base:35},
   acier:{n:'Acier',d:'débloque le Four 2 (rang jaune) et l’acier',ic:'acier',base:60,max:1,need:'mecanique',pk:['plan_r','plan_v']},
   charpente:{n:'Charpente',d:'le fabricateur assemble des poutres (acier + bois) pour les ponts',ic:'poutre',base:90,max:1,need:'acier',pk:['plan_r','plan_v']},
+  foreuse2:{n:'Foreuse 2',d:'débloque la Foreuse 2 (rang jaune), deux fois plus rapide',ic:'foreuse2',base:50,max:1,need:'mecanique',pk:['plan_r','plan_v']},
+  fab2:{n:'Fabricateur 2',d:'débloque le Fabricateur 2 (rang jaune), 1,6 fois plus rapide',ic:'fab2',base:80,max:1,need:'acier',pk:['plan_r','plan_v']},
   dedie:{n:'Wagons dédiés',d:'en tournée, toucher un wagon lui réserve une marchandise',ic:'wagon',base:80,max:1,need:'mecanique',pk:['plan_r','plan_v']},
 };
 const rsMax=id=>RS[id].max||99,quaiCap=()=>60+30*rsLv('quaicap'),quaiTypes=()=>2+rsLv('quaitype');
@@ -231,7 +233,7 @@ const du=it=>({bois:'du bois',minerai:'du minerai',charbon:'du charbon',fer:'du 
 /* Recettes des fabricateurs. */
 /* Machines à recettes : le four fond (fer), le fabricateur assemble (traverses, rails). */
 /* Rang d'un objet (couleur comme dans Factorio) : 2 = jaune. */
-const TIER={four2:2};
+const TIER={four2:2,foreuse2:2,fab2:2};
 const isMach=b=>!!(BT[b.type]&&BT[b.type].recs);
 const RECIPES={
   fer:{n:'Fer',in:{minerai:1,charbon:1},out:{fer:1},t:2.5},
@@ -245,17 +247,19 @@ const RECIPES={
 };
 const BT={
   foreuse:{cat:'Extraction',n:'Foreuse',cost:{bois:8,fer:4},zone:1,ore:['minerai','charbon'],rate:.45,d:'extrait le minerai sous sa zone'},
+  foreuse2:{cat:'Extraction',n:'Foreuse 2',cost:{},zone:1,ore:['minerai','charbon'],rate:.45,spd:2,tier:2,d:'extrait deux fois plus vite'},
   scierie:{cat:'Extraction',n:'Scierie',cost:{bois:6},zone:1,ore:['bois'],rate:.5,d:'coupe les arbres sous sa zone'},
   four2:{cat:'Fabrication',n:'Four 2',cost:{},recs:['fer','acier'],tier:2,spd:1.5,d:'fond le fer plus vite, et l’acier'},
   four:{cat:'Fabrication',n:'Four',cost:{bois:8},recs:['fer'],d:'fond le minerai avec du charbon'},
   fab:{cat:'Fabrication',n:'Fabricateur',cost:{bois:10,fer:6},recs:['traverse','rails','engrenage','plan_r','plan_v','poutre'],d:'assemble : tu choisis ce qu’il fabrique'},
+  fab2:{cat:'Fabrication',n:'Fabricateur 2',cost:{},recs:['traverse','rails','engrenage','plan_r','plan_v','poutre'],spd:1.6,tier:2,d:'assemble 1,6 fois plus vite'},
   bureau:{cat:'Recherche',n:'Bureau d’études',cost:{},d:'consomme les plans pour faire avancer la recherche'},
   quai:{cat:'Logistique',n:'Quai',cost:{bois:6},w:1,h:3,d:'le long de la grande ligne : petits trains ↔ train principal'},
 };
 const C_TRACK={rails:1};
 /* Inventaire : 30 cases, piles de 50 (10 pour un bâtiment). Séparé du dépôt.
    Les bâtiments sont des objets : on les fabrique dans l'inventaire, puis on les pose. */
-const BITEMS=['foreuse','scierie','four','four2','fab','bureau','quai','ptrain','wagon'],INVN=30;
+const BITEMS=['foreuse','foreuse2','scierie','four','four2','fab','fab2','bureau','quai','ptrain','wagon'],INVN=30;
 const STACK=it=>BITEMS.includes(it)?10:50;
 const HCRAFT={
   traverse:{n:'Traverses',in:{bois:2},out:{traverse:1},t:8},
@@ -267,12 +271,14 @@ const HCRAFT={
   fab:{n:'Fabricateur',in:{bois:10,fer:6},out:{fab:1},t:6},
   quai:{n:'Quai',in:{bois:6},out:{quai:1},t:3},
   bureau:{n:'Bureau d’études',in:{bois:12,fer:6},out:{bureau:1},t:6},
+  foreuse2:{n:'Foreuse 2',in:{foreuse:1,engrenage:6,fer:8},out:{foreuse2:1},t:10,need:'foreuse2'},
+  fab2:{n:'Fabricateur 2',in:{fab:1,engrenage:6,acier:4},out:{fab2:1},t:12,need:'fab2'},
   engrenage:{n:'Engrenage',in:{fer:2},out:{engrenage:1},t:6},
   plan_r:{n:'Plan rouge',in:{engrenage:1,bois:1},out:{plan_r:1},t:8},
   ptrain:{n:'Motrice',in:{fer:12,bois:8},out:{ptrain:1},t:8},
   wagon:{n:'Wagon',in:{fer:4,bois:2},out:{wagon:1},t:4},
 };
-Object.assign(INAME,{foreuse:'foreuse',scierie:'scierie',four:'four',four2:'four 2',bureau:'bureau d’études',fab:'fabricateur',quai:'quai',ptrain:'motrice',wagon:'wagon'});
+Object.assign(INAME,{foreuse:'foreuse',scierie:'scierie',four:'four',four2:'four 2',foreuse2:'foreuse 2',fab2:'fabricateur 2',bureau:'bureau d’études',fab:'fabricateur',quai:'quai',ptrain:'motrice',wagon:'wagon'});
 
 /* =================== carte ===================
    Minerai par case, comme des gisements : chaque case a une sorte et une quantité. */
@@ -382,13 +388,13 @@ function demolish(b){
   /* Le bâtiment revient dans l'inventaire, avec son contenu (le surplus va au dépôt). */
   invGive(b.type,1);for(const[it,n]of Object.entries(b.buf||{}))if(n>=1)invGive(it,Math.floor(n));
   for(const T of S.trains){T.route=T.route.filter(id=>id!==b.id);if(T.route.length<2&&T.mode==='auto'){T.mode='man';T.route=[];}if(T.tgt&&T.tgt.b===b.id){T.tgt=null;}}
-  netBuild();snd('build');toast(BT[b.type].n+(b.type==='fab'||b.type==='quai'||b.type==='four'||b.type==='four2'||b.type==='bureau'?' démonté : il':' démontée : elle')+' revient dans ton inventaire.');
+  netBuild();snd('build');toast(BT[b.type].n+(['fab','fab2','quai','four','four2','bureau'].includes(b.type)?' démonté : il':' démontée : elle')+' revient dans ton inventaire.');
 }
 /* Alimentation (phase « charbon » de Factorio) : foreuses, scieries, fours et fabricateurs brûlent du charbon.
    1 charbon pour 8 s de travail ; sans charbon, ils tournent quand même, mais à 30 % (jamais de blocage total). */
 const FUELCAP=10,BURN=8,isFuelB=b=>!!BT[b.type]&&b.type!=='quai'&&b.type!=='bureau';
 function fuelF(b,dt){if(b.fuel>0){b.fuel=Math.max(0,b.fuel-dt/BURN);return 1;}
-  if(b.type==='foreuse'&&(b.buf.charbon||0)>=1){b.buf.charbon--;b.fuel=1;return 1;} /* une foreuse sur du charbon s'alimente elle-même */
+  if((b.type==='foreuse'||b.type==='foreuse2')&&(b.buf.charbon||0)>=1){b.buf.charbon--;b.fuel=1;return 1;} /* une foreuse sur du charbon s'alimente elle-même */
   return .3;}
 /* Statistiques (comme l'écran de production de Factorio) : produit et consommé, par tranches de 10 s sur la dernière minute. */
 function stat(kind,it,n){if(!S.st)S.st={b:[],cur:{t:0,p:{},c:{}}};const c=S.st.cur[kind];c[it]=(c[it]||0)+n;}
@@ -402,7 +408,7 @@ function tickB(dt){
       const z=zoneTiles(b).filter(k=>{const o=S.ore[k];return o&&o.a>0&&t.ore.includes(o.k);});
       if(!z.length){b.st2='vide';continue;}
       const tot=ITEMS.reduce((a,i)=>a+(b.buf[i]||0),0);if(tot>=OUTCAP){b.st2='plein';continue;}
-      b.st2='';b.nf=0;const ff=fuelF(b,dt);b.nf=ff<1;b.prog+=dt*t.rate*mulX()*ff;
+      b.st2='';b.nf=0;const ff=fuelF(b,dt);b.nf=ff<1;b.prog+=dt*t.rate*mulX()*ff*(t.spd||1);
       while(b.prog>=1){b.prog-=1;const k=z[(b.zi++)%z.length],o=S.ore[k];b.buf[o.k]=(b.buf[o.k]||0)+1;stat('p',o.k,1);if(o.k!=='bois'){o.a--;if(o.a<=0)delete S.ore[k];}}
     }else if(isMach(b)){
       const R=RECIPES[b.rec];if(!R){b.st2='à régler';continue;}
@@ -666,7 +672,7 @@ function drawMainLine(top,bot){
     ctx.strokeStyle='rgba(220,220,220,.5)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+s*ts*.22-1,Y(y0));ctx.lineTo(x+s*ts*.22-1,Y(y1));ctx.stroke();}
   if(S.R<bot){ctx.strokeStyle='rgba(122,82,51,.35)';ctx.setLineDash([4,6]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,Y(S.R+1));ctx.lineTo(x,Y(Math.min(ROWS,bot)));ctx.stroke();ctx.setLineDash([]);}
 }
-function bColor(t){return{quai:['#9a7448','#6b4a2e'],foreuse:['#5E5650','#3F3A36'],scierie:['#9A6A44','#6E4A2F'],fab:['#4E5D6A','#33404B'],bureau:['#a0784c','#6e4a2f'],four2:['#9a5234','#6a321c'],four:['#9a5234','#6a321c'],quai:['#8a6a45','#5e4630']}[t]||['#888','#555'];}
+function bColor(t){return{quai:['#9a7448','#6b4a2e'],foreuse:['#5E5650','#3F3A36'],scierie:['#9A6A44','#6E4A2F'],fab:['#4E5D6A','#33404B'],fab2:['#4E5D6A','#33404B'],foreuse2:['#5E5650','#3F3A36'],bureau:['#a0784c','#6e4a2f'],four2:['#9a5234','#6a321c'],four:['#9a5234','#6a321c'],quai:['#8a6a45','#5e4630']}[t]||['#888','#555'];}
 function drawBuilding(b){BFIT=(b.type==='depot'?.8:b.type==='quai'?.25:.55)*ts*ZF;ctx.save();ctx.translate(0,BFIT);try{drawBuilding0(b);}finally{ctx.restore();BFIT=0;}}
 function drawBuilding0(b){
   const{x,y}=b;
@@ -675,7 +681,8 @@ function drawBuilding0(b){
     box(x+.08,y+.05,.84,b.h-.1,.25,'#a88152','#6b4a2e');ctx.strokeStyle='rgba(70,45,20,.45)';ctx.lineWidth=1;for(let i=1;i<b.h*3;i++){ctx.beginPath();ctx.moveTo(X(x+.08),Y(y+.05+i/3,.25));ctx.lineTo(X(x+.92),Y(y+.05+i/3,.25));ctx.stroke();}
     const L=ITEMS.filter(i=>(b.buf[i]||0)>=1).slice(0,3);L.forEach((it,i)=>{const cy=Y(y+.5+i,.25);itemIcon(it,X(x+.32),cy,ts*.38);if(OPT.stock){ctx.fillStyle='#FBF3E0';ctx.font=`700 ${Math.round(clamp(ts*.32,9,12))}px 'Barlow Semi Condensed',sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='#2A1D14';const t=String(Math.floor(b.buf[it]));ctx.strokeText(t,X(x+.6),cy);ctx.fillText(t,X(x+.6),cy);}});return;}
   const c=bColor(b.type);box(x+.12,y+.2,1.76,1.3,.55,c[0],c[1]);
-  if(b.type==='foreuse'){const hx=X(x+1),hy=Y(y+.85,.55),a=b.st2?0:perfT*6;ctx.strokeStyle='#c9b58e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hx-ts*.3,hy+th*.25);ctx.lineTo(hx,hy-ts*.5);ctx.lineTo(hx+ts*.3,hy+th*.25);ctx.stroke();ctx.fillStyle='#d8c08a';ctx.beginPath();ctx.arc(hx+Math.cos(a)*3,hy-ts*.5+Math.sin(a)*2,ts*.08,0,7);ctx.fill();}
+  if(TIER[b.type]===2&&b.type!=='four2'){ctx.fillStyle='#E2B04A';ctx.fillRect(X(x+.12),Y(y+1.05,.55),ts*1.76,th*.14);}
+  if(b.type==='foreuse'||b.type==='foreuse2'){const hx=X(x+1),hy=Y(y+.85,.55),a=b.st2?0:perfT*6;ctx.strokeStyle='#c9b58e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hx-ts*.3,hy+th*.25);ctx.lineTo(hx,hy-ts*.5);ctx.lineTo(hx+ts*.3,hy+th*.25);ctx.stroke();ctx.fillStyle='#d8c08a';ctx.beginPath();ctx.arc(hx+Math.cos(a)*3,hy-ts*.5+Math.sin(a)*2,ts*.08,0,7);ctx.fill();}
   else if(b.type==='bureau'){ctx.fillStyle='#F4E4BC';ctx.fillRect(X(x+.4),Y(y+.55,.55),ts*1.2,th*.5);ctx.strokeStyle='#c94a3a';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(X(x+.55),Y(y+.75,.55));ctx.lineTo(X(x+1.45),Y(y+.75,.55));ctx.stroke();if(b.prog>0){ctx.fillStyle='#E2B04A';ctx.fillRect(X(x+.3),Y(y+1.42,.55),ts*1.4*b.prog,3);}}
   else if(b.type==='scierie'){ctx.strokeStyle='#c9c1b0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(X(x+1.3),Y(y+.6,.55),ts*.18,0,7);ctx.stroke();}
   else if(b.type==='four'||b.type==='four2'){if(b.type==='four2'){ctx.fillStyle='#E2B04A';ctx.fillRect(X(x+.12),Y(y+1.05,.55),ts*1.76,th*.14);}/* cheminée, gueule du four qui rougeoie quand il chauffe */
@@ -684,7 +691,7 @@ function drawBuilding0(b){
     const gx=X(x+.7),gy=Y(y+.55,.55);ctx.fillStyle='#2A1D14';ctx.beginPath();ctx.arc(gx,gy,ts*.28,Math.PI,0);ctx.lineTo(gx+ts*.28,gy+th*.25);ctx.lineTo(gx-ts*.28,gy+th*.25);ctx.fill();
     ctx.fillStyle=on?`rgba(255,${150+Math.round(60*Math.sin(perfT*8))},40,.95)`:'#5a2a18';ctx.beginPath();ctx.arc(gx,gy+th*.12,ts*.16,Math.PI,0);ctx.lineTo(gx+ts*.16,gy+th*.25);ctx.lineTo(gx-ts*.16,gy+th*.25);ctx.fill();
     if(b.prog>0){ctx.fillStyle='#E2B04A';ctx.fillRect(X(x+.3),Y(y+1.42,.55),ts*1.4*b.prog,3);}}
-  else if(b.type==='fab'){const R=RECIPES[b.rec];if(R)itemIcon(Object.keys(R.out)[0],X(x+1),Y(y+.8,.55),ts*.5);else{ctx.fillStyle='#FBF3E0';ctx.font=`700 ${Math.round(ts*.5)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',X(x+1),Y(y+.85,.55));}
+  else if(b.type==='fab'||b.type==='fab2'){const R=RECIPES[b.rec];if(R)itemIcon(Object.keys(R.out)[0],X(x+1),Y(y+.8,.55),ts*.5);else{ctx.fillStyle='#FBF3E0';ctx.font=`700 ${Math.round(ts*.5)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',X(x+1),Y(y+.85,.55));}
     if(b.prog>0){ctx.fillStyle='#E2B04A';ctx.fillRect(X(x+.3),Y(y+1.42,.55),ts*1.4*b.prog,3);}}
   else if(b.type==='quai'){ctx.fillStyle='#B5532A';ctx.beginPath();ctx.moveTo(X(x+.05),Y(y+.3,.55));ctx.lineTo(X(x+1),Y(y+.05,1.1));ctx.lineTo(X(x+1.95),Y(y+.3,.55));ctx.fill();}
   /* Foyer : petite jauge de charbon à gauche ; flamme grise si vide. */
@@ -768,6 +775,8 @@ const FX=[];function floatText(x,y,t,col){FX.push({x,y,t,col:col||'#FBF3E0',life
 /* Icône de l'inventaire : une sacoche de selle en cuir (western). */
 const BAG='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 6q5-4 10 0" fill="none" stroke="#FBF3E0" stroke-width="1.8"/><rect x="3" y="7" width="18" height="14" rx="3" fill="#F1DDB0"/><path d="M3 10q9 6 18 0v-1q0-2-3-2H6q-3 0-3 2z" fill="#D9B97E"/><rect x="10.5" y="11" width="3" height="4" rx="1" fill="#6a3a1e"/><path d="M6 17h12" stroke="#8a5a32" stroke-width="1" stroke-dasharray="1.5 1.5"/></svg>';
 const ICON={
+  foreuse2:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2" fill="#5E5650"/><path d="M8 18l4-10 4 10M12 8v10" stroke="#c9b58e" stroke-width="1.8" fill="none"/><rect x="2" y="17" width="20" height="3" fill="#E2B04A"/></svg>',
+  fab2:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2" fill="#4E5D6A"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="#E2B04A" stroke-width="2"/><rect x="2" y="17" width="20" height="3" fill="#E2B04A"/></svg>',
   poutre:'<svg viewBox="0 0 24 24"><path d="M3 6h18v3h-7v6h7v3H3v-3h7V9H3z" fill="#6f7c88"/><path d="M3 6h18v1H3z" fill="#aab5bf"/></svg>',
   engrenage:'<svg viewBox="0 0 24 24"><path d="M12 2l2 3 3-1 1 3 3 1-1 3 3 2-3 2 1 3-3 1-1 3-3-1-2 3-2-3-3 1-1-3-3-1 1-3-3-2 3-2-1-3 3-1 1-3 3 1z" fill="#8f9aa4"/><circle cx="12" cy="12" r="3.5" fill="#4f5a64"/></svg>',
   plan_r:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" fill="#c94a3a"/><path d="M7 8h10M7 12h10M7 16h6" stroke="#fbe3dc" stroke-width="1.6"/></svg>',
@@ -793,7 +802,7 @@ const ICON={
 function setChip(id,ic,txt){const el=$(id);const h=ICON[ic]+'<b>'+txt+'</b>';if(el._h!==h){el.innerHTML=h;el._h=h;}}
 const selTrain=()=>sel&&sel.k==='t'?tById(sel.id):null;
 function tName(T,cap){const s=T.kind==='main'?'le train principal':'le petit train '+T.n;return cap?s.charAt(0).toUpperCase()+s.slice(1):s;}
-function bName(b,cap){const s=b.type==='depot'?'le dépôt':b.type==='camp'?'le chantier':({foreuse:'la foreuse',scierie:'la scierie',four:'le four',four2:'le four 2',bureau:'le bureau d’études',fab:'le fabricateur',quai:'le quai'})[b.type]||b.name;return cap?s.charAt(0).toUpperCase()+s.slice(1):s;}
+function bName(b,cap){const s=b.type==='depot'?'le dépôt':b.type==='camp'?'le chantier':({foreuse:'la foreuse',scierie:'la scierie',four:'le four',four2:'le four 2',foreuse2:'la foreuse 2',fab2:'le fabricateur 2',bureau:'le bureau d’études',fab:'le fabricateur',quai:'le quai'})[b.type]||b.name;return cap?s.charAt(0).toUpperCase()+s.slice(1):s;}
 function toast(msg,cls){jlog('msg',msg);const box=$('#toasts'),d=document.createElement('div');d.className='toast'+(cls?' '+cls:'');d.textContent=msg;box.appendChild(d);while(box.children.length>2)box.removeChild(box.firstChild);setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),360);},3600);}
 function hintText(){
   if(!S||S.done)return'';
@@ -964,7 +973,7 @@ function drawMini(){
   const g=cv.getContext('2d'),[a,b]=mmRange(),yy=row=>(row-a)/(b-a)*h,cx=w/2;g.clearRect(0,0,w,h);
   g.strokeStyle='#7a5233';g.lineWidth=2*DPR;g.beginPath();g.moveTo(cx,yy(0));g.lineTo(cx,yy(S.R));g.stroke();
   g.setLineDash([2*DPR,3*DPR]);g.globalAlpha=.5;g.beginPath();g.moveTo(cx,yy(S.R));g.lineTo(cx,h);g.stroke();g.setLineDash([]);g.globalAlpha=1;
-  for(const bb of S.b){const col=bb.type==='depot'?'#A0582E':bb.type==='camp'?'#B5532A':bb.type==='quai'?'#E2B04A':bb.type==='fab'?'#7d93a6':bb.type==='four'||bb.type==='four2'?'#c0603a':bb.type==='bureau'?'#c94a3a':bb.type==='scierie'?'#6f9a4c':'#cfc4b4';
+  for(const bb of S.b){const col=bb.type==='depot'?'#A0582E':bb.type==='camp'?'#B5532A':bb.type==='quai'?'#E2B04A':bb.type==='fab'||bb.type==='fab2'?'#7d93a6':bb.type==='four'||bb.type==='four2'?'#c0603a':bb.type==='bureau'?'#c94a3a':bb.type==='scierie'?'#6f9a4c':'#cfc4b4';
     const x=bb.type==='depot'||bb.type==='camp'?cx:bb.x<MC?cx-4*DPR:cx+4*DPR,y=yy(bb.y+(bb.h||2)/2),s=(bb.type==='camp'||bb.type==='depot'?4:2.4)*DPR;g.fillStyle=col;g.fillRect(x-s,y-s,s*2,s*2);}
   for(const T of S.trains){const k=T.trail[0];g.fillStyle=T.kind==='main'?'#FBF3E0':'#7fc46a';g.beginPath();g.arc(T.kind==='main'?cx:colOf(k)<MC?cx-4*DPR:cx+4*DPR,yy(rowOf(k)),2.6*DPR,0,7);g.fill();}
   const t0=camY-H/2/th,t1=camY+H/2/th;g.strokeStyle='#E2B04A';g.lineWidth=1.6*DPR;g.strokeRect(1*DPR,yy(t0),w-2*DPR,Math.max(6*DPR,yy(t1)-yy(t0)));
