@@ -482,12 +482,17 @@ function tickTrain(T,dt){
   if(T.st==='park'&&T.mode==='auto'&&T.route.length){T.dwell+=dt;if(T.idleX>.9||T.dwell>45)nextStop(T);}
 }
 /* Échanges à l'arrêt. */
+/* Train principal en tournée : il charge pour le chantier et la ville de sa tournée. */
+function mainWants(T,it){return T.route.some(id=>{const b=BYID.get(id);return b&&(b.type==='camp'||b.type==='ville')&&accepts(b,it);});}
 function routeWants(T,it){if(T.mode!=='auto')return true;return T.route.some(id=>{const b=BYID.get(id);return b&&accepts(b,it);});}
 function xferStep(T,st){
-  for(const w of T.wag){if(!w.n||(T.noUnl&&w.ld!=='<'))continue;for(const b of st)if(accepts(b,w.it)&&w.src!==b.id&&!(w.ld&&w.ld!=='<')&&!(T.kind!=='main'&&b.type==='camp')&&!(T.kind==='main'&&b.type==='quai'&&w.ld!=='<')){put(b,w.it);w.n--;if(!w.n){w.it=null;if(w.ld==='<')w.ld=null;}return true;}}
+  for(const w of T.wag){if(!w.n||(T.noUnl&&w.ld!=='<'))continue;for(const b of st)if(accepts(b,w.it)&&w.src!==b.id&&!(w.ld&&w.ld!=='<')&&!(T.kind!=='main'&&b.type==='camp')&&!(T.kind==='main'&&b.type==='quai'&&w.ld!=='<')&&!(T.kind==='main'&&T.mode==='auto'&&b.type==='depot')){put(b,w.it);w.n--;if(!w.n){w.it=null;if(w.ld==='<')w.ld=null;}return true;}}
   for(const w of T.wag){if(!w.ld||w.ld==='<')continue;if(w.n>=WCAP||(w.n&&w.it!==w.ld)){w.ld=null;continue;}
     const b=st.find(b=>outsOf(b).includes(w.ld));if(b){takeOut(b,w.ld);w.it=w.ld;w.n++;w.src=b.id;w.lq=(w.lq==null?WCAP:w.lq)-1;if(w.n>=WCAP||w.lq<=0){w.ld=null;w.lq=null;}return true;}}
-  if(T.mode==='auto')for(const b of st){if(b.type==='quai'||b.type==='depot')continue;for(const it of outsOf(b)){if(!routeWants(T,it))continue;const w=T.wag.find(w=>w.it===it&&w.n>0&&w.n<WCAP)||T.wag.find(w=>!w.n);if(w){takeOut(b,it);w.it=it;w.n++;w.src=b.id;return true;}}}
+  if(T.mode==='auto')for(const b of st){const src=b.type==='quai'||b.type==='depot';if(T.kind==='main'?!src:src)continue;const outs=outsOf(b);for(const it of outs){if(!(T.kind==='main'?mainWants(T,it):routeWants(T,it)))continue;
+    /* Train principal : un wagon vide va d'abord à une marchandise voulue qu'il ne porte pas encore (rails ET traverses). */
+    const carries=i=>T.wag.some(x=>x.it===i&&x.n>0),other=T.kind==='main'&&carries(it)&&outs.some(o=>o!==it&&mainWants(T,o)&&!carries(o));
+    const w=T.wag.find(w=>w.it===it&&w.n>0&&w.n<WCAP)||(other?null:T.wag.find(w=>!w.n));if(!w&&other)continue;if(w){takeOut(b,it);w.it=it;w.n++;w.src=b.id;return true;}}}
   return false;
 }
 function exchange(T,dt){
@@ -772,7 +777,7 @@ function updSelbar(){
       parts.tx=`<b>${t.n}</b>${o?(o.ok?'Ici, c’est bon · '+invCount(placing.type)+' dans ton inventaire'+(o.zone?' · zone : '+Object.keys(o.zone).map(i=>'<span class="ing" title="'+INAME[i]+'">'+(ICON[i]||INAME[i])+'</span>').join(' '):''):'<span class="bad">'+o.reason+'</span>'):'Touche un emplacement.'}`;}
   }else if(sel&&sel.k==='t'){
     const T=tById(sel.id);if(!T){sel=null;return updSelbar();}col=true;
-    const acts=(T.kind!=='main'?(T.mode==='auto'?`<button class="btn dark sm" data-act="drive" data-id="${T.id}">Conduire</button>`:`<button class="btn sm" data-act="trace" data-id="${T.id}">Tracer</button>`):'')+`<button class="btn ghost sm" data-act="unl" data-id="${T.id}">${T.noUnl?'Déch. ✋':'Déch. auto'}</button><button class="btn ghost sm" data-act="box" data-id="${T.id}">Ouvrir</button>${T.wag.length?`<button class="btn ghost sm" data-act="unwag" data-id="${T.id}">− Wagon</button>`:''}${T.kind!=='main'?`<button class="btn ghost sm" data-act="untrain" data-id="${T.id}">Ranger</button>`:''}`;
+    const acts=(true?(T.mode==='auto'?`<button class="btn dark sm" data-act="drive" data-id="${T.id}">Conduire</button>`:`<button class="btn sm" data-act="trace" data-id="${T.id}">Tracer</button>`):'')+`<button class="btn ghost sm" data-act="unl" data-id="${T.id}">${T.noUnl?'Déch. ✋':'Déch. auto'}</button><button class="btn ghost sm" data-act="box" data-id="${T.id}">Ouvrir</button>${T.wag.length?`<button class="btn ghost sm" data-act="unwag" data-id="${T.id}">− Wagon</button>`:''}${T.kind!=='main'?`<button class="btn ghost sm" data-act="untrain" data-id="${T.id}">Ranger</button>`:''}`;
     key='t'+T.id+acts;
     sk=`<div class="sbh"><div class="nm" data-f="nm"></div></div><div class="tacts">${acts}</div><div class="wg" data-f="wgx"></div><div class="sbs" data-f="st"></div>`;
     parts.nm=`${tName(T,1)} <small>· ${T.mode==='auto'?'tournée':'à la main'}</small>`;
@@ -922,7 +927,7 @@ function tap(cx,cy){
     return;
   }
   const b=hitB(tx,ty);
-  if(routing){if(b&&b.type!=='camp'&&b.type!=='depot'){const L=routing.st;if(L[L.length-1]!==b.id){L.push(b.id);snd('click');updSelbar();}}else{toast('Touche un bâtiment.');snd('no');}return;}
+  if(routing){const RT=tById(routing.id),okStop=b&&(RT&&RT.kind==='main'?['depot','camp','quai','ville'].includes(b.type):b.type!=='camp'&&b.type!=='depot');if(okStop){const L=routing.st;if(L[L.length-1]!==b.id){L.push(b.id);snd('click');updSelbar();}}else{toast(RT&&RT.kind==='main'?'Touche le dépôt, un quai, Fort Clark ou le chantier.':'Touche un bâtiment.');snd('no');}return;}
   let best=null,bd=.7;for(const c of lastCars){const d=Math.hypot(c.x-tx,(c.y-ty)*1.1);if(d<bd){bd=d;best=c.T;}}
   const T=selTrain();
   if(best&&best!==T){sel={k:'t',id:best.id};updSelbar();snd('click');return;}
