@@ -246,11 +246,11 @@ const RECIPES={
   poutre:{n:'Poutres',in:{acier:2,bois:2},out:{poutre:1},t:5,need:'charpente'},
 };
 const BT={
-  foreuse:{cat:'Extraction',n:'Foreuse',cost:{bois:8,fer:4},zone:1,ore:['minerai','charbon'],rate:.45,d:'extrait le minerai sous sa zone'},
+  foreuse:{cat:'Extraction',n:'Foreuse',w:1,h:1,cost:{bois:8,fer:4},zone:1,ore:['minerai','charbon'],rate:.45,d:'extrait le minerai sous sa zone'},
   foreuse2:{cat:'Extraction',n:'Foreuse 2',cost:{},zone:1,ore:['minerai','charbon'],rate:.45,spd:2,tier:2,d:'extrait deux fois plus vite'},
-  scierie:{cat:'Extraction',n:'Scierie',cost:{bois:6},zone:1,ore:['bois'],rate:.5,d:'coupe les arbres sous sa zone'},
+  scierie:{cat:'Extraction',n:'Scierie',w:1,h:1,cost:{bois:6},zone:1,ore:['bois'],rate:.5,d:'coupe les arbres sous sa zone'},
   four2:{cat:'Fabrication',n:'Four 2',cost:{},recs:['fer','acier'],tier:2,spd:1.5,d:'fond le fer plus vite, et l’acier'},
-  four:{cat:'Fabrication',n:'Four',cost:{bois:8},recs:['fer'],d:'fond le minerai avec du charbon'},
+  four:{cat:'Fabrication',n:'Four',w:1,h:1,cost:{bois:8},recs:['fer'],d:'fond le minerai avec du charbon'},
   fab:{cat:'Fabrication',n:'Fabricateur',cost:{bois:10,fer:6},recs:['traverse','rails','engrenage','plan_r','plan_v','poutre'],d:'assemble : tu choisis ce qu’il fabrique'},
   fab2:{cat:'Fabrication',n:'Fabricateur 2',cost:{},recs:['traverse','rails','engrenage','plan_r','plan_v','poutre'],spd:1.6,tier:2,d:'assemble 1,6 fois plus vite'},
   bureau:{cat:'Recherche',n:'Bureau d’études',cost:{},d:'consomme les plans pour faire avancer la recherche'},
@@ -673,14 +673,20 @@ function drawMainLine(top,bot){
   if(S.R<bot){ctx.strokeStyle='rgba(122,82,51,.35)';ctx.setLineDash([4,6]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,Y(S.R+1));ctx.lineTo(x,Y(Math.min(ROWS,bot)));ctx.stroke();ctx.setLineDash([]);}
 }
 function bColor(t){return{quai:['#9a7448','#6b4a2e'],foreuse:['#5E5650','#3F3A36'],scierie:['#9A6A44','#6E4A2F'],fab:['#4E5D6A','#33404B'],fab2:['#4E5D6A','#33404B'],foreuse2:['#5E5650','#3F3A36'],bureau:['#a0784c','#6e4a2f'],four2:['#9a5234','#6a321c'],four:['#9a5234','#6a321c'],quai:['#8a6a45','#5e4630']}[t]||['#888','#555'];}
-function drawBuilding(b){BFIT=(b.type==='depot'?.8:b.type==='quai'?.25:.55)*ts*ZF;ctx.save();ctx.translate(0,BFIT);try{drawBuilding0(b);}finally{ctx.restore();BFIT=0;}}
+function drawBuilding(b){const sm=(b.w||2)===1&&(b.h||2)===1;BFIT=(b.type==='depot'?.8:b.type==='quai'?.25:.55)*ts*ZF*(sm?.5:1);ctx.save();ctx.translate(0,BFIT);
+  /* Bâtiment d'une case (rang 1) : même dessin, à moitié taille. */
+  if(sm){const ox=X(b.x),oy=Y(b.y);ctx.translate(ox,oy);ctx.scale(.5,.5);ctx.translate(-ox,-oy);}
+  try{drawBuilding0(b);}finally{ctx.restore();BFIT=0;}
+  /* Contenu et alerte, à taille normale, au centre du bâtiment. */
+  if(BT[b.type]&&b.type!=='quai'){const cx=X(b.x+(b.w||2)/2),cy=sm?Y(b.y+1.2):Y(b.y+(b.h||2)*.62);const L=ITEMS.filter(i=>(b.buf[i]||0)>=1);if(OPT.stock&&L.length)stockPill(cx,cy,L.slice(0,sm?2:3).map(it=>[it,Math.floor(b.buf[it])]),1);
+    if(b.st2==='vide'||b.st2==='manque'||b.st2==='à régler'){const ex=X(b.x+(b.w||2)-.15),ey=Y(b.y+.15);ctx.fillStyle='#B5532A';ctx.beginPath();ctx.arc(ex,ey,ts*.15,0,7);ctx.fill();ctx.fillStyle='#FBF3E0';ctx.font=`700 ${Math.round(ts*.24)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('!',ex,ey+1);}}}
 function drawBuilding0(b){
   const{x,y}=b;
   if(b.type==='depot'){box(x+.12,y+.12,2.76,2.05,.8,'#A0582E','#6C3A1E');ctx.fillStyle='#F4E4BC';ctx.fillRect(X(x+.7),Y(y+1.6,.8)+2,ts*1.6,th*.5);ctx.fillStyle='#2A1D14';ctx.font=`400 ${Math.round(ts*.34)}px Rye,serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('DÉPÔT',X(x+1.5),Y(y+1.85,.8)+2);return;}
   if(b.type==='quai'){ctx.fillStyle='rgba(60,35,15,.2)';ctx.fillRect(X(x+.1),Y(y+b.h)-th*.05,ts*.9,th*.2);
     box(x+.08,y+.05,.84,b.h-.1,.25,'#a88152','#6b4a2e');ctx.strokeStyle='rgba(70,45,20,.45)';ctx.lineWidth=1;for(let i=1;i<b.h*3;i++){ctx.beginPath();ctx.moveTo(X(x+.08),Y(y+.05+i/3,.25));ctx.lineTo(X(x+.92),Y(y+.05+i/3,.25));ctx.stroke();}
     const L=ITEMS.filter(i=>(b.buf[i]||0)>=1).slice(0,3);L.forEach((it,i)=>{const cy=Y(y+.5+i,.25);itemIcon(it,X(x+.32),cy,ts*.38);if(OPT.stock){ctx.fillStyle='#FBF3E0';ctx.font=`700 ${Math.round(clamp(ts*.32,9,12))}px 'Barlow Semi Condensed',sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='#2A1D14';const t=String(Math.floor(b.buf[it]));ctx.strokeText(t,X(x+.6),cy);ctx.fillText(t,X(x+.6),cy);}});return;}
-  const c=bColor(b.type);box(x+.12,y+.2,1.76,1.3,.55,c[0],c[1]);
+  const c=bColor(b.type);box(x+.22,y+.2,1.56,1.3,.55,c[0],c[1]);
   if(TIER[b.type]===2&&b.type!=='four2'){ctx.fillStyle='#E2B04A';ctx.fillRect(X(x+.12),Y(y+1.05,.55),ts*1.76,th*.14);}
   if(b.type==='foreuse'||b.type==='foreuse2'){const hx=X(x+1),hy=Y(y+.85,.55),a=b.st2?0:perfT*6;ctx.strokeStyle='#c9b58e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hx-ts*.3,hy+th*.25);ctx.lineTo(hx,hy-ts*.5);ctx.lineTo(hx+ts*.3,hy+th*.25);ctx.stroke();ctx.fillStyle='#d8c08a';ctx.beginPath();ctx.arc(hx+Math.cos(a)*3,hy-ts*.5+Math.sin(a)*2,ts*.08,0,7);ctx.fill();}
   else if(b.type==='bureau'){ctx.fillStyle='#F4E4BC';ctx.fillRect(X(x+.4),Y(y+.55,.55),ts*1.2,th*.5);ctx.strokeStyle='#c94a3a';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(X(x+.55),Y(y+.75,.55));ctx.lineTo(X(x+1.45),Y(y+.75,.55));ctx.stroke();if(b.prog>0){ctx.fillStyle='#E2B04A';ctx.fillRect(X(x+.3),Y(y+1.42,.55),ts*1.4*b.prog,3);}}
@@ -698,8 +704,6 @@ function drawBuilding0(b){
   if(isFuelB(b)){const f=Math.min(1,(b.fuel||0)/FUELCAP),gx=X(x+.18),gy=Y(y+.35,.55),gh=th*.9;ctx.fillStyle='rgba(42,29,20,.75)';ctx.fillRect(gx,gy,4,gh);ctx.fillStyle=b.nf?'#888':'#E2B04A';ctx.fillRect(gx,gy+gh*(1-f),4,gh*f);}
   /* Ce qu'il y a dedans. */
   /* Contenu posé sur le bâtiment lui-même (pas de chevauchement), si l'option est active. */
-  const L=ITEMS.filter(i=>(b.buf[i]||0)>=1);if(OPT.stock&&L.length)stockPill(X(x+1),Y(y+1.15,.55),L.slice(0,3).map(it=>[it,Math.floor(b.buf[it])]),1);
-  if(b.st2==='vide'||b.st2==='manque'||b.st2==='à régler'){ctx.fillStyle='#B5532A';ctx.beginPath();ctx.arc(X(x+1.75),Y(y+.38,.55),ts*.17,0,7);ctx.fill();ctx.fillStyle='#FBF3E0';ctx.font=`700 ${Math.round(ts*.26)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('!',X(x+1.75),Y(y+.38,.55)+1);}
 }
 /* La ville : trois maisons de bois, un panneau, et une barre pour le contrat en cours. */
 function drawVille(b){const{x,y}=b;BFIT=.55*ts*ZF;ctx.save();ctx.translate(0,BFIT);
@@ -752,7 +756,7 @@ function render(){
     placing.pvPill=[X(colOf(e)+.5),Y(rowOf(e)-1.1),placing.erase?'retirer '+P.filter(k=>S.tk[k]!=null).length:placing.pvBad||('+'+placing.pvN+' rails'),placing.pvBad?'#B5532A':'#2A1D14','#FBF3E0'];}
   if(S.R<bot){ctx.fillStyle='rgba(30,20,10,.5)';const fy=Y(S.R+2);const g=ctx.createLinearGradient(0,fy,0,fy+th*FOG*.6);g.addColorStop(0,'rgba(30,20,10,0)');g.addColorStop(1,'rgba(30,20,10,.75)');ctx.fillStyle=g;ctx.fillRect(0,fy,W,H);}
   /* zone d'extraction */
-  const zb=placing&&placing.o&&BT[placing.type]&&BT[placing.type].zone?{x:placing.o.bx,y:placing.o.by,w:2,h:2,type:placing.type}:sel&&sel.k==='b'&&BYID.get(sel.id)&&BT[BYID.get(sel.id).type]&&BT[BYID.get(sel.id).type].zone?BYID.get(sel.id):null;
+  const zb=placing&&placing.o&&BT[placing.type]&&BT[placing.type].zone?{x:placing.o.bx,y:placing.o.by,w:BT[placing.type].w||2,h:BT[placing.type].h||2,type:placing.type}:sel&&sel.k==='b'&&BYID.get(sel.id)&&BT[BYID.get(sel.id).type]&&BT[BYID.get(sel.id).type].zone?BYID.get(sel.id):null;
   if(zb){ctx.fillStyle='rgba(226,176,74,.18)';ctx.strokeStyle='#E2B04A';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.fillRect(X(zb.x-1),Y(zb.y-1),ts*(zb.w+2),th*(zb.h+2));ctx.strokeRect(X(zb.x-1),Y(zb.y-1),ts*(zb.w+2),th*(zb.h+2));ctx.setLineDash([]);}
   const E=[],add=(y,f)=>E.push([y,f]);
   for(const k in S.ore){const o=S.ore[k];if(o.k!=='bois')continue;const x=colOf(k),y=rowOf(k);if(y<top||y>bot||BLD.has(k)||S.tk[k]!=null)continue;const a=hash(x*3,y*7);add(y+.45,()=>drawTree(x+.3+a*.4,y+.55,.8+a*.3));}
@@ -1011,7 +1015,7 @@ function tap(cx,cy){
     if(placing.type==='train'){placeTrain(key(Math.floor(tx),Math.floor(ty)));return;}
     if(placing.type==='wagon'){let best=null,bd=.9;for(const c of lastCars){const d=Math.hypot(c.x-tx,(c.y-ty)*1.1);if(d<bd){bd=d;best=c.T;}}
       if(!best){toast('Touche un train.');snd('no');return;}if(addWagon(best)&&invCount('wagon')<1)stopPlace();return;}
-    if(placing.type!=='voie'){const q=placing.type==='quai',bx=q?(tx<MC+.5?MC-1:MC+1):Math.round(tx-1),by=q?Math.round(ty-1.5):Math.round(ty-1);placing.o=spot(placing.type,bx,by);updSelbar();snd('click');}
+    if(placing.type!=='voie'){const q=placing.type==='quai',w1=(BT[placing.type].w||2)===1,bx=q?(tx<MC+.5?MC-1:MC+1):w1?Math.floor(tx):Math.round(tx-1),by=q?Math.round(ty-1.5):w1?Math.floor(ty):Math.round(ty-1);placing.o=spot(placing.type,bx,by);updSelbar();snd('click');}
     return;
   }
   const b=hitB(tx,ty);
