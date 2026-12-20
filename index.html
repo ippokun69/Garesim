@@ -186,7 +186,7 @@ let RPK={rails:2,traverse:2},LAY=3,WCAP=10;const CAMPCAP=60,GCAP=60,INCAP=20,OUT
 const rpkAt=k=>{const n=Math.ceil(2*Math.pow(1.2,k/10)-1e-9);return{rails:n,traverse:n};};
 /* Économie : la ville achète par contrats, de plus en plus gros (×1,35). Les dollars paient la recherche. */
 const PRICE={bois:2,charbon:2,minerai:2,fer:5,traverse:5,rails:4,acier:16,poutre:40,engrenage:6,plan_r:10,plan_v:20};
-const CITEMS=['bois','traverse','fer','rails','charbon','engrenage','traverse','rails','acier','fer','poutre','rails'];
+const CITEMS=['rails','traverse','rails','bois','fer','traverse','engrenage','rails','charbon','acier','traverse','poutre'];
 function newContract(l){const it=CITEMS[l%CITEMS.length],n=Math.round(10*Math.pow(1.35,l));return{it,n,got:0,pay:Math.round(n*PRICE[it]*(1+l*.05)),lvl:l};}
 /* Recherches : chaque niveau coûte ×2,2 et dure plus longtemps. */
 const RS={
