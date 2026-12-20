@@ -393,7 +393,7 @@ function demolish(b){
 }
 /* Alimentation (phase « charbon » de Factorio) : foreuses, scieries, fours et fabricateurs brûlent du charbon.
    1 charbon pour 8 s de travail ; sans charbon, ils tournent quand même, mais à 30 % (jamais de blocage total). */
-const FUELCAP=10,BURN=8,isFuelB=b=>!!BT[b.type]&&b.type!=='quai'&&b.type!=='bureau';
+const FUELCAP=10,FUELAUTO=3,BURN=8,isFuelB=b=>!!BT[b.type]&&b.type!=='quai'&&b.type!=='bureau';
 function fuelF(b,dt){if(b.fuel>0){b.fuel=Math.max(0,b.fuel-dt/BURN);return 1;}
   if((b.type==='foreuse'||b.type==='foreuse2')&&(b.buf.charbon||0)>=1){b.buf.charbon--;b.fuel=1;return 1;} /* une foreuse sur du charbon s'alimente elle-même */
   return .3;}
@@ -421,7 +421,7 @@ function tickB(dt){
 }
 /* Ce qu'un bâtiment accepte et donne. */
 function accepts(b,it){
-  if(it==='charbon'&&isFuelB(b)&&(b.fuel||0)<FUELCAP-1)return true;
+  if(it==='charbon'&&isFuelB(b)&&(b.fuel||0)<FUELAUTO)return true; /* les trains n'en remplissent que 3 : le charbon se répartit entre tous */
   /* Le dépôt est l'inventaire : il garde tout. */
   if(b.type==='depot')return(S.stock[it]||0)<STORECAP;
   if(b.type==='camp')return((it==='rails'||it==='traverse')&&(b.buf[it]||0)<CAMPCAP)||(it==='poutre'&&S.R>=RIV0-6&&!S.bridged&&(b.buf.poutre||0)<BRIDGE);
@@ -443,7 +443,7 @@ function outsOf(b){
   return[];
 }
 function put(b,it){if(b.type==='ville')return deliverVille(b,it);
-  if(it==='charbon'&&isFuelB(b)){const R=isMach(b)&&RECIPES[b.rec];if(!(R&&R.in.charbon&&(b.buf.charbon||0)<INCAP)){b.fuel=(b.fuel||0)+1;return;}}if(b.type==='depot')S.stock[it]=(S.stock[it]||0)+1;else b.buf[it]=(b.buf[it]||0)+1;}
+  if(it==='charbon'&&isFuelB(b)){const R=isMach(b)&&RECIPES[b.rec];if(!(R&&R.in.charbon&&(b.buf.charbon||0)<INCAP)||(b.fuel||0)<2){b.fuel=(b.fuel||0)+1;return;}}if(b.type==='depot')S.stock[it]=(S.stock[it]||0)+1;else b.buf[it]=(b.buf[it]||0)+1;}
 function takeOut(b,it){if(b.type==='depot')S.stock[it]--;else b.buf[it]--;}
 
 /* =================== paiements =================== */
