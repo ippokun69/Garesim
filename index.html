@@ -111,6 +111,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 #rMore{background:var(--rust)!important}
 #gear{width:38px;height:28px;border-radius:8px;background:#3D2B1E;color:#F4E4BC;display:flex;align-items:center;justify-content:center;flex:none}
 #gear svg{width:18px;height:18px}
+#hint.obj{pointer-events:auto;display:flex;align-items:center;gap:8px;background:rgba(42,29,20,.78);color:#F4E4BC;text-shadow:none;font-size:14px;padding:6px 10px}#hint.obj .oi svg{width:26px;height:26px;display:block}#hint.obj .ot{flex:1}#hint.obj .ot b{display:block}#hint.obj .ot small{display:block;font-weight:500;font-size:12.5px;opacity:.9;margin-top:2px}#hint.obj .on{font-size:12px;opacity:.7}#hint.warn{pointer-events:auto;font-size:13.5px;background:rgba(181,83,42,.2)}#hint .wi{color:#B5532A}
 #hint,#banner{top:calc(max(5px,env(safe-area-inset-top)) + 40px)!important;left:30px!important;right:30px!important}
 #toasts{left:30px!important;right:30px!important}
 #minimap{position:absolute;right:3px;top:calc(max(5px,env(safe-area-inset-top)) + 44px);bottom:12px;width:16px;border-radius:8px;background:#2A1D1440;z-index:3;touch-action:none}
@@ -317,7 +318,7 @@ function fresh(seed){
   /* Un petit gisement de charbon toujours atteignable au départ, au-dessus du chantier (côté gauche). */
   for(const k in s.ore)if(rowOf(k)>=RIV0&&rowOf(k)<RIV0+RIVH)delete s.ore[k];
   for(let x=10;x<=12;x++)for(let y=3;y<=4;y++){const k=key(x,y);if(!s.ore[k])s.ore[k]={k:'charbon',a:60};}
-  s.inv[0]={it:'bois',n:50};s.inv[1]={it:'fer',n:30};s.inv[2]={it:'scierie',n:1};s.inv[3]={it:'rails',n:20};
+  s.inv[0]={it:'bois',n:50};s.inv[1]={it:'fer',n:30};s.inv[2]={it:'scierie',n:1};s.inv[4]={it:'foreuse',n:2};s.inv[5]={it:'four',n:1};s.inv[3]={it:'rails',n:20};
   s.b.push({id:s.nextId++,type:'depot',x:MC-1,y:0,w:3,h:3,buf:{}});
   s.b.push({id:s.nextId++,type:'camp',x:MC,y:ROW0-1,w:1,h:2,buf:{rails:12,traverse:12},prog:0,lay:0});
   const M=newTrain(s,'main',[key(MC,2),key(MC,1),key(MC,0)]);M.trail=[key(MC,2),key(MC,1),key(MC,0)];s.trains.push(M);
@@ -771,6 +772,7 @@ function render(){
     if(sT.path.length){ctx.strokeStyle='rgba(226,176,74,.7)';ctx.lineWidth=ts*.14;ctx.lineCap='round';ctx.beginPath();const h=ctr(sT.trail[0]);ctx.moveTo(X(h[0]),Y(h[1]));for(const k of sT.path){const q=ctr(k);ctx.lineTo(X(q[0]),Y(q[1]));}ctx.stroke();}}
   const RL=routing?routing.st:sT&&sT.mode==='auto'?sT.route:null;
   if(RL)RL.forEach((id,i)=>{const b=BYID.get(id);if(!b)return;const px=X(b.x+.4+(i%2)*.4),py=Y(b.y-.1,1);ctx.fillStyle=routing?'#B5532A':'#2A1D14';ctx.beginPath();ctx.arc(px,py,ts*.3,0,7);ctx.fill();ctx.fillStyle='#FBF3E0';ctx.font='700 '+Math.round(ts*.36)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),px,py+1);});
+  drawObjMark();
   for(const f of FX){const a=1-f.age/f.life;ctx.globalAlpha=Math.min(1,a*2);pill(X(f.x),Y(f.y,.9),f.t,'#2A1D14',f.col);}ctx.globalAlpha=1;
 }
 const FX=[];function floatText(x,y,t,col){FX.push({x,y,t,col:col||'#FBF3E0',life:1.6,age:0});}
@@ -808,6 +810,32 @@ const selTrain=()=>sel&&sel.k==='t'?tById(sel.id):null;
 function tName(T,cap){const s=T.kind==='main'?'le train principal':'le petit train '+T.n;return cap?s.charAt(0).toUpperCase()+s.slice(1):s;}
 function bName(b,cap){const s=b.type==='depot'?'le dépôt':b.type==='camp'?'le chantier':({foreuse:'la foreuse',scierie:'la scierie',four:'le four',four2:'le four 2',foreuse2:'la foreuse 2',fab2:'le fabricateur 2',bureau:'le bureau d’études',fab:'le fabricateur',quai:'le quai'})[b.type]||b.name;return cap?s.charAt(0).toUpperCase()+s.slice(1):s;}
 function toast(msg,cls){jlog('msg',msg);const box=$('#toasts'),d=document.createElement('div');d.className='toast'+(cls?' '+cls:'');d.textContent=msg;box.appendChild(d);while(box.children.length>2)box.removeChild(box.firstChild);setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),360);},3600);}
+/* Objectifs de début de partie : une carte courte (icône + phrase), le détail au toucher, et un repère sur la carte. */
+const nearOre=k=>{const C=camp();let best=null,bd=1e9;for(const key0 in S.ore){const o=S.ore[key0];if(o.k!==k)continue;const x=colOf(key0),y=rowOf(key0);if(y<3||y>=C.y-1||x===MC||BLD.has(key0))continue;const d=Math.abs(y-camY)+Math.abs(x+.5-camX)*.5;if(d<bd){bd=d;best=[x+.5,y+.5];}}return best;};
+const hasB=t=>S.b.some(b=>b.type===t||b.type===t+'2'),bOf=t=>S.b.find(b=>b.type===t);
+const OBJ=[
+  {ic:'km',t:'Glisse l’écran vers un côté',d:'Tes usines se construisent à gauche et à droite de la grande ligne. Glisse le doigt, ou touche les onglets ‹ ›.',ok:()=>S.f.side},
+  {ic:'foreuse',t:'Pose une foreuse sur le minerai',d:'Touche la foreuse dans ta barre du bas, puis les cailloux rouille. Sa zone d’extraction s’affiche.',ok:()=>S.b.some(b=>/^foreuse/.test(b.type)&&zoneOre(b).minerai),at:()=>nearOre('minerai')},
+  {ic:'charbon',t:'Pose une foreuse sur le charbon',d:'Le charbon sert à fondre le fer et à alimenter les machines.',ok:()=>S.b.some(b=>/^foreuse/.test(b.type)&&zoneOre(b).charbon),at:()=>nearOre('charbon')},
+  {ic:'four',t:'Pose le four près des foreuses',d:'Il fond minerai + charbon en fer.',ok:()=>hasB('four')},
+  {ic:'fab',t:'Pose un fabricateur sur « Rails »',d:'Artisanat → Fabricateur. Pose-le, touche-le, choisis la recette des rails.',ok:()=>S.b.some(b=>/^fab/.test(b.type)&&b.rec),at:()=>{const b=S.b.find(b=>/^fab/.test(b.type)&&!b.rec);return b?[b.x+1,b.y+1]:null;}},
+  {ic:'quai',t:'Pose un quai le long de la ligne',d:'Artisanat → Quai. Tes petits trains y déposent, le train principal y charge.',ok:()=>hasB('quai'),at:()=>[MC-.5,6.5]},
+  {ic:'rails',t:'Relie tes bâtiments par une voie',d:'Touche les rails dans ta barre du bas, puis trace au doigt une voie qui longe tes bâtiments et le quai.',ok:()=>Object.keys(S.tk).length>=4},
+  {ic:'ptrain',t:'Pose une motrice sur ta voie',d:'Artisanat → Motrice. Touche-la dans ta barre du bas, puis une case de ta voie.',ok:()=>S.trains.some(T=>T.kind!=='main')},
+  {ic:'wagon',t:'Accroche un wagon à la motrice',d:'Artisanat → Wagon. Touche-le dans ta barre du bas, puis la motrice.',ok:()=>S.trains.some(T=>T.kind!=='main'&&T.wag.length)},
+  {ic:'ptrain',t:'Trace la tournée du petit train',d:'Touche le petit train, puis « Tracer » : touche ses arrêts dans l’ordre (foreuses → four → fabricateur → quai), puis ✓.',ok:()=>S.trains.some(T=>T.kind!=='main'&&T.mode==='auto')},
+  {ic:'rails',t:'Envoie le train principal en tournée',d:'Touche le train principal, « Tracer », puis le quai et le chantier, puis ✓. Il livrera rails et traverses tout seul.',ok:()=>mainT().mode==='auto'},
+  {ic:'traverse',t:'Fabrique des traverses',d:'Une scierie sur une forêt et un fabricateur réglé sur « Traverses » : le chantier en demande autant que de rails.',ok:()=>S.b.some(b=>/^fab/.test(b.type)&&b.rec==='traverse')},
+  {ic:'bois',t:'Remplis un contrat de Fort Clark',d:'Touche la ville pour voir ce qu’elle veut. Tes trains y livrent tout seuls. Tu gagnes des dollars pour la recherche.',ok:()=>(S.money||0)>0||S.ct.lvl>0,at:()=>{const v=bOf('ville');return v?[v.x+1,v.y+1.5]:null;}},
+  {ic:'bureau',t:'Lance une recherche',d:'Onglet Recherche de l’inventaire. Pose un bureau d’études et livre-lui des plans rouges (engrenage + bois).',ok:()=>Object.keys(S.rs.lv).length>0},
+  {ic:'poutre',t:'Construis le pont du km 25',d:'Recherches Mécanique → Acier → Charpente, puis 30 poutres livrées au chantier.',ok:()=>!!S.bridged},
+];
+function drawObjMark(){if(sheetK||placing||routing)return;const o=curObj();if(!o||!o.at)return;if(lastHint&&!lastHint.startsWith('obj:'))return;const p=o.at();if(!p)return;
+  const px=X(p[0]),py=Y(p[1]),u=(perfT*1.6)%1,m=26;
+  if(px>m&&px<W-m&&py>60&&py<H-90){ctx.strokeStyle=`rgba(226,176,74,${1-u})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(px,py,ts*(.35+u*.6),0,7);ctx.stroke();ctx.fillStyle='#E2B04A';ctx.beginPath();ctx.arc(px,py,4,0,7);ctx.fill();return;}
+  const cx=W/2,cy=H/2,a=Math.atan2(py-cy,px-cx),ex=clamp(px,m,W-m),ey=clamp(py,70,H-100);
+  ctx.save();ctx.translate(ex,ey);ctx.rotate(a);ctx.fillStyle='#E2B04A';ctx.globalAlpha=.6+.4*Math.sin(perfT*5);ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-8,-9);ctx.lineTo(-3,0);ctx.lineTo(-8,9);ctx.closePath();ctx.fill();ctx.restore();}
+function curObj(){if(!S||S.done)return null;const k=OBJ.findIndex(o=>!o.ok());return k<0?null:{...OBJ[k],n:k+1,N:OBJ.length};}
 function hintText(){
   if(!S||S.done)return'';
   const has=t=>S.b.some(b=>b.type===t),M=mainT(),small=S.trains.filter(T=>T.kind!=='main');
@@ -824,27 +852,17 @@ function hintText(){
   {const C=camp(),r=C.buf.rails||0,t=C.buf.traverse||0;
    if(r>=RPK.rails&&t<RPK.traverse)return'Le chantier est à l’arrêt : il a des rails mais pas assez de traverses ('+RPK.traverse+' par km ici). Fabrique des traverses (Artisanat : 2 bois chacune) ou règle un fabricateur sur « Traverses », mets-les dans le train principal (touche-le → « Ouvrir »), puis envoie-le au chantier.';
    if(t>=RPK.traverse&&r<RPK.rails)return'Le chantier est à l’arrêt : il a des traverses mais pas assez de rails ('+RPK.rails+' par km ici). Fabrique des rails (Artisanat : 1 fer → 2 rails) ou règle un fabricateur sur « Rails », mets-les dans le train principal (touche-le → « Ouvrir »), puis envoie-le au chantier.';}
-  if(!S.f.side&&view===1)return'Glisse l’écran vers la gauche ou la droite (ou touche les onglets ‹ › sur les bords) : tes usines se construisent sur les côtés. La barre à droite montre toute la ligne : touche-la pour t’y déplacer.';
-  if(!S.b.some(b=>b.type==='foreuse'&&zoneOre(b).minerai))return'Fabrique une foreuse (glisse la barre du bas vers le haut → Artisanat), puis touche-la dans ta barre de raccourcis pour la poser sur les cailloux rouille (minerai de fer). Sa zone d’extraction s’affiche.';
-  if(!S.b.some(b=>b.type==='foreuse'&&zoneOre(b).charbon))return'Pose une 2ᵉ foreuse sur les cailloux noirs (charbon).';
-  if(!has('four'))return'Fabrique un four (dans l’Artisanat), puis pose-le entre tes foreuses : il fond minerai + charbon en fer.';
-  if(!has('fab'))return'Fabrique un fabricateur (dans l’Artisanat) et règle-le sur « Rails » : il assemble le fer du four en rails.';
-  if(S.b.some(b=>b.type==='fab'&&!b.rec))return'Touche ton fabricateur et choisis ce qu’il assemble (« Rails » ou « Traverses »).';
-  if(!has('quai'))return'Fabrique un quai (dans l’Artisanat) et pose-le le long de la grande ligne. Tes petits trains y déposent d’un côté, le train principal y charge de l’autre.';
-  if(!S.ct.lvl&&!S.ct.got&&S.t>60)return'Fort Clark, au bord de la grande ligne, achète des marchandises : touche la ville pour voir son contrat. Livre-le avec un train, tu gagnes des dollars pour la recherche (onglet Recherche de l’inventaire).';
-  if(Object.keys(S.tk).length<4)return'Touche les rails dans ta barre du bas : trace au doigt une voie qui passe le long de tes foreuses, du fabricateur et du quai. 1 rail par case.';
-  if(!small.length)return'Fabrique une motrice (dans l’Artisanat), touche-la dans ta barre du bas, puis touche ta voie pour l’y poser.';
-  if(small.some(T=>!T.wag.length))return'Ta motrice n’a pas de wagon : fabrique un wagon (Artisanat), touche-le dans ta barre du bas, puis touche la motrice.';
-  if(small.every(T=>T.mode!=='auto'))return'Touche ton petit train, puis « Tracer » : touche ses arrêts dans l’ordre (foreuses → four → fabricateur → quai).';
-  if(!has('scierie'))return'Pour les traverses, il faut du bois : pose une scierie sur une forêt, et un fabricateur réglé sur « Traverses ».';
-  const C=camp();if((C.buf.rails||0)<RPK.rails||(C.buf.traverse||0)<RPK.traverse)return'Le chantier attend des rails et des traverses : charge le train principal au quai (touche le quai), puis touche le chantier.';
   return'';
 }
 function updHUD(){
   setChip('#rBois','bois',Math.floor(have('bois')));setChip('#rFer','fer',Math.floor(have('fer')));setChip('#rCh','charbon',Math.floor(have('charbon')));setChip('#rKm','km',km()+' km');{const el=$('#rMoney'),t=(S.money||0)+' $';if(el&&el.textContent!==t)el.textContent=t;}{const n=ITEMS.concat(BITEMS).filter(i=>!['bois','fer'].includes(i)&&have(i)>=1).length,t=(n?'+'+n:''),el=$('#rMore');if(el._t!==t){el._t=t;el.innerHTML='<span>'+t+'</span>'+BAG;}}
-  let h=placing||routing?'':hintText();const el=$('#hint');
-  if(h&&lastHint&&h!==lastHint&&perfT-hintT<3)h=lastHint;
-  if(h!==lastHint){if(h)jlog('hint',h);lastHint=h;hintT=perfT;el.textContent=h;}
+  let h=placing||routing?'':hintText();const el=$('#hint');const ob=!h&&!placing&&!routing?curObj():null;
+  if(h&&lastHint&&h!==lastHint&&perfT-hintT<3&&!lastHint.startsWith('obj:'))h=lastHint;
+  const key2=h?h:ob?'obj:'+ob.n+(OPT.hdet?'d':''):'';
+  if(key2!==lastHint){if(h)jlog('hint',h);else if(ob)jlog('objectif',ob.t);lastHint=key2;hintT=perfT;
+    el.classList.toggle('warn',!!h);el.classList.toggle('obj',!h&&!!ob);
+    el.innerHTML=h?'<span class="wi">⚠</span> '+h:ob?`<span class="oi">${ICON[ob.ic]||''}</span><span class="ot"><b>${ob.t}</b>${OPT.hdet?'<small>'+ob.d+'</small>':''}</span><span class="on">${ob.n}/${ob.N}</span>`:'';}
+  h=h||(ob?'1':'');
   el.hidden=!h||!!sheetK||!!placing||!!routing;
   {const tb=$('#toasts'),base=$('#topbar').offsetHeight,tp=(base+(!el.hidden?el.offsetHeight+14:!$('#banner').hidden?$('#banner').offsetHeight+14:6))+'px';if(tb.style.top!==tp)tb.style.top=tp;}
   const ov=!!sheetK;const fr=OPT.free===1||OPT.free===2;$('#edgeL').hidden=ov||fr||view===0;$('#edgeR').hidden=ov||fr||view===2;$('#minimap').hidden=ov;
@@ -1270,6 +1288,8 @@ cvs.addEventListener('wheel',e=>{e.preventDefault();
     OPT.z=clamp(OPT.z*Math.exp(-e.deltaY*.0025),ZMIN,ZMAX);resize();camX=wx-(mx-W/2)/ts;camY=wy-(my-H/2)/th;clampX();clampCam();saveOpt();return;}
   camY+=e.deltaY/th*.6;clampCam();},{passive:false});
 $('#sheet').addEventListener('pointerdown',e=>e.stopPropagation());
+/* Toucher la carte d'objectif : montrer ou cacher le détail. */
+$('#hint').addEventListener('pointerdown',e=>e.stopPropagation());$('#hint').addEventListener('click',()=>{OPT.hdet=OPT.hdet?0:1;saveOpt();snd('click');updHUD();});
 /* Inventaire : appui demi-long (0,3 s) sur un objet, puis glisser pour le déplacer ; lâcher sur une case = échange (ou regroupe la même chose). */
 let ivDrag=null,ivDragT=0;
 function ivDragEnd(target){const d=ivDrag;if(!d)return;clearTimeout(d.tm);ivDrag=null;
