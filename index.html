@@ -167,7 +167,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 const $=s=>document.querySelector(s);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const key=(x,y)=>x+','+y;
-const colOf=k=>+k.slice(0,k.indexOf(',')),rowOf=k=>+k.slice(k.indexOf(',')+1);
+/* Lire « x,y » des milliers de fois par image coûte cher : chaque case n'est découpée qu'une fois. */
+const KXY=new Map(),kxy=k=>{let v=KXY.get(k);if(!v){const i=k.indexOf(',');v=[+k.slice(0,i),+k.slice(i+1),null];KXY.set(k,v);}return v;};
+const colOf=k=>kxy(k)[0],rowOf=k=>kxy(k)[1];
 function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function hash(x,y){let h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296;}
 const sstep=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
@@ -178,7 +180,8 @@ const sstep=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
    des fabricateurs qu'il règle, et des quais au bord de la grande ligne.
    Les petits trains roulent sur les voies secondaires (jamais sur la grande ligne) ;
    le train principal ne roule que sur la grande ligne : dépôt ↔ quais ↔ chantier. */
-const MC=16,COLS=33,ROW0=12,GOAL=100,ROWS=ROW0+GOAL+16,FOG=8,SEED0=1869;
+/* 45 colonnes, de XMIN à COLS-1 : la grande ligne reste en 16, les anciennes parties gardent donc leurs positions. */
+const MC=16,XMIN=-6,COLS=39,ROW0=12,GOAL=100,ROWS=ROW0+GOAL+16,FOG=8,SEED0=1869;
 /* Cases carrées (K=1), 15 dans la largeur de l'écran. */
 const K=1,TILES=15,ZF=.5;
 const SAVE='grandeligne-p2',REC='grandeligne-p2-rec';
@@ -220,7 +223,17 @@ function tickRS(dt){const c=S.rs&&S.rs.cur;if(!c)return;const pk=rsPk(c.id),N=rs
     b.st2='';b.prog+=dt/UNIT_T*mulM();if(b.prog>=1){b.prog=0;c.p+=1/N;}}
   if(c.p>=1){S.rs.lv[c.id]=rsLv(c.id)+1;S.rs.cur=null;applyRS();snd('km');toast('Recherche terminée : '+RS[c.id].n+' niveau '+rsLv(c.id)+'.','big');}}
 /* La ville : un bâtiment fixe au bord de la grande ligne. */
-function addVille(s){if(!s.mk)s.mk={};if(s.b.some(b=>b.type==='ville'))return;
+/* Les bords de la carte : de gros gisements, trop loin pour les voies de mine, faits pour les petits trains. */
+function addWide(s){if(s.wide)return;s.wide=1;const r=mulberry(s.seed*7+45);
+  const used=new Set([...Object.keys(s.tk),...Object.keys(s.mk)]);for(const b of s.b)for(let i=0;i<(b.w||2);i++)for(let j=0;j<(b.h||2);j++)used.add(key(b.x+i,b.y+j));
+  const KS=['minerai','charbon','bois'];
+  for(const sg of[-1,1]){let n=Math.floor(r()*3);for(let y=8+r()*4;y<ROWS-5;y+=9+r()*5){
+    const k=KS[n++%3],cx=MC+.5+sg*(17+r()*2.5),cy=y+r()*2,rad=2.3+r()*.9;
+    for(let yy=Math.floor(cy-rad-1);yy<=cy+rad+1;yy++)for(let x=Math.floor(cx-rad-1);x<=cx+rad+1;x++){
+      const kk=key(x,yy);if(x<XMIN||x>=COLS||yy<4||yy>=ROWS||isRiver(yy)||used.has(kk)||s.ore[kk])continue;
+      if(Math.hypot(x+.5-cx,yy+.5-cy)>rad*(.75+.35*hash(x*3+s.seed,yy*5)))continue;
+      s.ore[kk]={k,a:k==='bois'?999:Math.round(140+r()*120)};}}}}
+function addVille(s){if(!s.mk)s.mk={};for(const k in s.mk)for(const c of s.mk[k].L)if(!c.l)c.l=1;addWide(s);if(s.b.some(b=>b.type==='ville'))return;
   const used=new Set();for(const b of s.b)for(let dx=0;dx<(b.w||2);dx++)for(let dy=0;dy<(b.h||2);dy++)used.add(key(b.x+dx,b.y+dy));
   for(let y=5;y<ROW0-4+30;y++){const T=[];for(let dx=0;dx<2;dx++)for(let dy=0;dy<3;dy++)T.push(key(MC+1+dx,y+dy));if(T.some(k=>used.has(k)||s.tk[k]!=null))continue;
     for(const k of T)delete s.ore[k];s.b.push({id:s.nextId++,type:'ville',x:MC+1,y,w:2,h:3,buf:{},name:'Fort Clark'});break;}
@@ -266,6 +279,8 @@ const BITEMS=['foreuse','foreuse2','scierie','four','four2','fab','fab2','bureau
 const STACK=it=>BITEMS.includes(it)?10:50;
 const HCRAFT={
   mine:{n:'Voie de mine',in:{bois:1,fer:1},out:{mine:4},t:2},
+  tunnel:{n:'Tunnel (entrée + sortie)',in:{mine:4,fer:3},out:{tunnel:2},t:4},
+  repart:{n:'Répartiteur',in:{mine:2,engrenage:1},out:{repart:1},t:4},
   grue:{n:'Grue',in:{bois:2,fer:2},out:{grue:1},t:3},
   traverse:{n:'Traverses',in:{bois:2},out:{traverse:1},t:8},
   rails:{n:'Rails',in:{fer:1},out:{rails:2},t:10},
@@ -283,7 +298,7 @@ const HCRAFT={
   ptrain:{n:'Motrice',in:{fer:12,bois:8},out:{ptrain:1},t:8},
   wagon:{n:'Wagon',in:{fer:4,bois:2},out:{wagon:1},t:4},
 };
-Object.assign(INAME,{foreuse:'foreuse',scierie:'scierie',four:'four',four2:'four 2',foreuse2:'foreuse 2',fab2:'fabricateur 2',bureau:'bureau d’études',fab:'fabricateur',quai:'quai',grue:'grue',mine:'voies de mine',ptrain:'motrice',wagon:'wagon'});
+Object.assign(INAME,{foreuse:'foreuse',scierie:'scierie',four:'four',four2:'four 2',foreuse2:'foreuse 2',fab2:'fabricateur 2',bureau:'bureau d’études',fab:'fabricateur',quai:'quai',grue:'grue',mine:'voies de mine',tunnel:'tunnels',repart:'répartiteur',ptrain:'motrice',wagon:'wagon'});
 
 /* =================== carte ===================
    Minerai par case, comme des gisements : chaque case a une sorte et une quantité. */
@@ -291,12 +306,13 @@ function gen(seed){
   const r=mulberry(seed),ore={};
   function blob(k,cx,cy,rad){
     for(let y=Math.floor(cy-rad-1);y<=Math.ceil(cy+rad+1);y++)for(let x=Math.floor(cx-rad-1);x<=Math.ceil(cx+rad+1);x++){
-      if(x<1||x>COLS-2||Math.abs(x-MC)<2||y<4||y>=ROWS)continue;
+      if(x<1||x>31||Math.abs(x-MC)<2||y<4||y>=ROWS)continue;
       if(Math.hypot(x+.5-cx,y+.5-cy)>rad*(.75+.35*hash(x*3+seed,y*5)))continue;
       const kk=key(x,y);if(ore[kk])continue;
       ore[kk]={k,a:k==='bois'?999:Math.round(30+r()*60)};
     }
   }
+  /* (Les bords, x < 0 et x > 32, sont remplis par addWide.) */
   /* Départ garanti : fer et charbon à gauche, forêts des deux côtés. */
   blob('minerai',MC-7.5,7.5,2.1);blob('charbon',MC-4.5,14.5,1.9);blob('bois',MC-9,15,2.2);
   blob('bois',MC+6,8,2.2);blob('minerai',MC+8.5,17,2);
@@ -332,7 +348,7 @@ function fresh(seed){
 /* =================== voies secondaires ===================
    S.tk[case] = masque des liaisons : 1 haut, 2 droite, 4 bas, 8 gauche. */
 const DIRS=[[0,-1,1],[1,0,2],[0,1,4],[-1,0,8]],OPP={1:4,2:8,4:1,8:2};
-function trackOK(k){const x=colOf(k),y=rowOf(k);if(isRiver(y))return'Pas sur la rivière.';if(x<0||x>=COLS)return'Hors de la carte.';if(x===MC)return'Pas sur la grande ligne.';if(y<3)return'Trop près du dépôt.';if(y>=camp().y)return'Le rail n’est pas encore arrivé ici.';if(BLD.has(k))return'Un bâtiment est là.';if(S.mk[k])return'Une voie de mine passe ici.';return'';}
+function trackOK(k){const x=colOf(k),y=rowOf(k);if(isRiver(y))return'Pas sur la rivière.';if(x<XMIN||x>=COLS)return'Hors de la carte.';if(x===MC)return'Pas sur la grande ligne.';if(y<3)return'Trop près du dépôt.';if(y>=camp().y)return'Le rail n’est pas encore arrivé ici.';if(BLD.has(k))return'Un bâtiment est là.';if(S.mk[k])return'Une voie de mine passe ici.';return'';}
 function link(a,b){
   const dx=colOf(b)-colOf(a),dy=rowOf(b)-rowOf(a);const d=DIRS.find(q=>q[0]===dx&&q[1]===dy);if(!d)return false;
   for(const k of[a,b])if(S.tk[k]==null){const r=trackOK(k);if(r){toast(r);snd('no');return false;}if(!canPay(C_TRACK)){toast('Il faut 1 rail par case de voie : fabrique-les dans ton inventaire.');snd('no');return false;}pay(C_TRACK);S.tk[k]=0;}
@@ -370,7 +386,7 @@ function spot(type,bx,by){
   const C=camp(),o={type,bx,by,ok:false},bad=r=>(o.reason=r,o);
   const b={x:bx,y:by,w:BT[type].w||2,h:BT[type].h||2,type};o.w=b.w;o.h=b.h;
   const tiles=bTiles(b);
-  if(tiles.some(k=>{const x=colOf(k);return x<0||x>=COLS||x===MC;}))return bad('Pas sur la grande ligne.');
+  if(tiles.some(k=>{const x=colOf(k);return x<XMIN||x>=COLS||x===MC;}))return bad('Pas sur la grande ligne.');
   if(by<3)return bad('Trop près du dépôt.');
   if(by+b.h-1>=C.y)return bad('Le rail n’est pas encore arrivé ici.');
   if(tiles.some(k=>isRiver(rowOf(k))))return bad('Pas sur la rivière.');
@@ -589,37 +605,124 @@ function tickCamp(dt){
 function onKm(){const k=km();if(k>=GOAL){S.done=S.t;snd('win');setTimeout(showEnd,900);return;}if(k%10===0){toast('Kilomètre '+k+' !','big');snd('km');}}
 /* =================== voies de mine (les « tapis ») et grues (les « bras ») ===================
    S.mk[case] = {d, L} : d = sens (0 haut, 1 droite, 2 bas, 3 gauche) ; L = wagonnets, le plus avancé d'abord,
-   {it, p, f} : p = avancée dans la case (0 à 1), f = sens d'où il arrive (pour dessiner les virages).
+   {it, p, f, l} : p = avancée dans la case (0 à 1), f = sens d'où il arrive (pour dessiner les virages),
+   l = rang : -1 à gauche, 1 à droite du sens de marche. Les deux rangs sont indépendants, comme dans Factorio.
+   u/g = bouche de tunnel (voir plus bas) ; sp = répartiteur.
    Les foreuses et scieries versent toutes seules sur une voie voisine. Pour le reste, il faut une grue. */
 const MGAP=.34,MSPD=1.2,GSW=.55;
 const DN=['haut','droite','bas','gauche'];
-const mStep=(k,d)=>key(colOf(k)+DIRS[d][0],rowOf(k)+DIRS[d][1]);
+const mStep=(k,d)=>{const v=kxy(k);return(v[2]||(v[2]=DIRS.map(q=>key(v[0]+q[0],v[1]+q[1]))))[d];};
 function mineOK(k){const r=trackOK(k);if(r)return r;if(S.tk[k]!=null)return'Une voie ferrée passe ici.';return'';}
-function mineCheck(P){let n=0;for(const k of P)if(!S.mk[k]){const r=mineOK(k);if(r)return{bad:r,n};n++;}
-  if(invCount('mine')<n)return{bad:'Il faut '+n+' voies de mine (tu en as '+invCount('mine')+').',n};return{bad:'',n};}
+/* Plan de pose d'un tracé. Un obstacle franchi tout droit (voie ferrée, bâtiment, grande ligne, autre voie de mine en
+   travers) devient un tunnel automatique : T = [[entrée, sortie]] en indices de P. */
+const stepDir=(a,b)=>DIRS.findIndex(q=>q[0]===colOf(b)-colOf(a)&&q[1]===rowOf(b)-rowOf(a));
+const minePass=k=>{const x=colOf(k),y=rowOf(k);return x>=XMIN&&x<COLS&&y>=3&&y<camp().y;};
+function minePlan(P){
+  const N=P.length,E=[];for(let i=1;i<N;i++)E.push(stepDir(P[i-1],P[i])); /* E[i] : sens de i vers i+1 */
+  const obs=i=>{const m=S.mk[P[i]];if(!m)return!!mineOK(P[i]);return i>0&&i<N-1&&E[i-1]===E[i]&&m.d%2!==E[i]%2;};
+  const T=[],fail=b=>({bad:b,n:0,nt:0,T:[]});
+  for(let i=0;i<N;i++){if(!obs(i))continue;
+    const why=S.mk[P[i]]?'':mineOK(P[i]);
+    let j=i;while(j+1<N&&(obs(j+1)||j+2<N&&obs(j+2)))j++; /* une seule case libre entre deux obstacles : on reste dessous */
+    const a=i-1,b=j+1;
+    if(a<0||b>=N||T.length&&T[T.length-1][1]>=a)return fail(why||'Pas assez de place pour un tunnel.');
+    for(let q=a;q<b;q++)if(E[q]!==E[a])return fail(why||'Un tunnel va tout droit.');
+    for(let q=i;q<=j;q++)if(!minePass(P[q]))return fail(mineOK(P[q])||'On ne passe pas ici.');
+    if(j-i+1>TUNMAX)return fail('Trop large : un tunnel passe sous '+TUNMAX+' cases au plus.');
+    const r=tunCheck(P.slice(a,b+1),1);if(r)return fail(r);
+    T.push([a,b]);i=j;}
+  const skip=new Set();for(const[a,b]of T)for(let q=a;q<=b;q++)skip.add(q);
+  let n=0;for(let i=0;i<N;i++){if(skip.has(i))continue;const t=S.mk[P[i]];
+    if(!t)n++;else if(t.u&&!(N>1&&(i===0?t.u===2&&E[0]===t.d:i===N-1&&t.u===1&&E[i-1]===t.d)))return fail('Un tunnel est ici : arrive par son entrée, ou repars de sa sortie.');}
+  return{bad:'',n,nt:T.length*2,T,skip};}
+function mineCheck(P){const q=minePlan(P);if(q.bad)return q;
+  if(invCount('tunnel')<q.nt)q.bad='Pour passer dessous, il faut '+q.nt+' tunnels (tu en as '+invCount('tunnel')+').';
+  else if(invCount('mine')<q.n)q.bad='Il faut '+q.n+' voies de mine (tu en as '+invCount('mine')+').';
+  return q;}
 /* Sens de chaque case d'un tracé : vers la suivante ; la dernière garde le sens d'arrivée, ou le sien si on rejoint une voie. */
-function mineDirs(P){return P.map((k,i)=>{if(i<P.length-1)return DIRS.findIndex(q=>q[0]===colOf(P[i+1])-colOf(k)&&q[1]===rowOf(P[i+1])-rowOf(k));
-  if(S.mk[k])return S.mk[k].d;return i?DIRS.findIndex(q=>q[0]===colOf(k)-colOf(P[i-1])&&q[1]===rowOf(k)-rowOf(P[i-1])):2;});}
-function mineLay(P){const D=mineDirs(P);let n=0;P.forEach((k,i)=>{if(S.mk[k])S.mk[k].d=D[i];else{invTake('mine',1);S.mk[k]={d:D[i],L:[]};n++;}});return n;}
-function unMine(k){const m=S.mk[k];if(!m)return;for(const c of m.L)invGive(c.it,1);delete S.mk[k];invGive('mine',1);}
+function mineDirs(P){return P.map((k,i)=>{const t=S.mk[k];if(t&&(t.u||t.sp))return t.d;if(i<P.length-1)return stepDir(k,P[i+1]);
+  if(t)return t.d;return i?stepDir(P[i-1],k):2;});}
+function mineLay(P){const D=mineDirs(P),q=minePlan(P),hid=q.skip||new Set();let n=0;
+  P.forEach((k,i)=>{if(hid.has(i))return;if(S.mk[k])S.mk[k].d=D[i];else{invTake('mine',1);S.mk[k]={d:D[i],L:[]};n++;}});
+  for(const[a,b]of q.T)tunLay(P.slice(a,b+1));return n;}
+function unMine(k){const m=S.mk[k];if(!m)return;if(m.u){unTunnel(k);return;}for(const c of m.L)invGive(c.it,1);delete S.mk[k];invGive(m.sp?'repart':'mine',1);}
 /* Place libre pour un wagonnet à la position p d'une case. */
-const mRoom=(m,p)=>m.L.every(c=>Math.abs(c.p-p)>=MGAP-1e-6);
-function mAdd(m,it,p,f){const c={it,p,f};let i=m.L.findIndex(q=>q.p<p);if(i<0)i=m.L.length;m.L.splice(i,0,c);}
+const mRoom=(m,p,l)=>m.L.every(c=>c.l!==l||Math.abs(c.p-p)>=MGAP-1e-6);
+/* Rang du côté où se trouve la direction q, vu d'une voie de sens d (0 = dans l'axe). */
+const laneTo=(d,q)=>q===(d+1)%4?1:q===(d+3)%4?-1:0;
+/* Passage à la case suivante : même rang, sauf en arrivant de côté sur une voie droite (rang du côté d'arrivée). */
+const mSide=(d,nk)=>!S.mk[nk].sp&&mFrom(nk,S.mk)!==d;
+const mLane=(l,d,nk)=>mSide(d,nk)?laneTo(S.mk[nk].d,(d+2)%4)||l:l;
+/* Rang où une grue dépose : le plus loin d'elle. */
+const gLane=b=>laneTo(S.mk[gFront(b)].d,b.d)||1;
+function mAdd(m,it,p,f,l,s){const c={it,p,f,l};if(s)c.s=1;let i=m.L.findIndex(q=>q.p<p);if(i<0)i=m.L.length;m.L.splice(i,0,c);}
+/* ---------- tunnels ----------
+   Comme les convoyeurs souterrains de Factorio : une entrée (u:1) et une sortie (u:2) dans le même axe, g cases
+   cachées entre les deux (TUNMAX au plus). Dans l'entrée, p va de 0 à 1+g : au-delà de .5 le wagonnet est sous terre.
+   Rien n'occupe la surface entre les deux bouches : voies, bâtiments, grande ligne et rivière passent au-dessus. */
+const TUNMAX=4;
+const jump=(k,d,n)=>key(colOf(k)+DIRS[d][0]*n,rowOf(k)+DIRS[d][1]*n);
+const tunOther=k=>{const m=S.mk[k];return jump(k,m.u===1?m.d:(m.d+2)%4,m.g+1);};
+/* Case suivante d'une voie, et droit d'y entrer (pas à contresens, ni par le côté ou l'arrière d'un tunnel). */
+const mNext=(k,m)=>m.u===1?tunOther(k):mStep(k,m.d);
+const mOpen=(m,n)=>!!n&&(m.u===1||(n.u?n.u===1&&n.d===m.d:n.d!==(m.d+2)%4));
+const mEnd=m=>m.u===1?1+m.g:1;
+/* Tracé d'un tunnel au doigt : tout droit, de l'entrée vers la sortie, limité à la portée. */
+function tunPath(a,b){const dx=colOf(b)-colOf(a),dy=rowOf(b)-rowOf(a),h=Math.abs(dx)>=Math.abs(dy),n=Math.min(TUNMAX+1,Math.abs(h?dx:dy)),d=h?(dx<0?3:1):(dy<0?0:2);
+  const o=[];for(let i=0;i<=n;i++)o.push(jump(a,d,i));return o;}
+function tunCheck(P,auto){const a=P[0],b=P[P.length-1],n=P.length-2;
+  if(n<1)return'Éloigne la sortie : il faut au moins une case entre les deux bouches.';
+  if(!auto&&invCount('tunnel')<2)return'Il faut 2 tunnels : une entrée et une sortie.';
+  const d=stepDir(a,P[1]);
+  for(const k of[a,b]){const m=S.mk[k];if(m&&(m.u||m.sp||m.d!==d))return m.u?'Un tunnel est déjà ici.':'La voie de mine ne va pas dans ce sens ici.';if(!m){const r=mineOK(k);if(r)return r;}}
+  const mine=new Set(P);
+  for(const k in S.mk){const m=S.mk[k];if(m.u!==1||m.d%2!==d%2)continue;for(let i=0;i<=m.g+1;i++)if(mine.has(jump(k,m.d,i)))return'Un autre tunnel passe déjà dans cet axe.';}
+  return'';}
+/* Les bouches peuvent remplacer une voie de mine déjà posée dans le même sens : elle revient dans l'inventaire. */
+function tunLay(P){const a=P[0],b=P[P.length-1],d=stepDir(a,P[1]),g=P.length-2;invTake('tunnel',2);
+  [a,b].forEach((k,i)=>{const L=S.mk[k]?S.mk[k].L:[];if(S.mk[k])invGive('mine',1);S.mk[k]={d,L,u:i+1,g};});}
+function unTunnel(k){const o=tunOther(k);for(const q of[k,o]){const m=S.mk[q];if(!m)continue;for(const c of m.L)invGive(c.it,1);delete S.mk[q];}invGive('tunnel',2);}
+/* Inverser : l'entrée devient la sortie. Ce qui roulait dedans revient dans l'inventaire. */
+function flipTunnel(k){const o=tunOther(k);for(const q of[k,o]){const m=S.mk[q];for(const c of m.L)invGive(c.it,1);m.L=[];m.u=3-m.u;m.d=(m.d+2)%4;}snd('click');}
+/* ---------- répartiteur ----------
+   Une case de voie de mine (sp:1) qui envoie les wagonnets à tour de rôle devant, à gauche et à droite,
+   vers les voies qui en repartent. Si une sortie est pleine, tout va aux autres. */
+function spGives(M,k,q){const s=M[k];if(q===(s.d+2)%4)return false;const nk=mStep(k,q),n=M[nk];if(!n||n.d===(q+2)%4)return false;
+  if(n.u)return n.u===1&&n.d===q;if(n.sp)return n.d===q;if(q===s.d||n.d===q)return true;
+  const b=M[mStep(nk,(n.d+2)%4)];return!(b&&b.u!==1&&b.d===n.d);} /* une voie qui longe le répartiteur n'est pas une sortie */
+const spOuts=(k,m)=>[m.d,(m.d+1)%4,(m.d+3)%4].filter(q=>spGives(S.mk,k,q));
+function spPick(k,m,c){const O=spOuts(k,m);m.rr=m.rr||{};const r=m.rr[c.l]||0;
+  for(let i=0;i<O.length;i++){const j=(r+i)%O.length,q=O[j],nk=mStep(k,q);if(mRoom(S.mk[nk],0,mLane(c.l,q,nk))){m.rr[c.l]=j+1;return q;}}return-1;}
+function placeRepart(k){const m=S.mk[k];
+  if(m&&m.sp){m.d=(m.d+1)%4;snd('click');return;}
+  if(m&&m.u){toast('Un tunnel est ici.');snd('no');return;}
+  if(!m){const r=mineOK(k);if(r){toast(r);snd('no');return;}}
+  if(!invTake('repart',1))return;
+  if(m){m.sp=1;invGive('mine',1);}else{let d=2;for(let q=0;q<4;q++){const n=S.mk[mStep(k,(q+2)%4)];if(n&&n.d===q)d=q;}S.mk[k]={d,L:[],sp:1};}
+  snd('build');jlog('repart');if(invCount('repart')<1)stopPlace();else updSelbar();}
 let mFlip=0;
 function tickMine(dt){
   const K=Object.keys(S.mk);if((mFlip^=1))K.reverse(); /* à une jonction, chacun son tour */
   for(const k of K){const m=S.mk[k];if(!m.L.length)continue;
-    const nk=mStep(k,m.d),n=S.mk[nk],open=n&&n.d!==(m.d+2)%4;
-    for(let i=0;i<m.L.length;i++){const c=m.L[i],ahead=i?m.L[i-1].p-MGAP:open?9:.85;
-      const p=Math.min(c.p+MSPD*dt,Math.max(c.p,ahead));
-      if(p>=1&&i===0){if(mRoom(n,0)){m.L.shift();mAdd(n,c.it,Math.min(p-1,.1),m.d);i--;continue;}c.p=Math.max(c.p,Math.min(p,.99));}
-      else c.p=p;}
+    const nk0=mNext(k,m),open=m.sp||mOpen(m,S.mk[nk0]),end=mEnd(m);let aL=99,aR=99; /* dernier wagonnet vu sur chaque rang */
+    for(let i=0;i<m.L.length;i++){const c=m.L[i],pa=c.l<0?aL:aR,first=pa===99;
+      let p=Math.min(c.p+MSPD*dt,Math.max(c.p,first?open?99:.85:pa-MGAP));
+      if(m.sp&&p>=.5&&c.o==null){const q=spPick(k,m,c);if(q<0)p=Math.max(c.p,.5);else c.o=q;}
+      if(p>=end&&first){let d=m.d,nk=nk0;if(m.sp){d=c.o==null?m.d:c.o;nk=mStep(k,d);if(!spGives(S.mk,k,d)||!mRoom(S.mk[nk],0,mLane(c.l,d,nk))){const q=spPick(k,m,c);if(q>=0){d=c.o=q;nk=mStep(k,q);}else nk=null;}}
+        const n=nk&&S.mk[nk];
+        if(n){const sd=mSide(d,nk),l=mLane(c.l,d,nk);if(mRoom(n,0,l)){m.L.splice(i,1);mAdd(n,c.it,Math.min(p-end,.1),d,l,sd);i--;continue;}}
+        c.p=Math.max(c.p,Math.min(p,end-.01));}
+      else c.p=p;
+      if(c.l<0)aL=c.p;else aR=c.p;}
+    for(let i=1;i<m.L.length;i++)if(m.L[i].p>m.L[i-1].p){m.L.sort((a,b)=>b.p-a.p);break;}
   }
   /* Extraction : dépôt direct sur une voie de mine voisine, à tour de rôle. */
   for(const b of S.b){const t=BT[b.type];if(!t||!t.zone)continue;
     if((b.buf.charbon||0)>=1&&(b.fuel||0)<1){b.buf.charbon--;b.fuel=(b.fuel||0)+1;}
     const it=outsOf(b)[0];if(!it)continue;const R=ringTiles(b);
-    for(let i=0;i<R.length;i++){const j=((b.oi||0)+i)%R.length,m=S.mk[R[j]];if(m&&mRoom(m,.5)){mAdd(m,it,.5,m.d);b.buf[it]--;b.oi=j+1;break;}}}
+    for(let i=0;i<R.length;i++){const j=((b.oi||0)+i)%R.length,m=S.mk[R[j]];if(!m)continue;
+      /* le rang le plus proche de la foreuse ; dans l'axe, un rang puis l'autre */
+      const x=colOf(R[j]),y=rowOf(R[j]),q=x<b.x?1:x>=b.x+b.w?3:y<b.y?2:0,l=laneTo(m.d,q)||((b.ol=-(b.ol||1)));if(mRoom(m,.5,l)){mAdd(m,it,.5,m.d,l);b.buf[it]--;b.oi=j+1;break;}}}
   tickPiles();
   for(const b of S.b)if(b.type==='grue')tickGrue(b,dt);
 }
@@ -627,7 +730,7 @@ function tickMine(dt){
    Sans voie de mine à côté, une foreuse ou une scierie dépose en tas sur une case libre voisine (b.oz = côté choisi).
    Le tas EST son contenu (b.buf) : grues, trains et doigt y prennent la même chose. */
 let PILE=new Map(),PILEOF=new Map();
-function pileFree(k){const x=colOf(k),y=rowOf(k);return x>=0&&x<COLS&&x!==MC&&y>=3&&!isRiver(y)&&!BLD.has(k)&&S.tk[k]==null&&!S.mk[k]&&!PILE.has(k);}
+function pileFree(k){const x=colOf(k),y=rowOf(k);return x>=XMIN&&x<COLS&&x!==MC&&y>=3&&!isRiver(y)&&!BLD.has(k)&&S.tk[k]==null&&!S.mk[k]&&!PILE.has(k);}
 function tickPiles(){PILE=new Map();PILEOF=new Map();
   for(const b of S.b){const t=BT[b.type];if(!t||!t.zone)continue;const R=ringTiles(b);if(R.some(k=>S.mk[k]))continue;
     for(let i=0;i<R.length;i++){const k=R[((b.oz==null?1:b.oz)+i)%R.length];if(pileFree(k)){PILE.set(k,b.id);PILEOF.set(b.id,k);break;}}}}
@@ -642,6 +745,7 @@ function drawPiles(top,bot){
     for(const[px,py]of[[0,.2],[-.26,.2],[.26,.2],[-.13,-.02],[.13,-.02],[0,-.22]].slice(0,m))itemIcon(it,cx+px*ts,cy+py*ts,s);
     if(OPT.stock){ctx.font=`700 ${Math.round(clamp(ts*.36,9,13))}px 'Barlow Semi Condensed',sans-serif`;ctx.textAlign='right';ctx.textBaseline='alphabetic';ctx.lineWidth=3;ctx.strokeStyle='#FBF3E0';ctx.strokeText(n,cx+ts*.5,cy+ts*.5);ctx.fillStyle=n>=OUTCAP?'#B5532A':'#2A1D14';ctx.fillText(n,cx+ts*.5,cy+ts*.5);}}
 }
+const mHid=(m,c)=>m.u===1?c.p>.62:m.u===2&&c.p<.38;
 /* ---------- grues ---------- */
 const gBld=k=>{const id=BLD.get(k);if(id==null)return null;const b=BYID.get(id);return b&&b.type!=='grue'&&b.type!=='depot'&&b.type!=='camp'?b:null;};
 /* D'où on peut prendre : un bâtiment, ou son tas par terre. */
@@ -655,15 +759,15 @@ function gWants(t,it){
   if(need)return(t.buf[it]||0)<Math.max(4,need*2);
   return accepts(t,it);
 }
-function gDropOK(b,it,strict){const k=gFront(b),m=S.mk[k];if(m)return mRoom(m,.5);const t=gBld(k);return!!t&&(strict?gWants(t,it):accepts(t,it));}
+function gDropOK(b,it,strict){const k=gFront(b),m=S.mk[k];if(m)return mRoom(m,.5,gLane(b));const t=gBld(k);return!!t&&(strict?gWants(t,it):accepts(t,it));}
 function gPick(b){
   const k=gBack(b),m=S.mk[k],ok=it=>(!b.flt||b.flt===it)&&(S.mk[gFront(b)]?true:gDropOK(b,it,1));
   if(!S.mk[gFront(b)]&&!gBld(gFront(b)))return null;
-  if(m){const i=m.L.findIndex(c=>c.p>.2&&ok(c.it));if(i<0)return null;return m.L.splice(i,1)[0].it;}
+  if(m){const i=m.L.findIndex(c=>c.p>.2&&!mHid(m,c)&&ok(c.it));if(i<0)return null;return m.L.splice(i,1)[0].it;}
   const t=gSrc(k);if(!t)return null;const it=outsOf(t).find(ok);if(!it)return null;takeOut(t,it);return it;
 }
 function tickGrue(b,dt){
-  if(b.it){b.ph=Math.min(1,b.ph+dt/GSW);if(b.ph>=1&&gDropOK(b,b.it)){const m=S.mk[gFront(b)];if(m)mAdd(m,b.it,.5,m.d);else put(gBld(gFront(b)),b.it);b.it=null;}}
+  if(b.it){b.ph=Math.min(1,b.ph+dt/GSW);if(b.ph>=1&&gDropOK(b,b.it)){const m=S.mk[gFront(b)];if(m)mAdd(m,b.it,.5,m.d,gLane(b));else put(gBld(gFront(b)),b.it);b.it=null;}}
   else if(b.ph>0)b.ph=Math.max(0,b.ph-dt/GSW);
   else b.it=gPick(b);
 }
@@ -692,22 +796,44 @@ const gName=k=>{if(S.mk[k])return'la voie de mine';const b=gBld(k);if(b)return b
 /* ---------- dessin ---------- */
 const mPt=(k,d,p,f)=>{const cx=colOf(k)+.5,cy=rowOf(k)+.5,u=p-.5,q=DIRS[p<.5?f:d];return[cx+q[0]*u,cy+q[1]*u];};
 /* D'où vient la voie : tout droit s'il y a une voie derrière, sinon le seul côté qui l'alimente (virage). */
-function mFrom(k,M){const d=M[k].d,feeds=q=>{const n=M[mStep(k,(q+2)%4)];return n&&n.d===q;};if(feeds(d))return d;const s=[(d+1)%4,(d+3)%4].filter(feeds);return s.length===1?s[0]:d;}
+function mFrom(k,M){const d=M[k].d;if(M[k].u)return d;const feeds=q=>{const n=M[mStep(k,(q+2)%4)];return n&&n.u!==1&&(n.sp?spGives(M,mStep(k,(q+2)%4),q):n.d===q);};if(feeds(d))return d;const s=[(d+1)%4,(d+3)%4].filter(feeds);return s.length===1?s[0]:d;}
 function drawMine(top,bot,M,alpha,bad){
   ctx.save();ctx.globalAlpha=alpha||1;ctx.lineJoin='round';ctx.lineCap='butt';
-  const K=Object.keys(M).filter(k=>{const y=rowOf(k);return y>=top&&y<=bot;}),P=K.map(k=>{const f=mFrom(k,M);return[mPt(k,M[k].d,0,f),mPt(k,M[k].d,.5,f),mPt(k,M[k].d,1,f)];});
+  const xa=camX-W/2/ts-1,xb=camX+W/2/ts,K=Object.keys(M).filter(k=>{const y=rowOf(k),x=colOf(k);return y>=top&&y<=bot&&x>=xa&&x<=xb;}),P=K.map(k=>{const f=mFrom(k,M),u=M[k].u;return[mPt(k,M[k].d,u===2?.5:0,f),mPt(k,M[k].d,.5,f),mPt(k,M[k].d,u===1?.5:1,f)];});
   const pass=(col,w,dash)=>{ctx.strokeStyle=col;ctx.lineWidth=w;ctx.setLineDash(dash||[]);ctx.beginPath();for(const q of P){ctx.moveTo(X(q[0][0]),Y(q[0][1]));ctx.lineTo(X(q[1][0]),Y(q[1][1]));ctx.lineTo(X(q[2][0]),Y(q[2][1]));}ctx.stroke();};
-  pass(bad?'rgba(181,83,42,.5)':'rgba(70,45,20,.28)',ts*.72);pass(bad?'#B5532A':'#8a6238',ts*.66,[ts*.09,ts*.16]);pass('#3f3a36',ts*.4);pass('#b99a68',ts*.29);ctx.setLineDash([]);
+  pass(bad?'rgba(181,83,42,.5)':'rgba(70,45,20,.28)',ts*.94);pass(bad?'#B5532A':'#8a6238',ts*.9,[ts*.09,ts*.16]);pass('#3f3a36',ts*.72);pass('#b99a68',ts*.62);pass('rgba(63,58,54,.35)',Math.max(1,ts*.04));ctx.setLineDash([]);
   /* petits chevrons qui avancent : on voit le sens d'un coup d'œil */
   ctx.strokeStyle='rgba(60,40,20,.75)';ctx.lineWidth=Math.max(1.4,ts*.055);
-  K.forEach(k=>{const m=M[k];if(m.L&&m.L.length>1)return;const p=alpha?.6:(perfT*MSPD*.5+.3)%1,q=mPt(k,m.d,p,mFrom(k,M)),a=DIRS[p<.5?mFrom(k,M):m.d],s=.09;
+  K.forEach(k=>{const m=M[k];if(m.u||m.sp||m.L&&m.L.length>1)return;const p=alpha?.6:(perfT*MSPD*.5+.3)%1,q=mPt(k,m.d,p,mFrom(k,M)),a=DIRS[p<.5?mFrom(k,M):m.d],s=.09;
     ctx.beginPath();ctx.moveTo(X(q[0]-a[0]*s-a[1]*s),Y(q[1]-a[1]*s-a[0]*s));ctx.lineTo(X(q[0]+a[0]*s),Y(q[1]+a[1]*s));ctx.lineTo(X(q[0]-a[0]*s+a[1]*s),Y(q[1]-a[1]*s+a[0]*s));ctx.stroke();});
   ctx.restore();
 }
-function drawCarts(top,bot){
-  for(const k in S.mk){const y=rowOf(k);if(y<top||y>bot)continue;const m=S.mk[k];
-    for(const c of m.L){const q=mPt(k,m.d,c.p,c.f),x=X(q[0]),yy=Y(q[1]),s=ts*.34;ctx.fillStyle='#2f2925';rr(x-s*.62,yy-s*.42,s*1.24,s*.98,s*.2);ctx.fill();itemIcon(c.it,x,yy-s*.12,s*.95);}}
+/* Position d'un wagonnet : le milieu de son rang, en suivant le virage. */
+function cPt(k,m,c){const d=c.o==null?m.d:c.o,o=.17*c.l,cx=colOf(k)+.5,cy=rowOf(k)+.5,F=DIRS[c.f],D=DIRS[d],rf=DIRS[(c.f+1)%4],rd=DIRS[(d+1)%4],turn=c.f!==d&&!c.s;
+  const mx=cx+rd[0]*o+(turn?rf[0]*o:0),my=cy+rd[1]*o+(turn?rf[1]*o:0);
+  if(c.p<.5){const e=c.s?0:o,x0=cx-F[0]*.5+rf[0]*e,y0=cy-F[1]*.5+rf[1]*e,t=c.p*2;return[x0+(mx-x0)*t,y0+(my-y0)*t];}
+  const x1=cx+D[0]*.5+rd[0]*o,y1=cy+D[1]*.5+rd[1]*o,t=c.p*2-1;return[mx+(x1-mx)*t,my+(y1-my)*t];}
+function drawCarts(top,bot){const s=ts*.32,xa=camX-W/2/ts-1,xb=camX+W/2/ts+1;
+  for(const k in S.mk){const y=rowOf(k);if(y<top||y>bot)continue;const m=S.mk[k];if(!m.L.length)continue;const x=colOf(k);if(x<xa||x>xb)continue;
+    for(const c of m.L){if(mHid(m,c))continue;const q=cPt(k,m,c);cartSprite(c.it,X(q[0]),Y(q[1]),s);}}
 }
+function cartSprite(it,x,y,s){s=Math.round(s*2)/2;const z=Math.ceil(s*1.4)+2;ctx.drawImage(spr('c'+it,z,z,()=>{ctx.fillStyle='rgba(38,30,25,.85)';ctx.beginPath();ctx.arc(z/2,z/2+s*.08,s*.58,0,7);ctx.fill();itemIcon0(it,z/2,z/2,s*.92);}),x-z/2,y-z/2,z,z);}
+/* Répartiteur : un plateau tournant en bois, avec une flèche dorée par sortie. */
+function drawRepart(k,M){const m=M[k],cx=X(colOf(k)+.5),cy=Y(rowOf(k)+.5),s=ts;ctx.save();ctx.translate(cx,cy);
+  ctx.strokeStyle='#5a3a20';ctx.lineWidth=s*.1;ctx.fillStyle='rgba(192,138,78,.35)';ctx.beginPath();ctx.arc(0,0,s*.43,0,7);ctx.fill();ctx.stroke();
+  for(const q of[m.d,(m.d+1)%4,(m.d+3)%4]){const on=spGives(M,k,q);if(!on&&q!==m.d)continue;ctx.save();ctx.rotate(Math.atan2(DIRS[q][1],DIRS[q][0]));ctx.fillStyle=on?'#E2B04A':'#B5532A';ctx.beginPath();ctx.moveTo(s*.53,0);ctx.lineTo(s*.32,-s*.15);ctx.lineTo(s*.32,s*.15);ctx.fill();ctx.restore();}
+  ctx.restore();}
+/* Bouche de tunnel : un trou noir encadré de bois, ouvert du côté où passent les wagonnets. */
+function drawMouth(k,d,u,alpha){const cx=X(colOf(k)+.5),cy=Y(rowOf(k)+.5),s=ts;ctx.save();ctx.globalAlpha=alpha||1;ctx.translate(cx,cy);ctx.rotate(Math.atan2(DIRS[d][1],DIRS[d][0])+(u===2?Math.PI:0));
+  /* repère local : les wagonnets passent par la gauche, la terre est à droite */
+  ctx.fillStyle='#9c7a4c';rr(-s*.06,-s*.47,s*.54,s*.94,s*.16);ctx.fill();ctx.fillStyle='#b8935e';rr(s*.1,-s*.38,s*.32,s*.76,s*.12);ctx.fill();
+  ctx.fillStyle='#17110d';ctx.beginPath();ctx.moveTo(-s*.06,-s*.32);ctx.lineTo(s*.1,-s*.24);ctx.lineTo(s*.1,s*.24);ctx.lineTo(-s*.06,s*.32);ctx.fill();
+  ctx.fillStyle='#6b4526';ctx.fillRect(-s*.14,-s*.47,s*.13,s*.94);ctx.fillStyle='#3a2414';ctx.fillRect(-s*.14,-s*.28,s*.13,s*.56);
+  ctx.strokeStyle='#E2B04A';ctx.lineWidth=Math.max(1.6,s*.07);ctx.lineJoin='round';const q=u===2?-1:1;ctx.beginPath();ctx.moveTo(s*(.26-.07*q),-s*.13);ctx.lineTo(s*(.26+.07*q),0);ctx.lineTo(s*(.26-.07*q),s*.13);ctx.stroke();ctx.restore();}
+function drawTunnels(top,bot){for(const k in S.mk){const m=S.mk[k];if((m.u||m.sp)&&rowOf(k)>=top&&rowOf(k)<=bot){if(m.u)drawMouth(k,m.d,m.u);else drawRepart(k,S.mk);}}}
+/* Trajet caché, en pointillés : pendant la pose seulement. */
+function drawUnder(){for(const k in S.mk)if(S.mk[k].u===1)underLine(k,tunOther(k),'rgba(42,29,20,.55)');}
+function underLine(a,b,col){ctx.save();ctx.strokeStyle=col;ctx.lineWidth=ts*.1;ctx.setLineDash([ts*.16,ts*.14]);ctx.beginPath();ctx.moveTo(X(colOf(a)+.5),Y(rowOf(a)+.5));ctx.lineTo(X(colOf(b)+.5),Y(rowOf(b)+.5));ctx.stroke();ctx.restore();}
 function drawGrue(b){
   const cx=X(b.x+.5),cy=Y(b.y+.5),D=DIRS[b.d],s=ts*.3;
   ctx.fillStyle='rgba(60,35,15,.25)';ctx.beginPath();ctx.ellipse(cx+ts*.05,cy+th*.14,ts*.32,th*.26,0,0,7);ctx.fill();
@@ -722,18 +848,18 @@ function drawGrue(b){
 }
 
 /* =================== rendu =================== */
-const cvs=$('#c'),ctx=cvs.getContext('2d');
+const cvs=$('#c');let ctx=cvs.getContext('2d');
 let W=300,H=500,DPR=1,ts=30,th=24,camY=6,camX=VIEWS[1],view=1,vel=0,velX=0,perfT=0;
 /* Options d'affichage, gardées sur le téléphone. */
 const OPT=(()=>{try{return Object.assign({stock:1,free:3,z:1},JSON.parse(localStorage.getItem('grandeligne-p2-opt'))||{});}catch(e){return{stock:1,free:3,z:1};}})();
 if(!OPT.free)OPT.free=3; /* le mode « Côtés » simple a été retiré : Côtés + le remplace. */
 /* Zoom à deux doigts : seulement en caméra Un axe (2) ou Libre (1). */
-const canZoom=()=>OPT.free===1||OPT.free===2;
+const canZoom=()=>true;
 const ZMIN=.45,ZMAX=1.8;
 function saveOpt(){try{localStorage.setItem('grandeligne-p2-opt',JSON.stringify(OPT));}catch(e){}}
 const X=x=>(x-camX)*ts+W/2,Y=(y,z)=>(y-camY)*th+H/2-(z||0)*ts*ZF;
 function resize(){const r=cvs.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);W=Math.max(100,r.width);H=Math.max(100,r.height);cvs.width=Math.round(W*DPR);cvs.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);ts=W/TILES*(canZoom()?OPT.z:1);th=ts*K;if(S){clampCam();clampX();}}
-function clampX(){const lo=W/2/ts-1,hi=COLS+1-W/2/ts;camX=lo>hi?COLS/2:clamp(camX,lo,hi);}
+function clampX(){const lo=XMIN+W/2/ts-1,hi=COLS+1-W/2/ts;camX=lo>hi?MC+.5:clamp(camX,lo,hi);}
 const minCam=()=>H/2/th-8.2,depCam=()=>H/2/th-5.2;
 function maxCam(){return Math.max(minCam(),S.R+FOG+2-H/2/th);}
 function clampCam(){camY=clamp(camY,minCam(),maxCam());}
@@ -747,13 +873,15 @@ function box(x,y,w,h,z,top,front){
   ctx.fillStyle=front;ctx.fillRect(x0,y0+hh,ww,zz);
   ctx.fillStyle=top;ctx.fillRect(x0,y0,ww,hh);
 }
-function itemIcon(it,cx,cy,s){
+function itemIcon0(it,cx,cy,s){
   ctx.save();ctx.translate(cx,cy);
   if(it==='bois'){ctx.fillStyle='#a26b3c';rr(-s*.5,-s*.42,s,s*.36,s*.18);ctx.fill();ctx.fillStyle='#8a5a32';rr(-s*.5,s*.04,s,s*.36,s*.18);ctx.fill();ctx.fillStyle='#e0b882';ctx.beginPath();ctx.arc(s*.34,-s*.24,s*.12,0,7);ctx.arc(s*.34,s*.22,s*.12,0,7);ctx.fill();}
   else if(it==='fer'){ctx.fillStyle='#c3cad0';ctx.beginPath();ctx.moveTo(-s*.5,s*.25);ctx.lineTo(-s*.28,-s*.25);ctx.lineTo(s*.28,-s*.25);ctx.lineTo(s*.5,s*.25);ctx.closePath();ctx.fill();ctx.fillStyle='#8a939b';ctx.fillRect(-s*.5,s*.25,s,s*.18);}
   else if(it==='rails'){ctx.strokeStyle='#5d636a';ctx.lineWidth=s*.18;for(const yy of[-.22,.22]){ctx.beginPath();ctx.moveTo(-s*.5,yy*s);ctx.lineTo(s*.5,yy*s);ctx.stroke();}}
   else if(BITEMS.includes(it)){ctx.fillStyle='#8a6a45';ctx.fillRect(-s*.45,-s*.38,s*.9,s*.76);ctx.strokeStyle='#5e4630';ctx.lineWidth=1.5;ctx.strokeRect(-s*.45,-s*.38,s*.9,s*.76);ctx.beginPath();ctx.moveTo(-s*.45,-s*.38);ctx.lineTo(s*.45,s*.38);ctx.stroke();}
   else if(it==='traverse'){ctx.fillStyle='#7a5233';for(const xx of[-.3,0,.3]){ctx.fillRect(xx*s-s*.1,-s*.45,s*.2,s*.9);}}
+  else if(it==='tunnel'){ctx.fillStyle='#9c7a4c';ctx.beginPath();ctx.arc(0,s*.05,s*.5,Math.PI,0);ctx.lineTo(s*.5,s*.45);ctx.lineTo(-s*.5,s*.45);ctx.fill();ctx.fillStyle='#17110d';ctx.beginPath();ctx.arc(0,s*.1,s*.3,Math.PI,0);ctx.lineTo(s*.3,s*.45);ctx.lineTo(-s*.3,s*.45);ctx.fill();}
+  else if(it==='repart'){ctx.strokeStyle='#8a6238';ctx.lineWidth=s*.14;ctx.beginPath();ctx.arc(0,0,s*.4,0,7);ctx.stroke();ctx.fillStyle='#E2B04A';for(const a of[0,Math.PI/2,-Math.PI/2]){ctx.save();ctx.rotate(a);ctx.beginPath();ctx.moveTo(s*.5,0);ctx.lineTo(s*.16,-s*.17);ctx.lineTo(s*.16,s*.17);ctx.fill();ctx.restore();}}
   else if(it==='mine'){ctx.fillStyle='#8a6238';for(const xx of[-.34,0,.34])ctx.fillRect(xx*s-s*.07,-s*.4,s*.14,s*.8);ctx.fillStyle='#3f3a36';ctx.fillRect(-s*.5,-s*.24,s,s*.1);ctx.fillRect(-s*.5,s*.14,s,s*.1);}
   else if(it==='acier'){ctx.fillStyle='#7d8a96';ctx.beginPath();ctx.moveTo(-s*.5,-s*.2);ctx.lineTo(s*.5,-s*.2);ctx.lineTo(s*.3,s*.32);ctx.lineTo(-s*.3,s*.32);ctx.fill();ctx.fillStyle='#c5ced6';ctx.fillRect(-s*.5,-s*.26,s,s*.16);}
   else if(it==='poutre'){ctx.fillStyle='#8a97a3';ctx.fillRect(-s*.45,-s*.4,s*.9,s*.2);ctx.fillRect(-s*.45,s*.2,s*.9,s*.2);ctx.fillRect(-s*.1,-s*.3,s*.2,s*.6);}
@@ -776,11 +904,6 @@ function stockPill(x,y,L,small){
   ctx.fillStyle='#FBF3E0ee';rr(x-w/2,y-h/2,w,h,h/2);ctx.fill();let cx=x-w/2+6;
   for(const p of parts){itemIcon(p.it,cx+fs/2,y,fs*.9);ctx.fillStyle='#2A1D14';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(p.t,cx+fs+1,y+1);cx+=p.w+5;}
 }
-function drawTree(x,y,s){const px=X(x);ctx.fillStyle='rgba(50,40,15,.22)';ctx.beginPath();ctx.ellipse(px+ts*.08,Y(y),ts*.28*s,th*.16*s,0,0,7);ctx.fill();ctx.fillStyle='#5a3c24';ctx.fillRect(px-1.5,Y(y,.35*s),3,ts*.18*s);ctx.fillStyle='#4a7034';ctx.beginPath();ctx.arc(px,Y(y,.6*s),ts*.27*s,0,7);ctx.fill();ctx.fillStyle='#5f8a43';ctx.beginPath();ctx.arc(px-ts*.07*s,Y(y,.68*s),ts*.15*s,0,7);ctx.fill();}
-function drawOre(k,o){const x=colOf(k),y=rowOf(k),n=Math.min(3,1+Math.floor(o.a/30)),c=o.k==='minerai'?['#8c5a44','#c27a55']:['#1f1c1a','#4a4440'];
-  ctx.fillStyle=o.k==='minerai'?'rgba(176,109,76,.16)':'rgba(40,36,34,.13)';ctx.fillRect(X(x),Y(y),ts,th);
-  for(let i=0;i<n;i++){const hx=hash(x*7+i,y*3),hy=hash(x*5,y*11+i);const px=X(x+.2+hx*.6),py=Y(y+.25+hy*.55);ctx.fillStyle=c[0];ctx.beginPath();ctx.ellipse(px,py,ts*.14,th*.12,0,0,7);ctx.fill();ctx.fillStyle=c[1];ctx.beginPath();ctx.ellipse(px-1,py-2,ts*.08,th*.07,0,0,7);ctx.fill();}}
-/* Voie : traverses et rails depuis le centre vers chaque liaison. */
 /* Voies secondaires : traverses puis rails, droits ou en virage arrondi, comme la grande ligne. */
 function trackSegs(m){const bits=DIRS.filter(q=>m&q[2]);
   if(bits.length===2&&bits[0][0]!==-bits[1][0]&&bits[0][1]!==-bits[1][1])return[{curve:[bits[0],bits[1]]}];
@@ -791,12 +914,12 @@ function drawTracks(top,bot,M,alpha,tint){
     if(!m){if(pass){ctx.fillStyle=tint||'#7a5233';ctx.fillRect(X(cx-.25),Y(cy-.25),ts*.5,th*.5);}continue;}
     for(const s of trackSegs(m)){
       if(s.half){const[dx,dy]=s.half,nx=-dy,ny=dx;
-        if(!pass){ctx.strokeStyle=tint||'#9a6c45';ctx.lineWidth=Math.max(2,ts*.1);for(const u of[0,.33]){const px=cx+dx*u,py=cy+dy*u;ctx.beginPath();ctx.moveTo(X(px-nx*.24),Y(py-ny*.24));ctx.lineTo(X(px+nx*.24),Y(py+ny*.24));ctx.stroke();}}
-        else{ctx.strokeStyle=tint?'#7a2e1e':'#55504a';ctx.lineWidth=1.7;for(const sg of[-1,1]){ctx.beginPath();ctx.moveTo(X(cx+nx*.12*sg),Y(cy+ny*.12*sg));ctx.lineTo(X(cx+dx*.5+nx*.12*sg),Y(cy+dy*.5+ny*.12*sg));ctx.stroke();}
+        if(!pass){ctx.strokeStyle=tint||'#8a5c36';ctx.lineWidth=Math.max(2,ts*.13);for(const u of[0,.33]){const px=cx+dx*u,py=cy+dy*u;ctx.beginPath();ctx.moveTo(X(px-nx*.24),Y(py-ny*.24));ctx.lineTo(X(px+nx*.24),Y(py+ny*.24));ctx.stroke();}}
+        else{ctx.strokeStyle=tint?'#7a2e1e':'#4a4541';ctx.lineWidth=Math.max(1.6,ts*.07);for(const sg of[-1,1]){ctx.beginPath();ctx.moveTo(X(cx+nx*.12*sg),Y(cy+ny*.12*sg));ctx.lineTo(X(cx+dx*.5+nx*.12*sg),Y(cy+dy*.5+ny*.12*sg));ctx.stroke();}
           if(trackSegs(m).length===1){ctx.fillStyle='#B5532A';ctx.fillRect(X(cx-.22)+(dx?0:0),Y(cy-.06),ts*.44,th*.12);}}
       }else{const[a,b]=s.curve,px=cx+(a[0]+b[0])*.5,py=cy+(a[1]+b[1])*.5;let a1=Math.atan2(-b[1],-b[0]),a2=Math.atan2(-a[1],-a[0]),dl=a2-a1;while(dl>Math.PI)dl-=2*Math.PI;while(dl<-Math.PI)dl+=2*Math.PI;
-        if(!pass){ctx.strokeStyle=tint||'#9a6c45';ctx.lineWidth=Math.max(2,ts*.1);for(let i=0;i<3;i++){const t=a1+dl*(i+.5)/3,cs=Math.cos(t),sn=Math.sin(t);ctx.beginPath();ctx.moveTo(X(px+cs*.26),Y(py+sn*.26));ctx.lineTo(X(px+cs*.74),Y(py+sn*.74));ctx.stroke();}}
-        else{ctx.strokeStyle=tint?'#7a2e1e':'#55504a';ctx.lineWidth=1.7;for(const r of[.38,.62]){ctx.beginPath();ctx.ellipse(X(px),Y(py),r*ts,r*th,0,a1,a1+dl,dl<0);ctx.stroke();}}
+        if(!pass){ctx.strokeStyle=tint||'#8a5c36';ctx.lineWidth=Math.max(2,ts*.13);for(let i=0;i<3;i++){const t=a1+dl*(i+.5)/3,cs=Math.cos(t),sn=Math.sin(t);ctx.beginPath();ctx.moveTo(X(px+cs*.26),Y(py+sn*.26));ctx.lineTo(X(px+cs*.74),Y(py+sn*.74));ctx.stroke();}}
+        else{ctx.strokeStyle=tint?'#7a2e1e':'#4a4541';ctx.lineWidth=Math.max(1.6,ts*.07);for(const r of[.38,.62]){ctx.beginPath();ctx.ellipse(X(px),Y(py),r*ts,r*th,0,a1,a1+dl,dl<0);ctx.stroke();}}
       }}
   }
   ctx.globalAlpha=1;
@@ -817,44 +940,24 @@ function drawMainLine(top,bot){
     ctx.strokeStyle='rgba(220,220,220,.5)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+s*ts*.22-1,Y(y0));ctx.lineTo(x+s*ts*.22-1,Y(y1));ctx.stroke();}
   if(S.R<bot){ctx.strokeStyle='rgba(122,82,51,.35)';ctx.setLineDash([4,6]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,Y(S.R+1));ctx.lineTo(x,Y(Math.min(ROWS,bot)));ctx.stroke();ctx.setLineDash([]);}
 }
-function bColor(t){return{quai:['#9a7448','#6b4a2e'],foreuse:['#5E5650','#3F3A36'],scierie:['#9A6A44','#6E4A2F'],fab:['#4E5D6A','#33404B'],fab2:['#4E5D6A','#33404B'],foreuse2:['#5E5650','#3F3A36'],bureau:['#a0784c','#6e4a2f'],four2:['#9a5234','#6a321c'],four:['#9a5234','#6a321c'],quai:['#8a6a45','#5e4630']}[t]||['#888','#555'];}
-function drawBuilding(b){const sm=(b.w||2)===1&&(b.h||2)===1;BFIT=(b.type==='depot'?.8:b.type==='quai'?.25:.55)*ts*ZF*(sm?.5:1);ctx.save();ctx.translate(0,BFIT);
-  /* Bâtiment d'une case (rang 1) : même dessin, à moitié taille. */
-  if(sm){const ox=X(b.x),oy=Y(b.y);ctx.translate(ox,oy);ctx.scale(.5,.5);ctx.translate(-ox,-oy);}
-  try{drawBuilding0(b);}finally{ctx.restore();BFIT=0;}
+function drawBuilding(b){const sm=(b.w||2)===1&&(b.h||2)===1;
+  if(MCOL[b.type.replace('2','')])drawMachine(b);
+  else{BFIT=(b.type==='depot'?.8:.25)*ts*ZF;ctx.save();ctx.translate(0,BFIT);try{drawBuilding0(b);}finally{ctx.restore();BFIT=0;}}
   /* Contenu et alerte, à taille normale, au centre du bâtiment. */
-  if(BT[b.type]&&b.type!=='quai'){const cx=X(b.x+(b.w||2)/2),cy=sm?Y(b.y+1.2):Y(b.y+(b.h||2)*.62);const L=PILEOF.has(b.id)?[]:ITEMS.filter(i=>(b.buf[i]||0)>=1);if(OPT.stock&&L.length)stockPill(cx,cy,L.slice(0,sm?2:3).map(it=>[it,Math.floor(b.buf[it])]),1);
+  if(BT[b.type]&&b.type!=='quai'){const cx=X(b.x+(b.w||2)/2),cy=sm?Y(b.y+1.18):Y(b.y+(b.h||2)*.62);const L=PILEOF.has(b.id)?[]:ITEMS.filter(i=>(b.buf[i]||0)>=1);if(OPT.stock&&L.length)stockPill(cx,cy,L.slice(0,sm?2:3).map(it=>[it,Math.floor(b.buf[it])]),1);
     if(b.st2==='vide'||b.st2==='manque'||b.st2==='à régler'){const ex=X(b.x+(b.w||2)-.15),ey=Y(b.y+.15);ctx.fillStyle='#B5532A';ctx.beginPath();ctx.arc(ex,ey,ts*.15,0,7);ctx.fill();ctx.fillStyle='#FBF3E0';ctx.font=`700 ${Math.round(ts*.24)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('!',ex,ey+1);}}}
 function drawBuilding0(b){
   const{x,y}=b;
-  if(b.type==='depot'){box(x+.12,y+.12,2.76,2.05,.8,'#A0582E','#6C3A1E');ctx.fillStyle='#F4E4BC';ctx.fillRect(X(x+.7),Y(y+1.6,.8)+2,ts*1.6,th*.5);ctx.fillStyle='#2A1D14';ctx.font=`400 ${Math.round(ts*.34)}px Rye,serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('DÉPÔT',X(x+1.5),Y(y+1.85,.8)+2);return;}
+  if(b.type==='depot'){box(x+.12,y+.12,2.76,2.05,.8,'#A85A34','#6C3A1E');{const a=X(x+.12),e=Y(y+.12,.8),w2=2.76*ts,h2=2.05*th-BFIT;ctx.fillStyle='rgba(255,220,180,.14)';ctx.fillRect(a,e,w2,h2*.48);ctx.strokeStyle='rgba(50,20,8,.22)';ctx.lineWidth=1;ctx.beginPath();for(let i=1;i<12;i++){ctx.moveTo(a+w2*i/12,e);ctx.lineTo(a+w2*i/12,e+h2);}ctx.stroke();ctx.fillStyle='#7d3d20';ctx.fillRect(a-2,e+h2*.46,w2+4,Math.max(2,ts*.09));ctx.fillStyle='#ffd98a';for(const q of[.08,.84])ctx.fillRect(a+w2*q,e+h2+ts*.08,w2*.08,ts*.2);}ctx.fillStyle='#F4E4BC';ctx.fillRect(X(x+.7),Y(y+1.6,.8)+2,ts*1.6,th*.5);ctx.fillStyle='#2A1D14';ctx.font=`400 ${Math.round(ts*.34)}px Rye,serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('DÉPÔT',X(x+1.5),Y(y+1.85,.8)+2);return;}
   if(b.type==='quai'){ctx.fillStyle='rgba(60,35,15,.2)';ctx.fillRect(X(x+.1),Y(y+b.h)-th*.05,ts*.9,th*.2);
     box(x+.08,y+.05,.84,b.h-.1,.25,'#a88152','#6b4a2e');ctx.strokeStyle='rgba(70,45,20,.45)';ctx.lineWidth=1;for(let i=1;i<b.h*3;i++){ctx.beginPath();ctx.moveTo(X(x+.08),Y(y+.05+i/3,.25));ctx.lineTo(X(x+.92),Y(y+.05+i/3,.25));ctx.stroke();}
     const L=ITEMS.filter(i=>(b.buf[i]||0)>=1).slice(0,3);L.forEach((it,i)=>{const cy=Y(y+.5+i,.25);itemIcon(it,X(x+.32),cy,ts*.38);if(OPT.stock){ctx.fillStyle='#FBF3E0';ctx.font=`700 ${Math.round(clamp(ts*.32,9,12))}px 'Barlow Semi Condensed',sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='#2A1D14';const t=String(Math.floor(b.buf[it]));ctx.strokeText(t,X(x+.6),cy);ctx.fillText(t,X(x+.6),cy);}});return;}
-  const c=bColor(b.type);box(x+.22,y+.2,1.56,1.3,.55,c[0],c[1]);
-  if(TIER[b.type]===2&&b.type!=='four2'){ctx.fillStyle='#E2B04A';ctx.fillRect(X(x+.12),Y(y+1.05,.55),ts*1.76,th*.14);}
-  if(b.type==='foreuse'||b.type==='foreuse2'){const hx=X(x+1),hy=Y(y+.85,.55),a=b.st2?0:perfT*6;ctx.strokeStyle='#c9b58e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hx-ts*.3,hy+th*.25);ctx.lineTo(hx,hy-ts*.5);ctx.lineTo(hx+ts*.3,hy+th*.25);ctx.stroke();ctx.fillStyle='#d8c08a';ctx.beginPath();ctx.arc(hx+Math.cos(a)*3,hy-ts*.5+Math.sin(a)*2,ts*.08,0,7);ctx.fill();}
-  else if(b.type==='bureau'){ctx.fillStyle='#F4E4BC';ctx.fillRect(X(x+.4),Y(y+.55,.55),ts*1.2,th*.5);ctx.strokeStyle='#c94a3a';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(X(x+.55),Y(y+.75,.55));ctx.lineTo(X(x+1.45),Y(y+.75,.55));ctx.stroke();if(b.prog>0){ctx.fillStyle='#E2B04A';ctx.fillRect(X(x+.3),Y(y+1.42,.55),ts*1.4*b.prog,3);}}
-  else if(b.type==='scierie'){ctx.strokeStyle='#c9c1b0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(X(x+1.3),Y(y+.6,.55),ts*.18,0,7);ctx.stroke();}
-  else if(b.type==='four'||b.type==='four2'){if(b.type==='four2'){ctx.fillStyle='#E2B04A';ctx.fillRect(X(x+.12),Y(y+1.05,.55),ts*1.76,th*.14);}/* cheminée, gueule du four qui rougeoie quand il chauffe */
-    const on=b.prog>0;ctx.fillStyle='#5a3a28';ctx.fillRect(X(x+1.35),Y(y+.25,1.15),ts*.22,th*.55+ts*.6*ZF);
-    if(on){ctx.globalAlpha=.55;ctx.fillStyle='#d8cfc0';for(let i=0;i<3;i++){const u=(perfT*.6+i/3)%1;ctx.beginPath();ctx.arc(X(x+1.46)+Math.sin(u*6+i)*ts*.06,Y(y+.2,1.2)-u*ts*.7,ts*(.07+u*.09),0,7);ctx.fill();}ctx.globalAlpha=1;}
-    const gx=X(x+.7),gy=Y(y+.55,.55);ctx.fillStyle='#2A1D14';ctx.beginPath();ctx.arc(gx,gy,ts*.28,Math.PI,0);ctx.lineTo(gx+ts*.28,gy+th*.25);ctx.lineTo(gx-ts*.28,gy+th*.25);ctx.fill();
-    ctx.fillStyle=on?`rgba(255,${150+Math.round(60*Math.sin(perfT*8))},40,.95)`:'#5a2a18';ctx.beginPath();ctx.arc(gx,gy+th*.12,ts*.16,Math.PI,0);ctx.lineTo(gx+ts*.16,gy+th*.25);ctx.lineTo(gx-ts*.16,gy+th*.25);ctx.fill();
-    if(b.prog>0){ctx.fillStyle='#E2B04A';ctx.fillRect(X(x+.3),Y(y+1.42,.55),ts*1.4*b.prog,3);}}
-  else if(b.type==='fab'||b.type==='fab2'){const R=RECIPES[b.rec];if(R)itemIcon(Object.keys(R.out)[0],X(x+1),Y(y+.8,.55),ts*.5);else{ctx.fillStyle='#FBF3E0';ctx.font=`700 ${Math.round(ts*.5)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',X(x+1),Y(y+.85,.55));}
-    if(b.prog>0){ctx.fillStyle='#E2B04A';ctx.fillRect(X(x+.3),Y(y+1.42,.55),ts*1.4*b.prog,3);}}
-  else if(b.type==='quai'){ctx.fillStyle='#B5532A';ctx.beginPath();ctx.moveTo(X(x+.05),Y(y+.3,.55));ctx.lineTo(X(x+1),Y(y+.05,1.1));ctx.lineTo(X(x+1.95),Y(y+.3,.55));ctx.fill();}
-  /* Foyer : petite jauge de charbon à gauche ; flamme grise si vide. */
-  if(isFuelB(b)){const f=Math.min(1,(b.fuel||0)/FUELCAP),gx=X(x+.18),gy=Y(y+.35,.55),gh=th*.9;ctx.fillStyle='rgba(42,29,20,.75)';ctx.fillRect(gx,gy,4,gh);ctx.fillStyle=b.nf?'#888':'#E2B04A';ctx.fillRect(gx,gy+gh*(1-f),4,gh*f);}
-  /* Ce qu'il y a dedans. */
-  /* Contenu posé sur le bâtiment lui-même (pas de chevauchement), si l'option est active. */
 }
 /* La ville : trois maisons de bois, un panneau, et une barre pour le contrat en cours. */
 function drawVille(b){const{x,y}=b;BFIT=.55*ts*ZF;ctx.save();ctx.translate(0,BFIT);
   ctx.fillStyle='rgba(60,35,15,.2)';ctx.fillRect(X(x+.1),Y(y+3)-th*.05-BFIT,ts*1.9,th*.22);
   const H=[[x+.08,y+.15,.9,1.25,'#9a6a44','#6e4a2f'],[x+1.02,y+.3,.9,1.1,'#b0784a','#7a5233'],[x+.3,y+1.55,1.4,1.3,'#8a5a32','#5e3a22']];
-  for(const[hx,hy,w,h,c1,c2]of H){box(hx,hy,w,h,.55,c1,c2);ctx.fillStyle='#F4E4BC';ctx.fillRect(X(hx+w*.3),Y(hy+h*.35,.55),ts*w*.4,th*h*.25);}
+  for(const[hx,hy,w,h,c1,c2]of H){box(hx,hy,w,h,.55,c1,c2);const a=X(hx),e=Y(hy,.55),w2=w*ts,h2=h*th-BFIT;ctx.fillStyle='rgba(255,235,200,.16)';ctx.fillRect(a,e,w2,h2*.5);ctx.strokeStyle='rgba(40,20,8,.2)';ctx.lineWidth=1;ctx.beginPath();for(let i=1;i<5;i++){ctx.moveTo(a,e+h2*i/5);ctx.lineTo(a+w2,e+h2*i/5);}ctx.stroke();ctx.fillStyle='#ffd98a';for(const q of[.18,.62])ctx.fillRect(a+w2*q,e+h2+ts*.05,w2*.2,ts*.14);}
   ctx.restore();BFIT=0;
   ctx.fillStyle='#2A1D14';ctx.fillRect(X(x+.15),Y(y-.05,.6)-2,ts*1.7,th*.42);ctx.fillStyle='#F4E4BC';ctx.font=`400 ${Math.round(clamp(ts*.26,9,13))}px Rye,serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(b.name.toUpperCase(),X(x+1),Y(y-.05,.6)+th*.21-2);
   const c=S.ct;if(c){const p=c.got/c.n;ctx.fillStyle='#2A1D14';ctx.fillRect(X(x+.2),Y(y+3)+2,ts*1.6,5);ctx.fillStyle='#E2B04A';ctx.fillRect(X(x+.2),Y(y+3)+2,ts*1.6*p,5);
@@ -877,28 +980,128 @@ function carsOf(T){
     o.push({T,k:i,x,y,ang:Math.atan2(dy*th,dx*ts)});}
   return o;
 }
-function drawCar(c){
-  const T=c.T,small=T.kind!=='main';ctx.save();ctx.translate(X(c.x),Y(c.y,.18));ctx.rotate(c.ang);
-  const L=ts*.46,Wd=ts*(small?.3:.36);
-  if(c.k===0){ctx.fillStyle=small?'#3D5A40':'#2A1D14';rr(-L,-Wd,L*2,Wd*2,4);ctx.fill();ctx.fillStyle='#B5532A';ctx.fillRect(L*.35,-Wd*.7,L*.5,Wd*1.4);ctx.fillStyle='#E2B04A';ctx.beginPath();ctx.arc(L*.85,0,2.2,0,7);ctx.fill();}
-  else{const w=T.wag[c.k-1];ctx.fillStyle=w&&w.ld?'#F5DCC6':'#8a6a45';rr(-L,-Wd,L*2,Wd*2,3);ctx.fill();ctx.strokeStyle='#5e4630';ctx.lineWidth=1.2;ctx.stroke();if(w&&w.n){ctx.rotate(-c.ang);itemIcon(w.it,0,0,ts*.36);}}
+/* =================== dessin : images gardées en mémoire ===================
+   Dessiner une forme coûte cher, recopier une image presque rien. On garde donc :
+   - spr() : une image par objet et par taille (icônes, arbres, corps des bâtiments) ;
+   - drawGround() : le sol et les gisements, par carrés de 8×8 cases (GCH). */
+const SPR=new Map();
+function withCtx(c2,f){const o=ctx;ctx=c2;try{f();}finally{ctx=o;}}
+function spr(id,w,h,f){const kk=id+'|'+w+'|'+h+'|'+DPR;let c=SPR.get(kk);
+  if(!c){if(SPR.size>500)SPR.clear();c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w*DPR));c.height=Math.max(1,Math.ceil(h*DPR));const g=c.getContext('2d');g.scale(DPR,DPR);withCtx(g,f);SPR.set(kk,c);}
+  return c;}
+function itemIcon(it,x,y,s){s=Math.max(2,Math.round(s*2)/2);const z=Math.ceil(s*1.25)+2;ctx.drawImage(spr('i'+it,z,z,()=>itemIcon0(it,z/2,z/2,s)),x-z/2,y-z/2,z,z);}
+const TAU=Math.PI*2;
+const poly=(...p)=>{ctx.beginPath();for(let i=0;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.closePath();};
+/* ---------- sol ---------- */
+const GCH=8,GND=new Map();let gndQ=0,gndF=0;
+function groundSig(cx,cy){let s='';for(let y=cy;y<cy+GCH;y++)for(let x=cx;x<cx+GCH;x++){const o=S.ore[key(x,y)];s+=o?(o.k==='bois'?'b':Math.min(4,1+Math.floor(o.a/30))):'.';}return s;}
+function groundChunk(cx,cy,q){
+  const c=document.createElement('canvas');c.width=c.height=GCH*q;const g=c.getContext('2d',{alpha:false}),PX=x=>(x-cx)*q,PY=y=>(y-cy)*q,cl=(v,a,b)=>v<a?a:v>b?b:v;
+  g.fillStyle='#d8bf89';g.fillRect(0,0,c.width,c.height);
+  /* taches douces, plus claires ou plus chaudes */
+  for(let j=Math.floor(cy/3)-1;j<=(cy+GCH)/3+1;j++)for(let i=Math.floor(cx/3)-1;i<=(cx+GCH)/3+1;i++){const a=hash(i*13+5,j*17+3),x=PX(i*3+hash(i,j)*3),y=PY(j*3+hash(j,i+9)*3),r=q*(2+a*1.6),G=g.createRadialGradient(x,y,0,x,y,r),col=a<.5?'168,120,62':'255,240,200',al=.05+Math.abs(a-.5)*.34;
+    G.addColorStop(0,`rgba(${col},${al})`);G.addColorStop(1,`rgba(${col},0)`);g.fillStyle=G;g.fillRect(x-r,y-r,r*2,r*2);}
+  /* gisements : une nappe arrondie, puis des cailloux taillés */
+  const O=(x,y)=>{const o=S.ore[key(x,y)];return o&&o.k!=='bois'?o:null;};
+  for(let y=cy-1;y<=cy+GCH;y++)for(let x=cx-1;x<=cx+GCH;x++){const o=O(x,y);if(!o)continue;g.fillStyle=o.k==='minerai'?'#d0a47a':'#ad9e80';const r=q*.42,n=(dx,dy)=>{const p=O(x+dx,y+dy);return p&&p.k===o.k;};
+    g.beginPath();g.roundRect(PX(x)-1,PY(y)-1,q+2,q+2,[n(-1,0)||n(0,-1)?0:r,n(1,0)||n(0,-1)?0:r,n(1,0)||n(0,1)?0:r,n(-1,0)||n(0,1)?0:r]);g.fill();}
+  /* petite végétation et cailloux, hors gisements */
+  for(let y=cy-1;y<=cy+GCH;y++)for(let x=cx-1;x<=cx+GCH;x++){const h=hash(x*31+7,y*29+1),px=PX(x+.2+hash(x,y*3)*.6),py=PY(y+.2+hash(x*3,y)*.6),out=x<XMIN||x>=COLS;if(S.ore[key(x,y)]||x===MC)continue;
+    if(out&&h<.1){ /* hors de la carte : cactus */
+      g.strokeStyle='#5d7a3e';g.lineCap='round';g.lineWidth=q*.17;g.beginPath();g.moveTo(px,py+q*.4);g.lineTo(px,py-q*.35);g.stroke();g.lineWidth=q*.11;g.beginPath();g.moveTo(px,py+q*.1);g.lineTo(px+q*.26,py+q*.1);g.lineTo(px+q*.26,py-q*.15);g.moveTo(px,py+q*.02);g.lineTo(px-q*.24,py+q*.02);g.lineTo(px-q*.24,py-q*.2);g.stroke();}
+    else if(h<.07){g.strokeStyle='rgba(126,122,62,.75)';g.lineCap='round';g.lineWidth=Math.max(1,q*.045);for(let i=-2;i<=2;i++){g.beginPath();g.moveTo(px+i*q*.03,py);g.lineTo(px+i*q*.08,py-q*(.2-Math.abs(i)*.03));g.stroke();}}
+    else if(h<.12){for(let i=0;i<3;i++){const a=px+(hash(x+i,y)-.5)*q*.4,b=py+(hash(x,y+i)-.5)*q*.3;g.fillStyle='rgba(120,92,56,.45)';g.beginPath();g.ellipse(a,b+q*.02,q*.055,q*.04,0,0,TAU);g.fill();g.fillStyle='rgba(240,222,184,.8)';g.beginPath();g.ellipse(a,b,q*.045,q*.032,0,0,TAU);g.fill();}}
+    else if(h<.14){g.strokeStyle='rgba(130,95,50,.3)';g.lineWidth=Math.max(1,q*.03);g.beginPath();g.moveTo(px-q*.3,py);g.lineTo(px-q*.08,py+q*.08);g.lineTo(px+q*.1,py-q*.04);g.lineTo(px+q*.32,py+q*.05);g.stroke();}
+    else if(h>.996){g.fillStyle='rgba(250,244,226,.9)';g.beginPath();g.ellipse(px,py,q*.13,q*.1,0,0,TAU);g.fill();g.fillRect(px-q*.06,py+q*.05,q*.12,q*.12);g.fillStyle='#6b543a';g.fillRect(px-q*.07,py-q*.02,q*.045,q*.05);g.fillRect(px+q*.025,py-q*.02,q*.045,q*.05);}}
+  for(let y=cy-1;y<=cy+GCH;y++)for(let x=cx-1;x<=cx+GCH;x++){const o=O(x,y);if(!o)continue;const n=Math.min(4,1+Math.floor(o.a/30)),C=o.k==='minerai'?['#7d4631','#b3664a','#dd9a72']:['#1b1817','#3a3431','#6e6660'];
+    for(let i=0;i<n;i++){const a=PX(x+.24+hash(x*7+i,y*3)*.52),b=PY(y+.28+hash(x*5,y*11+i)*.48),r=q*(.13+hash(x+i*3,y+i)*.07);
+      g.fillStyle='rgba(70,42,18,.28)';g.beginPath();g.ellipse(a+r*.15,b+r*.6,r*1.15,r*.5,0,0,TAU);g.fill();
+      const P=(k,p)=>{g.fillStyle=C[k];g.beginPath();for(let t=0;t<p.length;t+=2)g.lineTo(a+p[t]*r,b+p[t+1]*r);g.closePath();g.fill();};
+      P(0,[-1,.25,-.75,-.5,-.1,-.95,.65,-.7,1,.05,.7,.65,-.55,.7]);P(1,[-1,.25,-.75,-.5,-.1,-.95,.65,-.7,.35,.05,-.45,.2]);P(2,[-.75,-.5,-.1,-.95,.3,-.8,-.05,-.4,-.55,-.2]);}}
+  /* quadrillage à peine visible : il aide à viser */
+  g.strokeStyle='rgba(110,78,36,.07)';g.lineWidth=1;g.beginPath();for(let i=0;i<GCH;i++){g.moveTo(i*q+.5,0);g.lineTo(i*q+.5,c.height);g.moveTo(0,i*q+.5);g.lineTo(c.width,i*q+.5);}g.stroke();
+  return c;}
+function drawGround(){
+  const q=clamp(Math.round(ts*DPR),12,128),R0=v=>Math.round(v*DPR)/DPR;if(q!==gndQ&&!pinch&&!zAnim||!gndQ||GND.seed!==S.seed||GND.o!==S.ore){GND.clear();gndQ=q;GND.seed=S.seed;GND.o=S.ore;}
+  const a=Math.floor((camX-W/2/ts)/GCH)*GCH,b=camX+W/2/ts,c=Math.floor((camY-H/2/th)/GCH)*GCH,d=camY+H/2/th;let n=0;gndF++;
+  for(let cy=c;cy<=d;cy+=GCH)for(let cx=a;cx<=b;cx+=GCH){const kk=cx+','+cy;let q0=GND.get(kk);
+    /* un gisement qui s'épuise change d'aspect : on vérifie un carré de temps en temps */
+    if(q0&&(gndF+(n++)*7)%50===0){const s=groundSig(cx,cy);if(s!==q0.s)q0=null;}
+    if(!q0){q0={c:groundChunk(cx,cy,gndQ),s:groundSig(cx,cy)};GND.set(kk,q0);}
+    q0.f=gndF;const x0=R0(X(cx)),y0=R0(Y(cy));ctx.drawImage(q0.c,x0,y0,R0(X(cx+GCH))-x0,R0(Y(cy+GCH))-y0);}
+  if(GND.size>30)for(const[k,v]of GND)if(v.f<gndF-30)GND.delete(k);
+}
+/* ---------- arbres ---------- */
+function drawTree(x,y,s){const v=Math.floor(hash(Math.floor(x)*9,Math.floor(y)*5)*3),z=Math.round(ts*(1+.12*Math.round((s-.8)*8))),w=Math.ceil(z*1.3),h=Math.ceil(z*1.5);
+  ctx.drawImage(spr('t'+v,w,h,()=>{const c=w/2,b=h-z*.24;ctx.fillStyle='rgba(60,42,14,.28)';ctx.beginPath();ctx.ellipse(c+z*.08,b+z*.03,z*.4,z*.15,0,0,TAU);ctx.fill();
+    ctx.fillStyle='#5e3f25';ctx.fillRect(c-z*.055,b-z*.32,z*.11,z*.34);
+    if(v===2){for(const[yy,r,col]of[[-.2,.4,'#36572f'],[-.45,.33,'#416a37'],[-.7,.25,'#4f7d41']]){ctx.fillStyle=col;poly(c-z*r,b+z*yy,c,b+z*(yy-.42),c+z*r,b+z*yy);ctx.fill();ctx.fillStyle='rgba(255,255,200,.13)';poly(c-z*r,b+z*yy,c,b+z*(yy-.42),c-z*.02,b+z*yy);ctx.fill();}}
+    else{const L=v?[[-.17,-.42,.24],[.18,-.4,.23],[0,-.65,.27]]:[[0,-.5,.36],[-.16,-.36,.2],[.17,-.36,.2]];for(const[dx,dy,r]of L){ctx.fillStyle='#37592c';ctx.beginPath();ctx.arc(c+dx*z,b+dy*z+z*.03,r*z,0,TAU);ctx.fill();}
+      for(const[dx,dy,r]of L){ctx.fillStyle='#4d7a3b';ctx.beginPath();ctx.arc(c+dx*z-z*.02,b+dy*z-z*.02,r*z*.86,0,TAU);ctx.fill();}
+      for(const[dx,dy,r]of L){ctx.fillStyle='#6d9c50';ctx.beginPath();ctx.arc(c+dx*z-r*z*.28,b+dy*z-r*z*.32,r*z*.42,0,TAU);ctx.fill();}}}),X(x)-w/2,Y(y)-h+z*.24,w,h);}
+/* ---------- machines ----------
+   Toutes tiennent dans un carré de côté 1 (une ou deux cases) : mBody dessine ce qui ne bouge pas (gardé en image),
+   mAnim ce qui bouge. Un liseré doré = rang 2. */
+const MCOL={foreuse:['#7a7169','#57504a','#38332f'],scierie:['#c08a55','#94623a','#5f3d22'],four:['#b8654a','#8a4431','#54271b'],fab:['#6d8295','#4c5f70','#2d3a46'],bureau:['#c9a673','#a07a49','#664927']};
+function mBody(type,s){const T=type.replace('2',''),C=MCOL[T]||['#999','#777','#444'],t2=TIER[type]===2,P=v=>v*s;
+  ctx.fillStyle='rgba(60,36,12,.3)';rr(P(.08),P(.2),P(.94),P(.84),P(.12));ctx.fill();
+  ctx.fillStyle=C[2];rr(P(.03),P(.03),P(.94),P(.95),P(.1));ctx.fill();
+  ctx.fillStyle=C[1];rr(P(.06),P(.6),P(.88),P(.35),P(.07));ctx.fill();
+  ctx.fillStyle=C[0];rr(P(.06),P(.06),P(.88),P(.66),P(.08));ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.16)';rr(P(.06),P(.06),P(.88),P(.07),P(.05));ctx.fill();
+  ctx.strokeStyle='rgba(30,18,8,.2)';ctx.lineWidth=Math.max(.6,P(.018));
+  if(T==='scierie'||T==='bureau'){ctx.beginPath();for(let i=1;i<5;i++){ctx.moveTo(P(.06+i*.176),P(.1));ctx.lineTo(P(.06+i*.176),P(.7));}ctx.stroke();}
+  if(T==='four'){ctx.beginPath();for(let j=0;j<4;j++){const y=.2+j*.14;ctx.moveTo(P(.07),P(y));ctx.lineTo(P(.93),P(y));for(let i=0;i<4;i++){const x=.18+i*.22+(j%2)*.1;if(x<.92){ctx.moveTo(P(x),P(y));ctx.lineTo(P(x),P(y+.13));}}}ctx.stroke();
+    /* cheminée et gueule */
+    ctx.fillStyle='#3d2218';rr(P(.66),P(.1),P(.2),P(.26),P(.04));ctx.fill();ctx.fillStyle='#6d3a29';rr(P(.64),P(.08),P(.24),P(.1),P(.04));ctx.fill();ctx.fillStyle='#1c100b';ctx.beginPath();ctx.ellipse(P(.76),P(.13),P(.08),P(.03),0,0,TAU);ctx.fill();
+    ctx.fillStyle='#d99a72';ctx.beginPath();ctx.arc(P(.38),P(.64),P(.27),Math.PI,0);ctx.lineTo(P(.65),P(.86));ctx.lineTo(P(.11),P(.86));ctx.fill();ctx.fillStyle='#1c100b';ctx.beginPath();ctx.arc(P(.38),P(.65),P(.19),Math.PI,0);ctx.lineTo(P(.57),P(.86));ctx.lineTo(P(.19),P(.86));ctx.fill();}
+  if(T==='foreuse'){ctx.fillStyle='#2b2623';ctx.beginPath();ctx.ellipse(P(.5),P(.56),P(.2),P(.12),0,0,TAU);ctx.fill();ctx.fillStyle='#4a433e';for(const[x,y]of[[.14,.15],[.86,.15],[.14,.62],[.86,.62]]){ctx.beginPath();ctx.arc(P(x),P(y),P(.035),0,TAU);ctx.fill();}}
+  if(T==='scierie'){ctx.fillStyle='#3a2414';rr(P(.16),P(.3),P(.68),P(.16),P(.03));ctx.fill();}
+  if(T==='fab'){ctx.fillStyle='rgba(20,28,36,.55)';rr(P(.24),P(.16),P(.52),P(.48),P(.08));ctx.fill();ctx.fillStyle='#e8d9b4';for(const x of[.14,.32,.5,.68])ctx.fillRect(P(x),P(.79),P(.1),P(.07));}
+  if(T==='bureau'){ctx.fillStyle='#3f6d92';rr(P(.2),P(.18),P(.6),P(.42),P(.03));ctx.fill();ctx.strokeStyle='rgba(235,245,255,.85)';ctx.lineWidth=Math.max(.8,P(.03));ctx.beginPath();ctx.moveTo(P(.28),P(.5));ctx.lineTo(P(.28),P(.3));ctx.lineTo(P(.46),P(.3));ctx.lineTo(P(.46),P(.5));ctx.closePath();ctx.moveTo(P(.56),P(.3));ctx.lineTo(P(.72),P(.3));ctx.moveTo(P(.56),P(.4));ctx.lineTo(P(.72),P(.4));ctx.moveTo(P(.56),P(.5));ctx.lineTo(P(.66),P(.5));ctx.stroke();}
+  if(t2){ctx.strokeStyle='#E2B04A';ctx.lineWidth=Math.max(1.6,P(.05));rr(P(.06),P(.06),P(.88),P(.88),P(.08));ctx.stroke();}}
+function gear(x,y,r,a,c1,c2){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillStyle=c1;ctx.beginPath();for(let i=0;i<32;i++){const q=i*TAU/32,R=i%4<2?r:r*.76;ctx.lineTo(Math.cos(q)*R,Math.sin(q)*R);}ctx.fill();ctx.fillStyle=c2;ctx.beginPath();ctx.arc(0,0,r*.3,0,TAU);ctx.fill();ctx.restore();}
+function smoke(x,y,s,dark){for(let i=0;i<4;i++){const u=(perfT*.45+i/4)%1;ctx.fillStyle=dark?`rgba(70,62,56,${.5*(1-u)})`:`rgba(236,226,208,${.75*(1-u)})`;ctx.beginPath();ctx.arc(x+Math.sin(u*5+i*2)*s*.07+u*s*.16,y-u*s*.75,s*(.06+u*.13),0,TAU);ctx.fill();}}
+function drawMachine(b){const s=ts*(b.w||2),x0=X(b.x),y0=Y(b.y),T=b.type.replace('2',''),P=v=>v*s,on=!b.st2;const z=Math.ceil(s*1.06);
+  ctx.drawImage(spr('m'+b.type,z,z,()=>mBody(b.type,s)),x0,y0,z,z);
+  if(T==='foreuse'){const bob=on?Math.sin(perfT*7+b.id):0,a=on?perfT*4:0;ctx.strokeStyle='#c4ccd2';ctx.lineWidth=P(.07);ctx.beginPath();ctx.moveTo(x0+P(.5),y0+P(.16+.03*bob));ctx.lineTo(x0+P(.5),y0+P(.56+.03*bob));ctx.stroke();
+    ctx.strokeStyle='#d9b377';ctx.lineWidth=P(.075);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x0+P(.2),y0+P(.62));ctx.lineTo(x0+P(.46),y0+P(.12));ctx.moveTo(x0+P(.8),y0+P(.62));ctx.lineTo(x0+P(.54),y0+P(.12));ctx.moveTo(x0+P(.31),y0+P(.42));ctx.lineTo(x0+P(.69),y0+P(.42));ctx.stroke();ctx.lineCap='butt';
+    gear(x0+P(.5),y0+P(.15),P(.12),a,'#E2B04A','#3a2414');}
+  else if(T==='scierie'){const a=on?perfT*9:0;gear(x0+P(.5),y0+P(.38),P(.22),a,'#dfe4e6','#6a7278');ctx.fillStyle='#94623a';ctx.fillRect(x0+P(.2),y0+P(.42),P(.6),P(.2));const u=on?(perfT*.35)%1:.4;ctx.save();ctx.beginPath();ctx.rect(x0+P(.08),y0+P(.42),P(.84),P(.2));ctx.clip();ctx.fillStyle='#7b4f2c';rr(x0+P(-.5+u*1.2),y0+P(.45),P(.5),P(.13),P(.06));ctx.fill();ctx.fillStyle='#e6c08c';ctx.beginPath();ctx.ellipse(x0+P(-.02+u*1.2),y0+P(.515),P(.035),P(.06),0,0,TAU);ctx.fill();ctx.restore();}
+  else if(T==='four'){if(b.prog>0){const f=.75+.25*Math.sin(perfT*9+b.id);ctx.fillStyle=`rgba(255,${120+Math.round(60*f)},40,.95)`;ctx.beginPath();ctx.moveTo(x0+P(.23),y0+P(.86));ctx.quadraticCurveTo(x0+P(.24),y0+P(.62),x0+P(.38),y0+P(.56+.05*f));ctx.quadraticCurveTo(x0+P(.52),y0+P(.62),x0+P(.53),y0+P(.86));ctx.fill();ctx.fillStyle='#ffe08a';ctx.beginPath();ctx.ellipse(x0+P(.38),y0+P(.8),P(.08),P(.08*f),0,0,TAU);ctx.fill();smoke(x0+P(.76),y0+P(.1),s,0);}}
+  else if(T==='fab'){const on2=b.prog>0;gear(x0+P(.8),y0+P(.2),P(.15),on2?perfT*3:0,'#c3a25c','#2d3a46');const R=RECIPES[b.rec];if(R)itemIcon(Object.keys(R.out)[0],x0+P(.5),y0+P(.4),P(.34));else{ctx.fillStyle='#FBF3E0';ctx.font=`700 ${Math.round(P(.36))}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',x0+P(.5),y0+P(.42));}}
+  if(b.prog>0&&T!=='foreuse'&&T!=='scierie'){ctx.fillStyle='rgba(25,15,8,.65)';ctx.fillRect(x0+P(.12),y0+P(.89),P(.76),P(.06));ctx.fillStyle='#F2C55C';ctx.fillRect(x0+P(.12),y0+P(.89),P(.76)*Math.min(1,b.prog),P(.06));}
+  if(isFuelB(b)){const f=Math.min(1,(b.fuel||0)/FUELCAP),gw=Math.max(2.5,P(.055));ctx.fillStyle='rgba(25,15,8,.75)';ctx.fillRect(x0+P(.06),y0+P(.14),gw,P(.5));ctx.fillStyle=b.nf?'#999':'#F2C55C';ctx.fillRect(x0+P(.06),y0+P(.14+.5*(1-f)),gw,P(.5)*f);}
+}
+/* ---------- trains ---------- */
+function drawCar(c){const T=c.T,small=T.kind!=='main',L=ts*.47,w=ts*(small?.29:.37),z=Math.ceil(ts*1.2),x=X(c.x),y=Y(c.y,.12),u=v=>v*L*2;
+  ctx.save();ctx.translate(x,y);ctx.fillStyle='rgba(60,36,12,.28)';ctx.beginPath();ctx.ellipse(ts*.05,ts*.12,Math.abs(Math.cos(c.ang))*L+Math.abs(Math.sin(c.ang))*w,Math.abs(Math.sin(c.ang))*L+Math.abs(Math.cos(c.ang))*w,0,0,TAU);ctx.fill();ctx.rotate(c.ang);
+  if(c.k===0)ctx.drawImage(spr(small?'ls':'lm',z,z,()=>{ctx.translate(z/2,z/2);const A=small?['#2f4a34','#4a7050','#79a07a']:['#1f1712','#3a2b22','#6b5344'];
+      ctx.fillStyle='#8f2f1c';poly(L*.8,-w*.8,L*1.08,0,L*.8,w*.8);ctx.fill();
+      ctx.fillStyle=A[0];rr(-L,-w,L*1.86,w*2,3);ctx.fill();ctx.fillStyle=A[1];rr(-L*.2,-w*.66,L*1.04,w*1.32,w*.5);ctx.fill();ctx.fillStyle=A[2];rr(-L*.2,-w*.42,L*1.0,w*.3,w*.15);ctx.fill();
+      ctx.fillStyle='#b5482c';rr(-L*.96,-w*.96,L*.76,w*1.92,3);ctx.fill();ctx.fillStyle='#d9694a';rr(-L*.9,-w*.84,L*.64,w*.5,2);ctx.fill();
+      ctx.fillStyle='#E2B04A';ctx.fillRect(L*.02,-w*.68,L*.08,w*1.36);ctx.fillRect(L*.36,-w*.68,L*.06,w*1.36);ctx.fillStyle='#120c08';ctx.beginPath();ctx.arc(L*.58,0,w*.36,0,TAU);ctx.fill();ctx.strokeStyle='#E2B04A';ctx.lineWidth=1.2;ctx.stroke();ctx.fillStyle='#ffe9a8';ctx.beginPath();ctx.arc(L*.86,0,Math.max(1.6,w*.17),0,TAU);ctx.fill();}),-z/2,-z/2,z,z);
+  else{const q=T.wag[c.k-1],ld=q&&q.ld;ctx.drawImage(spr('w'+(small?1:0)+(ld?1:0),z,z,()=>{ctx.translate(z/2,z/2);ctx.fillStyle='#4a321e';rr(-L*.96,-w,L*1.92,w*2,3);ctx.fill();ctx.fillStyle=ld?'#ecc9a2':'#a37a4a';rr(-L*.86,-w*.82,L*1.72,w*1.64,2);ctx.fill();ctx.strokeStyle='rgba(50,30,12,.35)';ctx.lineWidth=1;ctx.beginPath();for(let i=1;i<5;i++){ctx.moveTo(-L*.86+i*L*.344,-w*.82);ctx.lineTo(-L*.86+i*L*.344,w*.82);}ctx.stroke();}),-z/2,-z/2,z,z);
+    if(q&&q.n){ctx.rotate(-c.ang);const n=q.n>=8?3:q.n>=3?2:1,vx=Math.cos(c.ang)*L*.5,vy=Math.sin(c.ang)*L*.5;for(let i=0;i<n;i++){const t=n===1?0:i/(n-1)*2-1;itemIcon(q.it,vx*t,vy*t,ts*.36);}}}
   ctx.restore();
+  if(c.k===0&&T.st==='move'&&T.path.length)smoke(x+Math.cos(c.ang)*L*.55,y+Math.sin(c.ang)*L*.55,ts*(small?.9:1.2),!small);
 }
 
 let sel=null,placing=null,sheetK=null,lastHint='',hintT=-9,routing=null,lastCars=[];
 function render(){
-  ctx.fillStyle='#d6bd86';ctx.fillRect(0,0,W,H);
   const top=Math.floor(camY-H/2/th)-1,bot=Math.ceil(camY+H/2/th)+2,l=Math.floor(camX-W/2/ts)-1,r=Math.ceil(camX+W/2/ts)+1;
-  for(let y=top;y<=bot;y++)for(let x=l;x<=r;x++){const a=hash(x,y);ctx.fillStyle=a<.5?`rgba(150,120,60,${.03+a*.05})`:`rgba(255,244,214,${(a-.5)*.12})`;ctx.fillRect(X(x),Y(y),ts+1,th+1);}
-  ctx.fillStyle='rgba(42,29,20,.08)';if(X(0)>0)ctx.fillRect(0,0,X(0),H);if(X(COLS)<W)ctx.fillRect(X(COLS),0,W-X(COLS),H);
-  for(const k in S.ore){const y=rowOf(k);if(y<top||y>bot)continue;const o=S.ore[k];if(o.k!=='bois')drawOre(k,o);}
+  drawGround();
+  ctx.fillStyle='rgba(42,29,20,.16)';if(X(XMIN)>0)ctx.fillRect(0,0,X(XMIN),H);if(X(COLS)<W)ctx.fillRect(X(COLS),0,W-X(COLS),H);
   drawRiver(top,bot);
   drawMainLine(top,bot);
-  drawMine(top,bot,S.mk);drawCarts(top,bot);
+  drawMine(top,bot,S.mk);drawCarts(top,bot);drawTunnels(top,bot);
   drawTracks(top,bot,S.tk);
-  if(placing&&placing.type==='mine'&&placing.pv){const P=placing.pv,e=P[P.length-1];placing.pvPill=null;
+  if(placing&&placing.type==='tunnel'&&placing.pv&&!placing.erase){const P=placing.pv,a=P[0],e=P[P.length-1],bad=P.length>1?tunCheck(P):'';placing.pvPill=null;
+    ctx.strokeStyle=bad?'#B5532A':'#E2B04A';ctx.lineWidth=3;ctx.strokeRect(X(colOf(a))+1,Y(rowOf(a))+1,ts-2,th-2);
+    if(P.length>1){const d=stepDir(a,P[1]);drawMouth(a,d,1,.85);drawMouth(e,d,2,.85);ctx.strokeRect(X(colOf(e))+1,Y(rowOf(e))+1,ts-2,th-2);placing.pvPill=[X(colOf(e)+.5),Y(rowOf(e)-1.1),bad||(P.length-2)+' sous terre',bad?'#B5532A':'#2A1D14','#FBF3E0'];}}
+  if(placing&&placing.pv&&(placing.type==='mine'||placing.type==='tunnel'&&placing.erase)){const P=placing.pv,e=P[P.length-1];placing.pvPill=null;
     if(placing.erase){ctx.fillStyle='rgba(181,83,42,.4)';for(const k of P)if(S.mk[k])ctx.fillRect(X(colOf(k)),Y(rowOf(k)),ts,th);}
-    else{const ck=mineCheck(P),D=mineDirs(P),M={};P.forEach((k,i)=>M[k]={d:D[i]});drawMine(top,bot,M,.8,!!ck.bad);placing.pvPill=[X(colOf(e)+.5),Y(rowOf(e)-1.1),ck.bad||'+'+ck.n,ck.bad?'#B5532A':'#2A1D14','#FBF3E0'];}
+    else{const ck=mineCheck(P),D=mineDirs(P),M={},hid=ck.skip||new Set();P.forEach((k,i)=>{if(!hid.has(i))M[k]={d:D[i]};});for(const[a,b]of ck.T){M[P[a]]={d:D[a],u:1};M[P[b]]={d:D[a],u:2};}drawMine(top,bot,M,.8,!!ck.bad);for(const[a,b]of ck.T){drawMouth(P[a],D[a],1,.9);drawMouth(P[b],D[a],2,.9);}placing.auto=ck.T.map(q=>[P[q[0]],P[q[1]]]);placing.pvPill=[X(colOf(e)+.5),Y(rowOf(e)-1.1),ck.bad||'+'+ck.n+(ck.nt?' · '+ck.nt+' tunnels':''),ck.bad?'#B5532A':'#2A1D14','#FBF3E0'];}
     ctx.strokeStyle='#E2B04A';ctx.lineWidth=3;ctx.strokeRect(X(colOf(e))+1,Y(rowOf(e))+1,ts-2,th-2);}
   if(placing&&placing.type==='voie'&&placing.pv){const P=placing.pv;if(placing.erase){ctx.fillStyle='rgba(181,83,42,.35)';for(const k of P)if(S.tk[k]!=null)ctx.fillRect(X(colOf(k)),Y(rowOf(k)),ts,th);}
     else{const ck=pathCheck(P);drawTracks(top,bot,pathMasks(P),.75,ck.bad?'#B5532A':null);placing.pvBad=ck.bad;placing.pvN=ck.n;}
@@ -910,11 +1113,13 @@ function render(){
   if(zb){ctx.fillStyle='rgba(226,176,74,.18)';ctx.strokeStyle='#E2B04A';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.fillRect(X(zb.x-1),Y(zb.y-1),ts*(zb.w+2),th*(zb.h+2));ctx.strokeRect(X(zb.x-1),Y(zb.y-1),ts*(zb.w+2),th*(zb.h+2));ctx.setLineDash([]);}
   drawPiles(top,bot);
   const E=[],add=(y,f)=>E.push([y,f]);
-  for(const k in S.ore){const o=S.ore[k];if(o.k!=='bois')continue;const x=colOf(k),y=rowOf(k);if(y<top||y>bot||BLD.has(k)||S.tk[k]!=null||S.mk[k]||PILE.has(k))continue;const a=hash(x*3,y*7);add(y+.45,()=>drawTree(x+.3+a*.4,y+.55,.8+a*.3));}
-  for(const b of S.b){if(b.y>bot+1||b.y+b.h<top-2)continue;if(b.type==='camp')add(b.y+1.5,()=>drawCamp(b));else if(b.type==='ville')add(b.y+3,()=>drawVille(b));else if(b.type==='grue')add(b.y+1.4,()=>drawGrue(b));else add(b.y+b.h,()=>drawBuilding(b));}
-  lastCars=[];for(const T of S.trains)for(const c of carsOf(T)){lastCars.push(c);if(c.y>top-1&&c.y<bot+1)add(c.y,()=>drawCar(c));}
+  /* seulement ce qui est à l'écran */
+  for(let y=top;y<=bot;y++)for(let x=l;x<=r;x++){const k=key(x,y),o=S.ore[k];if(!o||o.k!=='bois'||BLD.has(k)||S.tk[k]!=null||S.mk[k]||PILE.has(k))continue;const a=hash(x*3,y*7);add(y+.45,()=>drawTree(x+.3+a*.4,y+.55,.8+a*.3));}
+  for(const b of S.b){if(b.y>bot+1||b.y+b.h<top-2||b.x>r+3||b.x+(b.w||2)<l-3)continue;if(b.type==='camp')add(b.y+1.5,()=>drawCamp(b));else if(b.type==='ville')add(b.y+3,()=>drawVille(b));else if(b.type==='grue')add(b.y+1.4,()=>drawGrue(b));else add(b.y+b.h,()=>drawBuilding(b));}
+  lastCars=[];for(const T of S.trains)for(const c of carsOf(T)){lastCars.push(c);if(c.y>top-1&&c.y<bot+1&&c.x>l-1&&c.x<r+2)add(c.y,()=>drawCar(c));}
   E.sort((a,b)=>a[0]-b[0]);for(const e of E)e[1]();
-  if(placing&&(placing.type==='voie'||placing.type==='mine')&&placing.pv&&placing.pvPill)pill(...placing.pvPill);
+  if(placing&&(placing.type==='mine'||placing.type==='tunnel')){drawUnder();if(placing.type==='mine'&&placing.pv&&!placing.erase)for(const q of placing.auto||[])underLine(q[0],q[1],'#E2B04A');if(placing.type==='tunnel'&&placing.pv&&placing.pv.length>1&&!placing.erase)underLine(placing.pv[0],placing.pv[placing.pv.length-1],'#E2B04A');}
+  if(placing&&(placing.type==='voie'||placing.type==='mine'||placing.type==='tunnel')&&placing.pv&&placing.pvPill)pill(...placing.pvPill);
   if(placing&&placing.o&&placing.type!=='voie'){const o=placing.o,w=o.w||2,h=o.h||2;ctx.fillStyle=o.ok?'rgba(79,107,46,.4)':'rgba(181,83,42,.4)';ctx.strokeStyle=o.ok?'#4F6B2E':'#B5532A';ctx.lineWidth=2.5;ctx.fillRect(X(o.bx),Y(o.by),ts*w,th*h);ctx.strokeRect(X(o.bx),Y(o.by),ts*w,th*h);}
   if(sel&&sel.k==='b'){const b=BYID.get(sel.id);if(b){ctx.strokeStyle='#E2B04A';ctx.lineWidth=3;ctx.setLineDash([6,4]);ctx.strokeRect(X(b.x),Y(b.y),ts*b.w,th*b.h);ctx.setLineDash([]);}}
   const sT=selTrain();
@@ -931,6 +1136,8 @@ const FX=[];function floatText(x,y,t,col){FX.push({x,y,t,col:col||'#FBF3E0',life
 /* Icône de l'inventaire : une sacoche de selle en cuir (western). */
 const BAG='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 6q5-4 10 0" fill="none" stroke="#FBF3E0" stroke-width="1.8"/><rect x="3" y="7" width="18" height="14" rx="3" fill="#F1DDB0"/><path d="M3 10q9 6 18 0v-1q0-2-3-2H6q-3 0-3 2z" fill="#D9B97E"/><rect x="10.5" y="11" width="3" height="4" rx="1" fill="#6a3a1e"/><path d="M6 17h12" stroke="#8a5a32" stroke-width="1" stroke-dasharray="1.5 1.5"/></svg>';
 const ICON={
+  repart:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#c08a4e" stroke="#5a3a20" stroke-width="2.4"/><path d="M12 7V1M12 17v6M5 12h7" stroke="#E2B04A" stroke-width="2.4"/><path d="M15 8l7 4-7 4z" fill="#E2B04A"/><path d="M8 5l4-5 4 5zM8 19l4 5 4-5z" fill="#E2B04A"/></svg>',
+  tunnel:'<svg viewBox="0 0 24 24"><path d="M2 21v-8a10 10 0 0 1 20 0v8z" fill="#9c7a4c"/><path d="M6 21v-7a6 6 0 0 1 12 0v7z" fill="#17110d"/><path d="M9 13l3 3 3-3" stroke="#E2B04A" stroke-width="2.2" fill="none"/></svg>',
   mine:'<svg viewBox="0 0 24 24"><path d="M5 3v18M12 3v18M19 3v18" stroke="#8a6238" stroke-width="3"/><path d="M1 8h22M1 16h22" stroke="#3f3a36" stroke-width="2.4"/><path d="M9 9l4 3-4 3" stroke="#E2B04A" stroke-width="2.2" fill="none"/></svg>',
   grue:'<svg viewBox="0 0 24 24"><rect x="3" y="15" width="10" height="6" rx="1.5" fill="#8a5a32"/><path d="M8 16V6l11-2" stroke="#c08a4e" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 4v7" stroke="#6b6560" stroke-width="1.6"/><path d="M17 11h4v2a2 2 0 0 1-4 0z" fill="#E2B04A"/></svg>',
   foreuse2:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2" fill="#5E5650"/><path d="M8 18l4-10 4 10M12 8v10" stroke="#c9b58e" stroke-width="1.8" fill="none"/><rect x="2" y="17" width="20" height="3" fill="#E2B04A"/></svg>',
@@ -1009,7 +1216,7 @@ function hintText(){
   return'';
 }
 function updHUD(){
-  setChip('#rBois','bois',Math.floor(have('bois')));setChip('#rFer','fer',Math.floor(have('fer')));setChip('#rCh','charbon',Math.floor(have('charbon')));setChip('#rKm','km',km()+' km');{const el=$('#rMoney'),t=(S.money||0)+' $';if(el&&el.textContent!==t)el.textContent=t;}{const n=ITEMS.concat(BITEMS).concat('mine').filter(i=>!['bois','fer'].includes(i)&&have(i)>=1).length,t=(n?'+'+n:''),el=$('#rMore');if(el._t!==t){el._t=t;el.innerHTML='<span>'+t+'</span>'+BAG;}}
+  setChip('#rBois','bois',Math.floor(have('bois')));setChip('#rFer','fer',Math.floor(have('fer')));setChip('#rCh','charbon',Math.floor(have('charbon')));setChip('#rKm','km',km()+' km');{const el=$('#rMoney'),t=(S.money||0)+' $';if(el&&el.textContent!==t)el.textContent=t;}{const n=ITEMS.concat(BITEMS).concat('mine','tunnel','repart').filter(i=>!['bois','fer'].includes(i)&&have(i)>=1).length,t=(n?'+'+n:''),el=$('#rMore');if(el._t!==t){el._t=t;el.innerHTML='<span>'+t+'</span>'+BAG;}}
   let h=placing||routing?'':hintText();const el=$('#hint');const ob=!h&&!placing&&!routing?curObj():null;
   if(h&&lastHint&&h!==lastHint&&perfT-hintT<3&&!lastHint.startsWith('obj:'))h=lastHint;
   const key2=h?h:ob?'obj:'+ob.n+(OPT.hdet?'d':''):'';
@@ -1033,7 +1240,9 @@ function updSelbar(){
     parts.rt=L.length?L.map((id,i)=>'<b>'+(i+1)+'</b> '+bName(BYID.get(id),1)).join(' → ')+(L.length>1?' → <b>1</b>':''):'<span class="g">Touche les bâtiments dans l’ordre. Il chargera ce qu’ils produisent et déchargera là où on en veut.</span>';
   }else if(placing){
     if(placing.type==='voie'){key='voie'+placing.erase;sk=`<div class="t"><b>Voie</b>${placing.erase?'Gomme : glisse sur une voie pour la retirer.':'Pose le doigt sur la case de départ et glisse : la voie suit une ligne droite puis un virage. Rien n’est construit avant de lever le doigt. 1 rail par case (de ton inventaire).'}<br><span class="g">Pour faire défiler : glisse sur la grande ligne.</span></div><div class="acts"><button class="btn ghost sm" data-act="erase">${placing.erase?'Tracer':'Gomme'}</button><button class="btn sm" data-act="pdone">✓</button></div>`;}
-    else if(placing.type==='mine'){const n=invCount('mine');key='mine'+placing.erase+n;sk=`<div class="t"><b>Voie de mine <small>· ${n}</small></b>${placing.erase?'Gomme : glisse sur une voie de mine pour la reprendre.':'Glisse dans le sens où les wagonnets doivent rouler. Touche une case déjà posée pour la tourner.'}</div><div class="acts"><button class="btn ghost sm" data-act="erase">${placing.erase?'Tracer':'Gomme'}</button><button class="btn sm" data-act="pdone">✓</button></div>`;}
+    else if(placing.type==='repart'){const n=invCount('repart');key='rep'+n;sk=`<div class="t"><b>Répartiteur <small>· ${n}</small></b>Touche une voie de mine : elle partagera ses wagonnets entre les voies qui en repartent (devant, à gauche, à droite). Retouche-le pour le tourner.</div><div class="acts"><button class="btn sm" data-act="pdone">✓</button></div>`;}
+    else if(placing.type==='tunnel'){const n=invCount('tunnel');key='tun'+placing.erase+n;sk=`<div class="t"><b>Tunnel <small>· ${n}</small></b>${placing.erase?'Gomme : touche un tunnel ou une voie de mine pour les reprendre.':'Glisse tout droit de l’entrée à la sortie, jusqu’à '+TUNMAX+' cases sous terre. Touche un tunnel déjà posé pour l’inverser.'}</div><div class="acts"><button class="btn ghost sm" data-act="erase">${placing.erase?'Tracer':'Gomme'}</button><button class="btn sm" data-act="pdone">✓</button></div>`;}
+    else if(placing.type==='mine'){const n=invCount('mine');key='mine'+placing.erase+n+'t'+invCount('tunnel');sk=`<div class="t"><b>Voie de mine <small>· ${n}</small></b>${placing.erase?'Gomme : glisse sur une voie de mine pour la reprendre.':'Glisse dans le sens où ça doit rouler. Obstacle ? Traverse-le : un tunnel se pose tout seul (en poche : '+invCount('tunnel')+').'}</div><div class="acts"><button class="btn ghost sm" data-act="erase">${placing.erase?'Tracer':'Gomme'}</button><button class="btn sm" data-act="pdone">✓</button></div>`;}
     else if(placing.type==='grue'){const n=invCount('grue');key='grue'+n;sk=`<div class="t"><b>Grue <small>· ${n}</small></b>Touche une case entre une voie de mine et un bâtiment (ou entre deux bâtiments). La flèche jaune montre où elle dépose ; retouche la grue pour la tourner.</div><div class="acts"><button class="btn sm" data-act="pdone">✓</button></div>`;}
     else if(placing.type==='wagon'){const n=invCount('wagon');key='pwag'+n;sk=`<div class="t"><b>Wagon</b>Touche un train à l’arrêt pour l’accrocher · ${n} dans ton inventaire.</div>`;}
     else if(placing.type==='train'){key='ptr';sk=`<div class="t"><b>Motrice</b>Touche une case libre de tes voies.</div>`;}
@@ -1116,9 +1325,9 @@ function closeSheet(){sheetK=null;ivDragEnd(null);$('#sheet').classList.remove('
 let invTab='inv',invSel=null,invMove=null;
 /* Onglets de l'inventaire, dans l'ordre du glissé. Un nouvel onglet s'ajoute ici (et dans openSheet). */
 const INVTABS=['inv','craft','rech','prod'];
-const placeable=it=>(BITEMS.includes(it))||it==='rails'||it==='mine';
+const placeable=it=>(BITEMS.includes(it))||it==='rails'||it==='mine'||it==='tunnel'||it==='repart';
 function placeFrom(i){const s=S.inv[i];if(!s)return false;
-  if(s.it==='ptrain'){closeSheet();startPlace('train');}else if(s.it==='wagon'){closeSheet();startPlace('wagon');}else if(BITEMS.includes(s.it)){closeSheet();startPlace(s.it);}else if(s.it==='rails'){closeSheet();startPlace('voie');}else if(s.it==='mine'){closeSheet();startPlace('mine');}
+  if(s.it==='ptrain'){closeSheet();startPlace('train');}else if(s.it==='wagon'){closeSheet();startPlace('wagon');}else if(BITEMS.includes(s.it)){closeSheet();startPlace(s.it);}else if(s.it==='rails'){closeSheet();startPlace('voie');}else if(s.it==='mine'||s.it==='tunnel'||s.it==='repart'){closeSheet();startPlace(s.it);}
   else{toast(s.n+' '+(INAME[s.it]||s.it)+'.');return false;}return true;}
 function drawHot(){const H=$('#hslots');if(!H)return;const pt=placing&&(placing.type==='voie'?'rails':placing.type==='train'?'ptrain':placing.type);
   const h=S.inv.slice(0,6).map((s,i)=>`<button class="hslot${s&&s.it===pt?' on':''}" data-act="hot" data-i="${i}">${s?(ICON[s.it]||'')+'<b>'+s.n+'</b>':''}</button>`).join('');if(H._h!==h){H.innerHTML=h;H._h=h;}}
@@ -1163,6 +1372,8 @@ function drawMini(){
 }
 function startPlace(type){closeSheet();sel=null;placing={type};jlog('pose',type);
   if(type==='voie'){placing.erase=false;placing.pv=null;$('#bannerT').textContent='Voie : glisse le doigt pour la tracer';}
+  else if(type==='repart')$('#bannerT').textContent='Répartiteur : touche une voie de mine';
+  else if(type==='tunnel'){placing.erase=false;placing.pv=null;$('#bannerT').textContent='Tunnel : glisse de l’entrée à la sortie';}
   else if(type==='mine'){placing.erase=false;placing.pv=null;$('#bannerT').textContent='Voie de mine : glisse dans le sens où ça doit rouler';}
   else if(type==='grue')$('#bannerT').textContent='Grue : touche une case ; retouche-la pour la tourner';
   else if(type==='train')$('#bannerT').textContent='Pose ton petit train sur une voie';
@@ -1196,8 +1407,9 @@ function tap(cx,cy){
     if(placing.type==='train'){placeTrain(key(Math.floor(tx),Math.floor(ty)));return;}
     if(placing.type==='wagon'){let best=null,bd=.9;for(const c of lastCars){const d=Math.hypot(c.x-tx,(c.y-ty)*1.1);if(d<bd){bd=d;best=c.T;}}
       if(!best){toast('Touche un train.');snd('no');return;}if(addWagon(best)&&invCount('wagon')<1)stopPlace();return;}
+    if(placing.type==='repart'){placeRepart(key(Math.floor(tx),Math.floor(ty)));return;}
     if(placing.type==='grue'){placeGrue(key(Math.floor(tx),Math.floor(ty)));return;}
-    if(placing.type!=='voie'&&placing.type!=='mine'){const q=placing.type==='quai',w1=(BT[placing.type].w||2)===1,bx=q?(tx<MC+.5?MC-1:MC+1):w1?Math.floor(tx):Math.round(tx-1),by=q?Math.round(ty-1.5):w1?Math.floor(ty):Math.round(ty-1);placing.o=spot(placing.type,bx,by);updSelbar();snd('click');}
+    if(placing.type!=='voie'&&placing.type!=='mine'&&placing.type!=='tunnel'){const q=placing.type==='quai',w1=(BT[placing.type].w||2)===1,bx=q?(tx<MC+.5?MC-1:MC+1):w1?Math.floor(tx):Math.round(tx-1),by=q?Math.round(ty-1.5):w1?Math.floor(ty):Math.round(ty-1);placing.o=spot(placing.type,bx,by);updSelbar();snd('click');}
     return;
   }
   const b=hitB(tx,ty);
@@ -1242,12 +1454,19 @@ function trackStroke(st,tx,ty){
   if(st.a==null){st.a=k;placing.pv=[k];return;}
   if(k===st.b)return;st.b=k;
   if(st.h==null&&k!==st.a){const dx=Math.abs(colOf(k)-colOf(st.a)),dy=Math.abs(rowOf(k)-rowOf(st.a));if(dx||dy)st.h=dx>=dy;}
+  if(placing.type==='tunnel'&&!placing.erase){placing.pv=tunPath(st.a,k);return;}
   placing.pv=lPath(st.a,k,st.h!=null?st.h:true);
 }
 function trackCommit(st){
   const P=placing.pv||[];placing.pv=null;if(!P.length)return;
-  if(placing.type==='mine'){
+  if(placing.type==='tunnel'&&!placing.erase){
+    if(P.length===1){if(S.mk[P[0]]&&S.mk[P[0]].u)flipTunnel(P[0]);else toast('Glisse le doigt de l’entrée à la sortie.');return;}
+    const r=tunCheck(P);if(r){toast(r);snd('no');return;}
+    tunLay(P);snd('build');jlog('tunnel',P.length-2);return;}
+  if(placing.type==='mine'||placing.type==='tunnel'){
     if(placing.erase){let n=0;for(const k of P)if(S.mk[k]){unMine(k);n++;}if(n)snd('drop');return;}
+    if(P.length===1&&S.mk[P[0]]&&S.mk[P[0]].u){flipTunnel(P[0]);return;}
+    if(P.length===1&&S.mk[P[0]]&&S.mk[P[0]].sp){placeRepart(P[0]);return;}
     if(P.length===1&&S.mk[P[0]]){S.mk[P[0]].d=(S.mk[P[0]].d+1)%4;snd('click');return;}
     if(P.length===1){toast('Glisse le doigt dans le sens où ça doit rouler.');return;}
     const c2=mineCheck(P);if(c2.bad){toast(c2.bad);snd('no');return;}
@@ -1276,7 +1495,7 @@ function showIntro(){const sv=load();
   <p style="font-size:15px">Le chantier pose 1 km avec ${RPK.rails} rails et ${RPK.traverse} traverses.</p>
   <div class="acts">${sv&&!sv.done?'<button class="btn" data-act="cont">Continuer la partie</button><button class="btn ghost" data-act="new">Nouvelle partie</button>':'<button class="btn" data-act="new">Commencer</button>'}</div>`);}
 function showMenu(){modal(`<div class="over">MENU</div><h1 style="font-size:26px">Pause</h1>
-  <div class="mlabel">CAMÉRA</div><div class="seg camseg"><button class="btn ghost ${OPT.free===3?'on':''}" data-act="camm" data-v="3">Côtés +</button><button class="btn ghost ${OPT.free===2?'on':''}" data-act="camm" data-v="2">Un axe</button><button class="btn ghost ${OPT.free===1?'on':''}" data-act="camm" data-v="1">Libre</button></div>${canZoom()?`<div class="mhint">Pince à deux doigts pour zoomer${Math.abs(OPT.z-1)>.01?` (${Math.round(OPT.z*100)} %) · <button class="lnk" data-act="zr">zoom normal</button>`:''}.</div>`:''}
+  <div class="mlabel">CAMÉRA</div><div class="seg camseg"><button class="btn ghost ${OPT.free===3?'on':''}" data-act="camm" data-v="3">Côtés +</button><button class="btn ghost ${OPT.free===2?'on':''}" data-act="camm" data-v="2">Un axe</button><button class="btn ghost ${OPT.free===1?'on':''}" data-act="camm" data-v="1">Libre</button></div>${canZoom()?`<div class="mhint">Pince à deux doigts pour zoomer, double toucher pour revenir${Math.abs(OPT.z-1)>.01?` (${Math.round(OPT.z*100)} %) · <button class="lnk" data-act="zr">zoom normal</button>`:''}.</div>`:''}
   <div class="mlabel">CONTENU DES BÂTIMENTS</div><div class="seg"><button class="btn ghost ${OPT.stock?'on':''}" data-act="opt" data-v="1">Affiché</button><button class="btn ghost ${OPT.stock?'':'on'}" data-act="opt" data-v="0">Caché</button></div>
   <div class="mlabel">VITESSE</div><div class="seg">${[1,2,4].map(v=>`<button class="btn ghost ${S.speed===v?'on':''}" data-act="spd" data-v="${v}">×${v}</button>`).join('')}</div>
   <p style="font-size:14px;color:var(--soft)">Temps de jeu : ${fmt(S.t)} · carte n°${S.seed}</p>
@@ -1380,7 +1599,9 @@ function removeTrain(T){
   for(const[k,id]of[...RES])if(id===T.id)RES.delete(k);S.trains.splice(S.trains.indexOf(T),1);sel=null;netBuild();
   jlog('train','rangé',tName(T));snd('drop');toast(tName(T,1)+' rangé : motrice'+(T.wag.length?' et '+T.wag.length+' wagon'+(T.wag.length>1?'s':''):'')+' dans ton inventaire.');updSelbar();updHUD();return true;}
 let xAnim=null;
-function setView(v){if(v!==1&&S)S.f.side=1;view=v;velX=0;xAnim={from:camX,to:VIEWS[v],t:0};snd('click');updHUD();}
+/* Milieu d'une vue, sans sortir de la carte quand on a dézoomé. */
+function viewX(v){const lo=XMIN+W/2/ts-1,hi=COLS+1-W/2/ts;return lo>hi?MC+.5:clamp(VIEWS[v],lo,hi);}
+function setView(v){if(v!==1&&S)S.f.side=1;view=v;velX=0;xAnim={from:camX,to:viewX(v),t:0};snd('click');updHUD();}
 /* =================== doigt ===================
    Glisser verticalement : défiler. Glisser franchement à gauche/droite : changer de côté.
    En pose de voie : glisser à partir d'une case constructible trace la voie. */
@@ -1388,14 +1609,17 @@ let ptr=null;
 /* Pincer : deux doigts posés → zoom autour du milieu des doigts (Un axe / Libre). */
 const fingers=new Map();let pinch=null;
 function pinchInfo(){const [a,b]=[...fingers.values()],r=cvs.getBoundingClientRect();return{d:Math.max(20,Math.hypot(a.x-b.x,a.y-b.y)),mx:(a.x+b.x)/2-r.left,my:(a.y+b.y)/2-r.top};}
-function fingerUp(e){fingers.delete(e.pointerId);if(pinch&&fingers.size<2){pinch=null;saveOpt();}}
+function fingerUp(e){fingers.delete(e.pointerId);if(pinch&&fingers.size<2){pinch=null;saveOpt();
+  /* Côtés + : après un zoom, on se recale sur la vue la plus proche (librement vers l'extérieur). */
+  if(OPT.free===3){view=camX<VIEWS[1]-2.5?0:camX>VIEWS[1]+2.5?2:1;const t=viewX(view);if(view===1||(view===0?camX>t:camX<t))xAnim={from:camX,to:t,t:0};updHUD();}}}
 cvs.addEventListener('pointerdown',e=>{
   ensureAudio();try{cvs.setPointerCapture(e.pointerId);}catch(_){}
   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(fingers.size===2&&canZoom()&&!(ptr&&ptr.tr)){const q=pinchInfo();pinch={d0:q.d,z0:OPT.z,wx:(q.mx-W/2)/ts+camX,wy:(q.my-H/2)/th+camY};ptr=null;vel=0;velX=0;xAnim=null;return;}
+  if(fingers.size===2&&canZoom()){if(ptr&&ptr.tr&&placing)placing.pv=null; /* deux doigts : on abandonne le tracé */
+    const q=pinchInfo();pinch={d0:q.d,z0:OPT.z,wx:(q.mx-W/2)/ts+camX,wy:(q.my-H/2)/th+camY};ptr=null;vel=0;velX=0;xAnim=null;return;}
   if(pinch||fingers.size>1){ptr=null;return;}
   ptr={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,moved:false,t:performance.now(),t0:performance.now(),tx:performance.now(),mode:null};vel=0;velX=0;
-  if(placing&&(placing.type==='voie'||placing.type==='mine')){const[tx,ty]=toTile(e.clientX,e.clientY);if(Math.floor(tx)!==MC){ptr.tr={};trackStroke(ptr.tr,tx,ty);}}
+  if(placing&&(placing.type==='voie'||placing.type==='mine'||placing.type==='tunnel')){const[tx,ty]=toTile(e.clientX,e.clientY);if(Math.floor(tx)!==MC){ptr.tr={};trackStroke(ptr.tr,tx,ty);}}
   if(!placing&&!routing&&!sheetK){const[tx,ty]=toTile(e.clientX,e.clientY),k=key(Math.floor(tx),Math.floor(ty)),o=S.ore[k];if(o&&!BLD.has(k)&&S.tk[k]==null&&!S.mk[k]&&!PILE.has(k)&&rowOf(k)<camp().y)ptr.hold={k,p:0,n:0};
     /* Appui long sur un bâtiment, puis glisser : chaque bâtiment survolé vide son contenu dans l'inventaire. */
     const b0=hitB(tx,ty);if((b0&&b0.type!=='camp'&&b0.type!=='depot'&&b0.type!=='ville'&&b0.type!=='grue')||carAt(tx,ty)||(S.mk[k]&&S.mk[k].L.length)||PILE.has(k)){const P=ptr;P.sweep={on:false,got:{},seen:new Set()};P.sweep.tm=setTimeout(()=>{if(ptr!==P||P.moved)return;P.sweep.on=true;sweepAt(P,P.x,P.y);try{navigator.vibrate&&navigator.vibrate(20);}catch(_){}},380);}}
@@ -1423,7 +1647,7 @@ cvs.addEventListener('pointermove',e=>{
   if(ptr.tr){const[tx,ty]=toTile(e.clientX,e.clientY);trackStroke(ptr.tr,tx,ty);return;}
   if(!ptr.mode&&ptr.moved)ptr.mode=OPT.free===1?'xy':Math.abs(dx)>Math.abs(dy0)*1.3?(OPT.free===2?'h':OPT.free===3&&view!==1?'s':'x'):'y';
   /* Côtés + : sur un côté, on glisse librement vers l'extérieur de la carte ; vers la ligne, on revient au centre. */
-  if(ptr.mode==='s'){const lo=view===2?VIEWS[1]:W/2/ts-1,hi=view===0?VIEWS[1]:COLS+1-W/2/ts;camX=clamp(camX-(e.clientX-ptr.x)/ts,lo,hi);xAnim=null;}
+  if(ptr.mode==='s'){const lo=view===2?VIEWS[1]:XMIN+W/2/ts-1,hi=view===0?VIEWS[1]:COLS+1-W/2/ts;camX=clamp(camX-(e.clientX-ptr.x)/ts,lo,hi);xAnim=null;}
   /* Caméra libre : on glisse la carte dans tous les sens. Un axe : seulement à l'horizontale ou à la verticale, selon le début du geste. */
   if(ptr.mode==='xy'||ptr.mode==='h'){camX-=(e.clientX-ptr.x)/ts;clampX();xAnim=null;}
   /* Élan horizontal : on mesure la vitesse du doigt pour laisser filer la carte au lâcher. */
@@ -1432,6 +1656,10 @@ cvs.addEventListener('pointermove',e=>{
   if(ptr.mode==='y'||ptr.mode==='xy'){const dy=e.clientY-ptr.y,now=performance.now(),dt=Math.max(.008,(now-ptr.t)/1000);camY-=dy/th;vel=vel*.6+(-dy/th/dt)*.4;clampCam();ptr.t=now;}
   ptr.y=e.clientY;
 });
+let lastTap=null,zAnim=null;
+function tickZoom(real){const a=zAnim;if(!a)return;if(pinch){zAnim=null;return;}a.t+=real/.25;OPT.z=a.from+(1-a.from)*sstep(a.t);const done=a.t>=1;if(done)OPT.z=1;resize();
+  const r=cvs.getBoundingClientRect();if(OPT.free!==3)camX=a.wx-(a.sx-r.left-W/2)/ts;camY=a.wy-(a.sy-r.top-H/2)/th;clampX();clampCam();
+  if(done){zAnim=null;saveOpt();if(OPT.free===3)camX=view===0?Math.min(camX,viewX(0)):view===2?Math.max(camX,viewX(2)):viewX(1);}}
 function endPtr(e){if(!ptr||e.pointerId!==ptr.id)return;
   if(ptr.sweep){clearTimeout(ptr.sweep.tm);if(ptr.sweep.on){const L=Object.entries(ptr.sweep.got);
     if(L.length)toast('Ramassé : '+L.map(([i,n])=>n+' '+(INAME[i]||i)).join(', ')+'.');else if(ptr.sweep.seen.size)toast('Rien à ramasser (ou inventaire plein).');if(L.length)jlog('ramasse',L.map(([i,n])=>n+i).join(' '));ptr=null;updSheet();return;}}
@@ -1443,7 +1671,13 @@ function endPtr(e){if(!ptr||e.pointerId!==ptr.id)return;
     if(d>1.2)setView(1);else if(d>0){velX=0;xAnim={from:camX,to:VIEWS[view],t:0};}ptr=null;return;}
   if(ptr.mode==='x'){const dx=e.clientX-ptr.x0;if(Math.abs(dx)>40)setView(clamp(view+(dx>0?-1:1),0,2));ptr=null;return;}
   if(ptr.hold&&ptr.hold.on){if(ptr.hold.n)jlog('main',ptr.hold.n);ptr=null;return;}
-  if(!ptr.moved)tap(e.clientX,e.clientY);else if(performance.now()-ptr.t>90)vel=0;if(ptr.mode!=='xy')velX=0;ptr=null;}
+  if(!ptr.moved){
+    /* Double toucher : retour au zoom normal, sur le point touché. */
+    const now=performance.now(),dbl=lastTap&&now-lastTap.t<320&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<28;lastTap=dbl?null:{t:now,x:e.clientX,y:e.clientY};
+    const[px,py]=toTile(e.clientX,e.clientY);
+    if(dbl&&!placing&&!routing&&!sheetK&&Math.abs(OPT.z-1)>.02&&!pileB(key(Math.floor(px),Math.floor(py))))zAnim={from:OPT.z,wx:px,wy:py,sx:e.clientX,sy:e.clientY,t:0};
+    else tap(e.clientX,e.clientY);}
+  else if(performance.now()-ptr.t>90)vel=0;if(ptr.mode!=='xy')velX=0;ptr=null;}
 /* Ramassage à la main : rester appuyé sur une forêt ou un gisement libre. Ça va au dépôt, lentement.
    C'est le filet de secours : sans bois ni fer, on peut toujours repartir. */
 const HAND={bois:{it:'bois',t:.5},charbon:{it:'charbon',t:1},minerai:{it:'minerai',t:1}};
@@ -1515,9 +1749,10 @@ function frame(now){
   if(!ptr&&Math.abs(vel)>.05){camY+=vel*real;vel*=Math.pow(.03,real);if(S)clampCam();}
   /* Élan horizontal : la carte continue puis ralentit ; elle s'arrête net au bord. */
   if(!ptr&&!xAnim&&Math.abs(velX)>.05){const want=camX+velX*real;camX=want;velX*=Math.pow(.03,real);clampX();
-    if(OPT.free===3)camX=view===0?Math.min(camX,VIEWS[0]):view===2?Math.max(camX,VIEWS[2]):VIEWS[1];
+    if(OPT.free===3)camX=view===0?Math.min(camX,viewX(0)):view===2?Math.max(camX,viewX(2)):viewX(1);
     if(Math.abs(camX-want)>1e-6)velX=0;}
   if(xAnim){xAnim.t+=real/.35;camX=xAnim.from+(xAnim.to-xAnim.from)*sstep(xAnim.t);if(xAnim.t>=1)xAnim=null;}
+  tickZoom(real);
   if(S){render();if($('#modal').hidden)tickHand(real);drawMini();uiT-=real;if(uiT<=0){uiT=.2;updHUD();}saveT+=real;if(saveT>4){saveT=0;save();}}
   requestAnimationFrame(frame);
 }
@@ -1527,7 +1762,7 @@ try{new ResizeObserver(()=>resize()).observe(cvs);}catch(e){}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 resize();begin(fresh(SEED0));showIntro();requestAnimationFrame(frame);
 /* =================== accès pour les tests =================== */
-window.__g={mineLay,placeGrue,lPath,gName,gBack,gFront,curObj,give:o=>{for(const k in o)invAdd(k,o[k]);},invCount:k=>invCount(k),queueCraft:r=>queueCraft(r),get boxT(){return boxT;},get S(){return S;},get RES(){return RES;},update,fresh,begin,netBuild,spot,build,demolish,link,unTrack,nbrs,plan,setGoal,tryGo,stopsAt,placeTrain,startPlace,stopPlace,startRoute,okRoute,tap,toTile,orderTo,loadHere,tapWagon,hintText,updHUD,mainT,camp,depot,km,zoneOre,jText,setView,
+window.__g={render,openSheet,closeSheet,mineLay,minePlan,mineCheck,placeRepart,mFrom,get OPT(){return OPT},tunLay,tunCheck,tunPath,flipTunnel,unMine,placeGrue,lPath,gName,gBack,gFront,curObj,give:o=>{for(const k in o)invAdd(k,o[k]);},invCount:k=>invCount(k),queueCraft:r=>queueCraft(r),get boxT(){return boxT;},get S(){return S;},get RES(){return RES;},update,fresh,begin,netBuild,spot,build,demolish,link,unTrack,nbrs,plan,setGoal,tryGo,stopsAt,placeTrain,startPlace,stopPlace,startRoute,okRoute,tap,toTile,orderTo,loadHere,tapWagon,hintText,updHUD,mainT,camp,depot,km,zoneOre,jText,setView,
   get ptr(){return ptr;},get routing(){return routing;},get placing(){return placing;},get sel(){return sel;},set sel(v){sel=v;updSelbar();},X,Y,get ts(){return ts;},get th(){return th;},setCam:y=>{camY=y;clampCam();},get camX(){return camX;},setTab:t=>{invTab=t;updSheet();},get camY(){return camY;},get view(){return view;}};
 /* Appli installable (PWA) : hors connexion, seulement depuis une vraie adresse web. */
 try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&window.top===window)navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
