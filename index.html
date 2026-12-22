@@ -1551,7 +1551,7 @@ function updSheet(){
   const set=(id,h)=>{const G=$(id);if(G&&G._h!==h){G.innerHTML=h;G._h=h;}};
   if($('#ivg'))set('#ivg',S.inv.map((s,i)=>slotH(s,sheetK==='box'?'iv':'ivi',i).replace('class="slot','class="slot'+(i<6?' hot':'')+(i===invSel||i===invMove?' sel':''))).join(''));
   if($('#tabInv')){$('#tabInv').hidden=invTab!=='inv';$('#tabCraft').hidden=invTab!=='craft';$('#tabRech').hidden=invTab!=='rech';$('#tabProd').hidden=invTab!=='prod';$('#sheet').classList.toggle('craftbg',sheetK==='inv'&&invTab==='craft');$('#sheet').classList.toggle('rechbg',sheetK==='inv'&&invTab==='rech');document.querySelectorAll('[data-act=tab]').forEach(x=>x.classList.toggle('on',x.dataset.t===invTab));}
-  if($('#ivm')){const s=invSel!=null&&S.inv[invSel];set('#ivm',invMove!=null?'<b>Touche la case d’arrivée.</b><button class="btn ghost" data-act="im" data-m="cancel">Annuler</button>':s?`<b>${s.n} ${INAME[s.it]||s.it}</b>${placeable(s.it)?'<button class="btn" data-act="im" data-m="place">Placer</button>':''}${s.n>1&&S.inv.some(x=>!x)?'<button class="btn ghost" data-act="im" data-m="split">Diviser</button>':''}${sel&&sel.k==='b'?'<button class="btn" data-act="im" data-m="put">Dedans</button>':''}<button class="btn ghost" data-act="im" data-m="move">Déplacer</button><button class="btn ghost" data-act="im" data-m="drop">Jeter</button>`:'<b class="g">Touche un objet.</b><button class="btn ghost" data-act="isort">Ranger</button>');}
+  if($('#ivm')){const s=invSel!=null&&S.inv[invSel];set('#ivm',invMove!=null?'<b>Touche la case d’arrivée.</b><button class="btn ghost" data-act="im" data-m="cancel">Annuler</button>':s?`<b>${s.n} ${INAME[s.it]||s.it}</b>${placeable(s.it)?'<button class="btn" data-act="im" data-m="place">Placer</button>':''}${s.n>1&&S.inv.some(x=>!x)?'<button class="btn ghost" data-act="im" data-m="split">Diviser</button>':''}${sel&&sel.k==='b'?'<button class="btn" data-act="im" data-m="put">Dedans</button>':''}<button class="btn ghost" data-act="im" data-m="move">Déplacer</button><button class="btn ghost" data-act="im" data-m="drop">Jeter</button>`:'<b class="g">Touche un objet pour le poser. Appui long : options.</b><button class="btn ghost" data-act="isort">Ranger</button>');}
   if($('#bxg'))set('#bxg',boxSlots().map((s,i)=>slotH(s,'bx',i)).join('')||'<small class="g">Vide.</small>');
   if($('#bxt'))set('#bxt',boxTitle());
   /* Artisanat : grisé si impossible, et dans le coin de l'icône, combien de fois on peut le fabriquer avec l'inventaire. */
@@ -1871,6 +1871,9 @@ document.addEventListener('click',e=>{
   else if(a==='iv'){boxPut(+t.dataset.i);updSheet();}
   else if(a==='ivi'){if(performance.now()-ivDragT<250)return;const k=+t.dataset.i;
     if(invMove!=null){const a2=S.inv[invMove];S.inv[invMove]=S.inv[k];S.inv[k]=a2;invMove=null;invSel=null;snd('click');updSheet();return;}
+    /* Un objet qui se pose : on passe tout de suite à la pose (ses autres options : appui long). */
+    const kb=sel&&sel.k==='b'&&BYID.get(sel.id); /* machine ouverte qui accepte l'objet : le menu garde « Dedans » */
+    if(S.inv[k]&&placeable(S.inv[k].it)&&!(kb&&accepts(kb,S.inv[k].it))){invSel=null;snd('click');if(routing)stopRoute();placeFrom(k);updHUD();return;}
     invSel=S.inv[k]?k:null;snd('click');updSheet();}
   else if(a==='im'){const m=t.dataset.m,s=S.inv[invSel];
     if(m==='cancel'){invMove=null;}
@@ -2082,7 +2085,8 @@ function ivDragEnd(target){const d=ivDrag;if(!d)return;clearTimeout(d.tm);ivDrag
  const onBar=(x,y)=>{const el=document.elementFromPoint(x,y);return!!(el&&el.closest('#selbar')&&sel&&sel.k==='b');};
  const up=e=>{const d=ivDrag;if(!d||e.pointerId!==d.id)return;if(d.on)ivDragT=performance.now();
    if(d.on&&onBar(e.clientX,e.clientY)){const i=d.i;ivDragEnd(null);boxT={k:'b',id:sel.id};boxPut(i);updSelbar();updSheet();updHUD();return;}
-   ivDragEnd(d.on?slotAt(e.clientX,e.clientY):null);};
+   const to=d.on?slotAt(e.clientX,e.clientY):null;ivDragEnd(to);
+   if(d.on&&to===d.i){invSel=d.i;updSheet();}}; /* appui long sans bouger : le menu de l'objet */
  sh.addEventListener('pointerup',up);sh.addEventListener('pointercancel',e=>{if(ivDrag&&e.pointerId===ivDrag.id)ivDragEnd(null);});}
 /* Glisser le panneau (inventaire, coffre…) vers le bas pour le ranger, quand il est déjà en haut de sa liste.
    Événements tactiles : ils continuent même si le navigateur commence à faire défiler. */
