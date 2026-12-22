@@ -179,9 +179,10 @@ const sstep=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
    Les petits trains roulent sur les voies secondaires (jamais sur la grande ligne) ;
    le train principal ne roule que sur la grande ligne : dépôt ↔ quais ↔ chantier. */
 const MC=16,COLS=33,ROW0=12,GOAL=100,ROWS=ROW0+GOAL+16,FOG=8,SEED0=1869;
-const K=.8,ZF=.5;
+/* Cases carrées (K=1), 15 dans la largeur de l'écran. */
+const K=1,TILES=15,ZF=.5;
 const SAVE='grandeligne-p2',REC='grandeligne-p2-rec';
-const VIEWS=[MC+.5-4,MC+.5,MC+.5+4];
+const VIEWS=[MC+.5-5,MC+.5,MC+.5+5];
 let RPK={rails:2,traverse:2},LAY=3,WCAP=10;const CAMPCAP=60,GCAP=60,INCAP=20,OUTCAP=20,STORECAP=999,XFER=.07;
 /* Le chantier demande de plus en plus par km : ×1,2 tous les 10 km (2 au départ, 13 au km 100). */
 const rpkAt=k=>{const n=Math.ceil(2*Math.pow(1.2,k/10)-1e-9);return{rails:n,traverse:n};};
@@ -619,10 +620,32 @@ function tickMine(dt){
     if((b.buf.charbon||0)>=1&&(b.fuel||0)<1){b.buf.charbon--;b.fuel=(b.fuel||0)+1;}
     const it=outsOf(b)[0];if(!it)continue;const R=ringTiles(b);
     for(let i=0;i<R.length;i++){const j=((b.oi||0)+i)%R.length,m=S.mk[R[j]];if(m&&mRoom(m,.5)){mAdd(m,it,.5,m.d);b.buf[it]--;b.oi=j+1;break;}}}
+  tickPiles();
   for(const b of S.b)if(b.type==='grue')tickGrue(b,dt);
+}
+/* ---------- tas par terre ----------
+   Sans voie de mine à côté, une foreuse ou une scierie dépose en tas sur une case libre voisine (b.oz = côté choisi).
+   Le tas EST son contenu (b.buf) : grues, trains et doigt y prennent la même chose. */
+let PILE=new Map(),PILEOF=new Map();
+function pileFree(k){const x=colOf(k),y=rowOf(k);return x>=0&&x<COLS&&x!==MC&&y>=3&&!isRiver(y)&&!BLD.has(k)&&S.tk[k]==null&&!S.mk[k]&&!PILE.has(k);}
+function tickPiles(){PILE=new Map();PILEOF=new Map();
+  for(const b of S.b){const t=BT[b.type];if(!t||!t.zone)continue;const R=ringTiles(b);if(R.some(k=>S.mk[k]))continue;
+    for(let i=0;i<R.length;i++){const k=R[((b.oz==null?1:b.oz)+i)%R.length];if(pileFree(k)){PILE.set(k,b.id);PILEOF.set(b.id,k);break;}}}}
+const pileB=k=>{const id=PILE.get(k);return id==null?null:BYID.get(id)||null;};
+/* Tourner : le tas passe sur la case libre suivante. */
+function turnPile(b){const R=ringTiles(b),c=R.indexOf(PILEOF.get(b.id));PILE.delete(PILEOF.get(b.id));for(let i=1;i<=R.length;i++){const j=((c<0?0:c)+i)%R.length;if(pileFree(R[j])){b.oz=j;break;}}tickPiles();snd('click');}
+function drawPiles(top,bot){
+  for(const[k,id]of PILE){const y=rowOf(k),b=BYID.get(id);if(!b||y<top||y>bot)continue;const it=outsOf(b)[0];if(!it)continue;
+    const n=Math.floor(b.buf[it]),cx=X(colOf(k)+.5),cy=Y(y+.5),m=Math.min(6,Math.ceil(n/3.4)),s=ts*.36;
+    ctx.fillStyle='#ead7a8';ctx.strokeStyle='rgba(90,58,28,.75)';ctx.lineWidth=1.4;rr(cx-ts*.46,cy-ts*.46,ts*.92,ts*.92,ts*.2);ctx.fill();ctx.stroke();
+    /* 3 en bas, 2 au milieu, 1 en haut */
+    for(const[px,py]of[[0,.2],[-.26,.2],[.26,.2],[-.13,-.02],[.13,-.02],[0,-.22]].slice(0,m))itemIcon(it,cx+px*ts,cy+py*ts,s);
+    if(OPT.stock){ctx.font=`700 ${Math.round(clamp(ts*.36,9,13))}px 'Barlow Semi Condensed',sans-serif`;ctx.textAlign='right';ctx.textBaseline='alphabetic';ctx.lineWidth=3;ctx.strokeStyle='#FBF3E0';ctx.strokeText(n,cx+ts*.5,cy+ts*.5);ctx.fillStyle=n>=OUTCAP?'#B5532A':'#2A1D14';ctx.fillText(n,cx+ts*.5,cy+ts*.5);}}
 }
 /* ---------- grues ---------- */
 const gBld=k=>{const id=BLD.get(k);if(id==null)return null;const b=BYID.get(id);return b&&b.type!=='grue'&&b.type!=='depot'&&b.type!=='camp'?b:null;};
+/* D'où on peut prendre : un bâtiment, ou son tas par terre. */
+const gSrc=k=>gBld(k)||pileB(k);
 const gBack=b=>mStep(key(b.x,b.y),(b.d+2)%4),gFront=b=>mStep(key(b.x,b.y),b.d);
 /* Une grue ne gave pas une machine : de quoi faire 2 fabrications d'avance. Le reste continue sur la voie. */
 function gWants(t,it){
@@ -637,7 +660,7 @@ function gPick(b){
   const k=gBack(b),m=S.mk[k],ok=it=>(!b.flt||b.flt===it)&&(S.mk[gFront(b)]?true:gDropOK(b,it,1));
   if(!S.mk[gFront(b)]&&!gBld(gFront(b)))return null;
   if(m){const i=m.L.findIndex(c=>c.p>.2&&ok(c.it));if(i<0)return null;return m.L.splice(i,1)[0].it;}
-  const t=gBld(k);if(!t)return null;const it=outsOf(t).find(ok);if(!it)return null;takeOut(t,it);return it;
+  const t=gSrc(k);if(!t)return null;const it=outsOf(t).find(ok);if(!it)return null;takeOut(t,it);return it;
 }
 function tickGrue(b,dt){
   if(b.it){b.ph=Math.min(1,b.ph+dt/GSW);if(b.ph>=1&&gDropOK(b,b.it)){const m=S.mk[gFront(b)];if(m)mAdd(m,b.it,.5,m.d);else put(gBld(gFront(b)),b.it);b.it=null;}}
@@ -648,7 +671,7 @@ function tickGrue(b,dt){
    Le long d'une voie : d'abord autant de grues d'entrée que d'ingrédients, puis une sortie. */
 function grueDir(k){
   let best=0,bs=-1;
-  for(let d=0;d<4;d++){const bk=mStep(k,(d+2)%4),fk=mStep(k,d),A=gBld(bk),B=gBld(fk),mA=S.mk[bk],mB=S.mk[fk];let s=0;
+  for(let d=0;d<4;d++){const bk=mStep(k,(d+2)%4),fk=mStep(k,d),A=gSrc(bk),B=gBld(fk),mA=S.mk[bk],mB=S.mk[fk];let s=0;
     const nIn=t=>S.b.filter(g=>g.type==='grue'&&gBld(gFront(g))===t).length,nNeed=t=>{const R=RECIPES[t.rec];return R?Object.keys(R.in).length:1;},gives=t=>!!BT[t.type]&&(BT[t.type].zone||isMach(t));
     if(mA&&B)s=mA.d===d?9:isMach(B)?(nIn(B)<nNeed(B)?6:4):BT[B.type]&&BT[B.type].zone?1:6;
     else if(A&&mB)s=mB.d===(d+2)%4?1:!gives(A)?2:mB.d===d?7.5:5;
@@ -665,7 +688,7 @@ function placeGrue(k){
   const o=spot('grue',colOf(k),rowOf(k));if(!o.ok){toast(o.reason);snd('no');return;}
   const d=grueDir(k),b=build(o);b.d=d;b.ph=0;b.it=null;b.flt=null;if(invCount('grue')<1){stopPlace();sel={k:'b',id:b.id};updSelbar();}else updSelbar();
 }
-const gName=k=>{if(S.mk[k])return'la voie de mine';const b=gBld(k);return b?bName(b):null;};
+const gName=k=>{if(S.mk[k])return'la voie de mine';const b=gBld(k);if(b)return bName(b);const q=pileB(k);return q?'le tas de '+bName(q):null;};
 /* ---------- dessin ---------- */
 const mPt=(k,d,p,f)=>{const cx=colOf(k)+.5,cy=rowOf(k)+.5,u=p-.5,q=DIRS[p<.5?f:d];return[cx+q[0]*u,cy+q[1]*u];};
 /* D'où vient la voie : tout droit s'il y a une voie derrière, sinon le seul côté qui l'alimente (virage). */
@@ -709,7 +732,7 @@ const canZoom=()=>OPT.free===1||OPT.free===2;
 const ZMIN=.45,ZMAX=1.8;
 function saveOpt(){try{localStorage.setItem('grandeligne-p2-opt',JSON.stringify(OPT));}catch(e){}}
 const X=x=>(x-camX)*ts+W/2,Y=(y,z)=>(y-camY)*th+H/2-(z||0)*ts*ZF;
-function resize(){const r=cvs.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);W=Math.max(100,r.width);H=Math.max(100,r.height);cvs.width=Math.round(W*DPR);cvs.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);ts=W/12.4*(canZoom()?OPT.z:1);th=ts*K;if(S){clampCam();clampX();}}
+function resize(){const r=cvs.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);W=Math.max(100,r.width);H=Math.max(100,r.height);cvs.width=Math.round(W*DPR);cvs.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);ts=W/TILES*(canZoom()?OPT.z:1);th=ts*K;if(S){clampCam();clampX();}}
 function clampX(){const lo=W/2/ts-1,hi=COLS+1-W/2/ts;camX=lo>hi?COLS/2:clamp(camX,lo,hi);}
 const minCam=()=>H/2/th-8.2,depCam=()=>H/2/th-5.2;
 function maxCam(){return Math.max(minCam(),S.R+FOG+2-H/2/th);}
@@ -800,7 +823,7 @@ function drawBuilding(b){const sm=(b.w||2)===1&&(b.h||2)===1;BFIT=(b.type==='dep
   if(sm){const ox=X(b.x),oy=Y(b.y);ctx.translate(ox,oy);ctx.scale(.5,.5);ctx.translate(-ox,-oy);}
   try{drawBuilding0(b);}finally{ctx.restore();BFIT=0;}
   /* Contenu et alerte, à taille normale, au centre du bâtiment. */
-  if(BT[b.type]&&b.type!=='quai'){const cx=X(b.x+(b.w||2)/2),cy=sm?Y(b.y+1.2):Y(b.y+(b.h||2)*.62);const L=ITEMS.filter(i=>(b.buf[i]||0)>=1);if(OPT.stock&&L.length)stockPill(cx,cy,L.slice(0,sm?2:3).map(it=>[it,Math.floor(b.buf[it])]),1);
+  if(BT[b.type]&&b.type!=='quai'){const cx=X(b.x+(b.w||2)/2),cy=sm?Y(b.y+1.2):Y(b.y+(b.h||2)*.62);const L=PILEOF.has(b.id)?[]:ITEMS.filter(i=>(b.buf[i]||0)>=1);if(OPT.stock&&L.length)stockPill(cx,cy,L.slice(0,sm?2:3).map(it=>[it,Math.floor(b.buf[it])]),1);
     if(b.st2==='vide'||b.st2==='manque'||b.st2==='à régler'){const ex=X(b.x+(b.w||2)-.15),ey=Y(b.y+.15);ctx.fillStyle='#B5532A';ctx.beginPath();ctx.arc(ex,ey,ts*.15,0,7);ctx.fill();ctx.fillStyle='#FBF3E0';ctx.font=`700 ${Math.round(ts*.24)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('!',ex,ey+1);}}}
 function drawBuilding0(b){
   const{x,y}=b;
@@ -885,8 +908,9 @@ function render(){
   /* zone d'extraction */
   const zb=placing&&placing.o&&BT[placing.type]&&BT[placing.type].zone?{x:placing.o.bx,y:placing.o.by,w:BT[placing.type].w||2,h:BT[placing.type].h||2,type:placing.type}:sel&&sel.k==='b'&&BYID.get(sel.id)&&BT[BYID.get(sel.id).type]&&BT[BYID.get(sel.id).type].zone?BYID.get(sel.id):null;
   if(zb){ctx.fillStyle='rgba(226,176,74,.18)';ctx.strokeStyle='#E2B04A';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.fillRect(X(zb.x-1),Y(zb.y-1),ts*(zb.w+2),th*(zb.h+2));ctx.strokeRect(X(zb.x-1),Y(zb.y-1),ts*(zb.w+2),th*(zb.h+2));ctx.setLineDash([]);}
+  drawPiles(top,bot);
   const E=[],add=(y,f)=>E.push([y,f]);
-  for(const k in S.ore){const o=S.ore[k];if(o.k!=='bois')continue;const x=colOf(k),y=rowOf(k);if(y<top||y>bot||BLD.has(k)||S.tk[k]!=null||S.mk[k])continue;const a=hash(x*3,y*7);add(y+.45,()=>drawTree(x+.3+a*.4,y+.55,.8+a*.3));}
+  for(const k in S.ore){const o=S.ore[k];if(o.k!=='bois')continue;const x=colOf(k),y=rowOf(k);if(y<top||y>bot||BLD.has(k)||S.tk[k]!=null||S.mk[k]||PILE.has(k))continue;const a=hash(x*3,y*7);add(y+.45,()=>drawTree(x+.3+a*.4,y+.55,.8+a*.3));}
   for(const b of S.b){if(b.y>bot+1||b.y+b.h<top-2)continue;if(b.type==='camp')add(b.y+1.5,()=>drawCamp(b));else if(b.type==='ville')add(b.y+3,()=>drawVille(b));else if(b.type==='grue')add(b.y+1.4,()=>drawGrue(b));else add(b.y+b.h,()=>drawBuilding(b));}
   lastCars=[];for(const T of S.trains)for(const c of carsOf(T)){lastCars.push(c);if(c.y>top-1&&c.y<bot+1)add(c.y,()=>drawCar(c));}
   E.sort((a,b)=>a[0]-b[0]);for(const e of E)e[1]();
@@ -943,10 +967,10 @@ const nearOre=k=>{const C=camp();let best=null,bd=1e9;for(const key0 in S.ore){c
 const hasB=t=>S.b.some(b=>b.type===t||b.type===t+'2'),bOf=t=>S.b.find(b=>b.type===t);
 const OBJ=[
   {ic:'km',t:'Glisse l’écran vers un côté',d:'Tes usines se construisent à gauche et à droite de la grande ligne. Glisse le doigt, ou touche les onglets ‹ ›.',ok:()=>S.f.side},
-  {ic:'foreuse',t:'Pose une foreuse sur le minerai',d:'Touche la foreuse dans ta barre du bas, puis les cailloux rouille. Sa zone d’extraction s’affiche.',ok:()=>S.b.some(b=>/^foreuse/.test(b.type)&&zoneOre(b).minerai),at:()=>nearOre('minerai')},
+  {ic:'foreuse',t:'Pose une foreuse sur le minerai',d:'Touche la foreuse dans ta barre du bas, puis les cailloux rouille. Elle dépose en tas par terre, à côté d’elle : touche le tas pour en ramasser.',ok:()=>S.b.some(b=>/^foreuse/.test(b.type)&&zoneOre(b).minerai),at:()=>nearOre('minerai')},
   {ic:'charbon',t:'Pose une foreuse sur le charbon',d:'Le charbon sert à fondre le fer et à alimenter les machines.',ok:()=>S.b.some(b=>/^foreuse/.test(b.type)&&zoneOre(b).charbon),at:()=>nearOre('charbon')},
   {ic:'four',t:'Pose le four près des foreuses',d:'Il fond minerai + charbon en fer.',ok:()=>hasB('four')},
-  {ic:'mine',t:'Amène le minerai au four',d:'Touche la voie de mine dans ta barre du bas, puis glisse le doigt : pars d’une case collée à la foreuse et va jusqu’à 2 cases du four. Les foreuses versent toutes seules dessus.',ok:()=>Object.keys(S.mk).length>=3},
+  {ic:'mine',t:'Amène le minerai au four',d:'Touche la voie de mine dans ta barre du bas, puis glisse le doigt : pars d’une case collée à la foreuse et va jusqu’à 2 cases du four. Collée à la foreuse, la voie se remplit toute seule.',ok:()=>Object.keys(S.mk).length>=3},
   {ic:'grue',t:'Pose une grue devant le four',d:'La grue prend sur la voie de mine et dépose dans le four. Pose-la entre les deux ; la flèche jaune montre où elle dépose. Fais pareil pour le charbon.',ok:()=>S.b.some(b=>b.type==='grue'),at:()=>{const f=S.b.find(b=>/^four/.test(b.type));return f?[f.x+f.w/2,f.y+f.h/2]:null;}},
   {ic:'fab',t:'Pose un fabricateur sur « Rails »',d:'Artisanat → Fabricateur. Pose-le, touche-le, choisis la recette des rails.',ok:()=>S.b.some(b=>/^fab/.test(b.type)&&b.rec),at:()=>{const b=S.b.find(b=>/^fab/.test(b.type)&&!b.rec);return b?[b.x+1,b.y+1]:null;}},
   {ic:'quai',t:'Pose un quai le long de la ligne',d:'Artisanat → Quai. Une grue ou un petit train y dépose, le train principal y charge.',ok:()=>hasB('quai'),at:()=>[MC-.5,6.5]},
@@ -1037,7 +1061,7 @@ function updSelbar(){
     let extra='';
     if(b.type==='quai')extra=`<div class="qf"><span>Accepte :</span>${ITEMS.map(it=>`<button class="qfb${quaiOk(b,it)?' on':''}" data-act="qf" data-it="${it}" title="${INAME[it]}">${ICON[it]||it}</button>`).join('')}</div>`;
     if(isMach(b)&&BT[b.type].recs.length>1)extra=`<div class="rc">${BT[b.type].recs.filter(k=>!RECIPES[k].need||rsLv(RECIPES[k].need)).map(k=>[k,RECIPES[k]]).map(([k,R])=>`<button class="btn ghost${b.rec===k?' on':''}" data-act="rec" data-r="${k}">${recH(R)}</button>`).join('')}</div>`;
-    sk=`<div class="sbh"><div class="nm">${b.type==='depot'?'Dépôt':b.type==='camp'?'Chantier':BT[b.type].n}</div>${BT[b.type]?'<button class="btn ghost sm" data-act="demo">Démonter</button>':''}</div><div class="sbs" data-f="st"></div>${b.type!=='camp'?'<div class="slots bsl" data-f="bx"></div>':''}${extra}`;
+    sk=`<div class="sbh"><div class="nm">${b.type==='depot'?'Dépôt':b.type==='camp'?'Chantier':BT[b.type].n}</div>${BT[b.type]&&BT[b.type].zone?'<button class="btn ghost sm" data-act="oturn">Tas ↻</button>':''}${BT[b.type]?'<button class="btn ghost sm" data-act="demo">Démonter</button>':''}</div><div class="sbs" data-f="st"></div>${b.type!=='camp'?'<div class="slots bsl" data-f="bx"></div>':''}${extra}`;
     const R=RECIPES[b.rec];
     /* Contenu en cases : toucher une case la ramasse ; inventaire ouvert, on peut y glisser un objet. */
     if(b.type!=='camp'){boxT={k:'b',id:b.id};const sl=boxSlots();parts.bx=sl.length?sl.map((x,i)=>slotH(x,'bxs',i)).join(''):'<small class="g">Vide.'+(sheetK==='inv'?' Glisse un objet de ton inventaire ici.':'')+'</small>';}
@@ -1184,6 +1208,8 @@ function tap(cx,cy){
   if(T&&T.mode==='man'&&b&&b.type!=='grue'){orderTo(T,b);return;}
   if(T&&T.mode==='man'&&!b&&T.kind!=='main'){const k=key(Math.floor(tx),Math.floor(ty));if(S.tk[k]!=null){T.pq=null;setGoal(T,{tile:k});tryGo(T);snd('click');return;}}
   if(b){sel={k:'b',id:b.id};updSelbar();snd('click');return;}
+  /* Toucher un tas : on en ramasse 10 (comme le balayage). */
+  {const k=key(Math.floor(tx),Math.floor(ty)),q=pileB(k),it=q&&outsOf(q)[0];if(it){const n=invAdd(it,Math.min(SWEEPMAX,Math.floor(q.buf[it])));if(n){q.buf[it]-=n;snd('drop');floatText(tx,ty-.4,'+'+n+' '+INAME[it]);jlog('tas',n+it);updHUD();}else{toast('Inventaire plein.');snd('no');}return;}}
   sel=null;updSelbar();
 }
 function orderTo(T,b){
@@ -1271,6 +1297,7 @@ document.addEventListener('click',e=>{
   else if(a==='erase'){placing.erase=!placing.erase;updSelbar();}
   else if(a==='craft'){queueCraft(t.dataset.r);updSheet();}
   else if(a==='qf'){const b=sel&&sel.k==='b'&&BYID.get(sel.id);if(b&&b.type==='quai'){const it=t.dataset.it;let f=b.flt?b.flt.slice():ITEMS.slice();if(!f.includes(it)&&f.length>=quaiTypes()){toast('Ce quai accepte '+quaiTypes()+' marchandises au plus : éteins-en une, ou recherche « Quais polyvalents ».');snd('no');return;}f=f.includes(it)?f.filter(x=>x!==it):f.concat(it);b.flt=f;snd('click');jlog('quai',f.join('+'));updSelbar();}}
+  else if(a==='oturn'){const b=sel&&BYID.get(sel.id);if(b){turnPile(b);updSelbar();}}
   else if(a==='gturn'){const b=sel&&BYID.get(sel.id);if(b&&b.type==='grue'){turnGrue(b);updSelbar();}}
   else if(a==='gf'){const b=sel&&BYID.get(sel.id);if(b&&b.type==='grue'){b.flt=b.flt===t.dataset.it?null:t.dataset.it;if(b.flt&&b.it&&b.it!==b.flt)gDrop(b);snd('click');updSelbar();}}
   else if(a==='rs'){startRS(t.dataset.r);updSheet();updHUD();}
@@ -1369,9 +1396,9 @@ cvs.addEventListener('pointerdown',e=>{
   if(pinch||fingers.size>1){ptr=null;return;}
   ptr={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,moved:false,t:performance.now(),t0:performance.now(),tx:performance.now(),mode:null};vel=0;velX=0;
   if(placing&&(placing.type==='voie'||placing.type==='mine')){const[tx,ty]=toTile(e.clientX,e.clientY);if(Math.floor(tx)!==MC){ptr.tr={};trackStroke(ptr.tr,tx,ty);}}
-  if(!placing&&!routing&&!sheetK){const[tx,ty]=toTile(e.clientX,e.clientY),k=key(Math.floor(tx),Math.floor(ty)),o=S.ore[k];if(o&&!BLD.has(k)&&S.tk[k]==null&&!S.mk[k]&&rowOf(k)<camp().y)ptr.hold={k,p:0,n:0};
+  if(!placing&&!routing&&!sheetK){const[tx,ty]=toTile(e.clientX,e.clientY),k=key(Math.floor(tx),Math.floor(ty)),o=S.ore[k];if(o&&!BLD.has(k)&&S.tk[k]==null&&!S.mk[k]&&!PILE.has(k)&&rowOf(k)<camp().y)ptr.hold={k,p:0,n:0};
     /* Appui long sur un bâtiment, puis glisser : chaque bâtiment survolé vide son contenu dans l'inventaire. */
-    const b0=hitB(tx,ty);if((b0&&b0.type!=='camp'&&b0.type!=='depot'&&b0.type!=='ville'&&b0.type!=='grue')||carAt(tx,ty)||(S.mk[k]&&S.mk[k].L.length)){const P=ptr;P.sweep={on:false,got:{},seen:new Set()};P.sweep.tm=setTimeout(()=>{if(ptr!==P||P.moved)return;P.sweep.on=true;sweepAt(P,P.x,P.y);try{navigator.vibrate&&navigator.vibrate(20);}catch(_){}},380);}}
+    const b0=hitB(tx,ty);if((b0&&b0.type!=='camp'&&b0.type!=='depot'&&b0.type!=='ville'&&b0.type!=='grue')||carAt(tx,ty)||(S.mk[k]&&S.mk[k].L.length)||PILE.has(k)){const P=ptr;P.sweep={on:false,got:{},seen:new Set()};P.sweep.tm=setTimeout(()=>{if(ptr!==P||P.moved)return;P.sweep.on=true;sweepAt(P,P.x,P.y);try{navigator.vibrate&&navigator.vibrate(20);}catch(_){}},380);}}
 });
 /* Le wagon sous le doigt (la locomotive, k=0, n'a rien à vider). */
 function carAt(tx,ty){let best=null,bd=.6;for(const c of lastCars){if(c.k<1)continue;const d=Math.hypot(c.x-tx,(c.y-ty)*1.1);if(d<bd){bd=d;best=c;}}return best;}
@@ -1382,7 +1409,7 @@ function sweepAt(P,cx,cy){const[tx,ty]=toTile(cx,cy),c=carAt(tx,ty);let got=0,fx
     if(w.it&&w.n>=1){const a=invAdd(w.it,Math.min(SWEEPMAX,Math.floor(w.n)));if(a>0){P.sweep.got[w.it]=(P.sweep.got[w.it]||0)+a;w.n-=a;got=a;if(w.n<=0){w.n=0;w.it=null;}}}fx=c.x;fy=c.y-.3;}
   else if(S.mk[key(Math.floor(tx),Math.floor(ty))]){const k=key(Math.floor(tx),Math.floor(ty)),m=S.mk[k];if(P.sweep.seen.has(k))return;P.sweep.seen.add(k);
     m.L=m.L.filter(q=>{if(!invAdd(q.it,1))return true;P.sweep.got[q.it]=(P.sweep.got[q.it]||0)+1;got++;return false;});fx=colOf(k)+.5;fy=rowOf(k);}
-  else{const b=hitB(tx,ty);if(!b||b.type==='grue'||b.type==='camp'||b.type==='depot'||b.type==='ville'||P.sweep.seen.has(b.id))return;P.sweep.seen.add(b.id);
+  else{const b=hitB(tx,ty)||pileB(key(Math.floor(tx),Math.floor(ty)));if(!b||b.type==='grue'||b.type==='camp'||b.type==='depot'||b.type==='ville'||P.sweep.seen.has(b.id))return;P.sweep.seen.add(b.id);
     for(const it of Object.keys(b.buf)){const n=Math.min(Math.floor(b.buf[it]||0),SWEEPMAX-got);if(n<1)continue;const a=invAdd(it,n);if(a>0){b.buf[it]-=a;P.sweep.got[it]=(P.sweep.got[it]||0)+a;got+=a;}}fx=b.x+(b.w||2)/2;fy=b.y+.3;}
   if(got){snd('drop');floatText(fx,fy,'+'+got);updHUD();updSelbar();}else snd('click');}
 cvs.addEventListener('pointermove',e=>{
