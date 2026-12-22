@@ -1277,7 +1277,7 @@ function render(){
   const RL=routing?routing.st:sT&&sT.mode==='auto'?sT.route:null;
   if(RL)RL.forEach((id,i)=>{const b=BYID.get(id);if(!b)return;const px=X(b.x+.4+(i%2)*.4),py=Y(b.y-.1,1);ctx.fillStyle=routing?'#B5532A':'#2A1D14';ctx.beginPath();ctx.arc(px,py,ts*.3,0,7);ctx.fill();ctx.fillStyle='#FBF3E0';ctx.font='700 '+Math.round(ts*.36)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),px,py+1);});
   drawObjMark();
-  drawLoupe();if(ptr&&ptr.er){const c=cvs.getBoundingClientRect();ctx.fillStyle='rgba(181,83,42,.25)';ctx.strokeStyle='#B5532A';ctx.lineWidth=3;ctx.beginPath();ctx.arc(ptr.x-c.left,ptr.y-c.top,24,0,TAU);ctx.fill();ctx.stroke();}
+  drawLoupe();if(ptr&&ptr.er){const c=cvs.getBoundingClientRect(),g=ptr.moved;ctx.fillStyle=g?'rgba(181,83,42,.25)':'rgba(226,176,74,.3)';ctx.strokeStyle=g?'#B5532A':'#E2B04A';ctx.lineWidth=3;ctx.beginPath();ctx.arc(ptr.x-c.left,ptr.y-c.top,24,0,TAU);ctx.fill();ctx.stroke();}
   for(const f of FX){const a=1-f.age/f.life;ctx.globalAlpha=Math.min(1,a*2);pill(X(f.x),Y(f.y,.9),f.t,'#2A1D14',f.col);}ctx.globalAlpha=1;
 }
 const FX=[];function floatText(x,y,t,col){FX.push({x,y,t,col:col||'#FBF3E0',life:1.6,age:0});}
@@ -1398,7 +1398,7 @@ function tLine(b,f,t){const c=mid(b),z=mid(f);let P=S.tu.P;
   const N=P.L,D=N.map((q,i)=>stepDir(N[Math.min(i,N.length-2)],N[Math.min(i+1,N.length-1)])),miss=N.filter(q=>!S.mk[q]),bad=N.findIndex((q,i)=>S.mk[q]&&S.mk[q].d!==D[i]);
   if(miss.length&&have('mine')<miss.length)return tMake('mine',miss.length);
   const k=miss[0]||N[Math.max(0,bad)],at=[(colOf(k)+.5)/2,(rowOf(k)+.5)/2];
-  return tPlace('mine',{t,d:miss.length?'Touche les cases marquées, une par une.':'Retouche cette case pour la tourner.',at,g:'tap',path:miss});}
+  return tPlace('mine',{t,d:miss.length?'Glisse le doigt sur les cases marquées, ou touche-les une par une.':'Retouche cette case pour la tourner.',at,g:'tap',path:miss});}
 const mid=b=>[b.x+(b.w||2)/2,b.y+(b.h||2)/2];
 const TUT=[
   {ok:()=>have('bois')>=16,go:()=>tGather('bois',16,'Garde le doigt appuyé sur la forêt.')},
@@ -1475,7 +1475,7 @@ function updSelbar(){
     const uq=canUndo()?'<button class="btn ghost sm" data-act="undo">Annuler</button>':'',ln=(n,x)=>{key=placing.type+(placing.t||'')+(placing.from!=null)+n+!!uq;sk=`<div class="t"><b>${x} <small>· ${n}</small></b>${placing.from!=null?'Maintenant, touche l’arrivée.':'Touche le départ'+(placing.type==='tunnel'?', puis l’arrivée ('+TUNMAX+' cases au plus). Touche un tunnel pour l’inverser.':' : une machine ou une case.')}</div><div class="acts">${placing.from!=null?'<button class="btn ghost sm" data-act="pfrom">✕ Départ</button>':uq}<button class="btn sm" data-act="pdone">Fini</button></div>`;};
     if(placing.type==='voie')ln(have('rails'),'Voie ferrée');
     else if(placing.type==='tunnel')ln(invCount('tunnel'),'Tunnel');
-    else if(placing.type==='mine'){const n=invCount(placing.t===2?'mine2':'mine');key='mine'+(placing.t||'')+n+!!uq;sk=`<div class="t"><b>Voie de mine${placing.t===2?' jaune':''} <small>· ${n}</small></b>Touche : pose. Retouche : tourne.<br>Reste appuyé : gomme.</div><div class="acts">${uq}<button class="btn sm" data-act="pdone">Fini</button></div>`;}
+    else if(placing.type==='mine'){const n=invCount(placing.t===2?'mine2':'mine'),fr=placing.from!=null;key='mine'+(placing.t||'')+n+!!uq+fr;sk=`<div class="t"><b>Voie de mine${placing.t===2?' jaune':''} <small>· ${n}</small></b>${fr?'Départ marqué : touche l’arrivée.':'Touche ou glisse : pose. Retouche : tourne.<br>Appui long : départ, ou gomme si tu glisses.'}</div><div class="acts">${fr?'<button class="btn ghost sm" data-act="pfrom">✕ Départ</button>':uq}<button class="btn sm" data-act="pdone">Fini</button></div>`;}
     else if(placing.type==='demo'){key='demo'+!!placing.one+!!uq;sk=`<div class="t"><b>Démonter</b><div class="seg dseg"><button class="btn ghost sm ${placing.one?'':'on'}" data-act="done1" data-v="0">Ligne entière</button><button class="btn ghost sm ${placing.one?'on':''}" data-act="done1" data-v="1">Une case</button></div></div><div class="acts">${uq}<button class="btn sm" data-act="pdone">Fini</button></div>`;}
     else if(placing.type==='repart'){const n=invCount('repart');key='rep'+n;sk=`<div class="t"><b>Répartiteur <small>· ${n}</small></b>Pose-le sur une voie de mine : il partage entre devant, gauche et droite. Retouche-le pour le tourner.</div><div class="acts"><button class="btn sm" data-act="pdone">✓</button></div>`;}
     else if(placing.type==='grue'){const n=invCount(placing.t===2?'grue2':'grue');key='grue'+(placing.t||'')+n;sk=`<div class="t"><b>Grue${placing.t===2?' jaune':''} <small>· ${n}</small></b>${placing.t===2?'Pose-la sur une grue normale pour l’améliorer.':'Vise entre une voie et une machine, elle se cale.'} Retouche-la pour la tourner.</div><div class="acts"><button class="btn sm" data-act="pdone">✓</button></div>`;}
@@ -1653,7 +1653,7 @@ const FINEP=new Set(['mine','tunnel','grue','repart']);
 /* Bâtiment centré sous le doigt, calé sur la grille fine ; un quai se cale contre la grande ligne. */
 function ghostAt(type,tx,ty){const w=BT[type].w||2,h=BT[type].h||2,q=type==='quai',s=v=>Math.round(v*2)/2;return spot(type,q?(tx<MC+.5?MC-1:MC+1):s(tx-w/2),s(ty-h/2));}
 /* Loupe : la zone sous le doigt, agrandie, au-dessus de lui. */
-function drawLoupe(){if(!ptr||!ptr.tr&&!ptr.gh||!placing||placing.type==='voie')return;const r=cvs.getBoundingClientRect(),px=ptr.x-r.left,py=ptr.y-r.top,R=52,Z=2.2,x=clamp(px,R+6,W-R-6),y=py-R-46<R*.4?py+R+60:py-R-46;
+function drawLoupe(){if(!ptr||!ptr.tr&&!ptr.gh&&!ptr.lay||!placing||placing.type==='voie')return;const r=cvs.getBoundingClientRect(),px=ptr.x-r.left,py=ptr.y-r.top,R=52,Z=2.2,x=clamp(px,R+6,W-R-6),y=py-R-46<R*.4?py+R+60:py-R-46;
   ctx.save();ctx.beginPath();ctx.arc(x,y,R,0,TAU);ctx.fillStyle='#d8bf89';ctx.fill();ctx.clip();const a=R/Z;ctx.drawImage(cvs,(px-a)*DPR,(py-a)*DPR,a*2*DPR,a*2*DPR,x-R,y-R,R*2,R*2);ctx.restore();
   ctx.strokeStyle='#2A1D14';ctx.lineWidth=6;ctx.beginPath();ctx.arc(x,y,R,0,TAU);ctx.stroke();ctx.strokeStyle='#E2B04A';ctx.lineWidth=3;ctx.stroke();}
 function hitB(tx,ty){
@@ -1672,7 +1672,7 @@ function tap(cx,cy){
     if(placing.type==='wagon'){let best=null,bd=.9;for(const c of lastCars){const d=Math.hypot(c.x-tx,(c.y-ty)*1.1);if(d<bd){bd=d;best=c.T;}}
       if(!best){toast('Touche un train.');snd('no');return;}if(addWagon(best)&&invCount('wagon')<1)stopPlace();return;}
     if(placing.type==='demo'){demoAt(tx,ty);return;}
-    if(placing.type==='mine'){mineTap(fkey(tx,ty),cx,cy);return;}
+    if(placing.type==='mine'&&placing.from==null){mineTap(fkey(tx,ty),cx,cy);return;}
     if(LINEP.has(placing.type)){linePoint(lineKey(tx,ty));return;}
     if(placing.type==='repart'){placeRepart(fkey(tx,ty));return;}
     if(placing.type==='grue'){placeGrue(snapGrue(tx,ty),placing.t);return;}
@@ -1716,7 +1716,9 @@ const jT=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 function jText(){return['JOURNAL · La Grande Ligne, prototype 2','Carte n°'+S.seed+' · temps '+jT(S.t)+' · km '+km()+' · trains '+S.trains.length+' · bâtiments '+(S.b.length-2)+' · voies '+Object.keys(S.tk).length,''].concat((S.jl||[]).map(e=>jT(e[0])+' '+e.slice(1).join(' '))).join('\n');}
 
 /* =================== voie de mine : une case par toucher ===================
-   Case vide : on pose une voie. Voie déjà là : elle tourne (ou s'améliore en jaune). Appui long : gomme sur tout ce qu'on survole. */
+   Case vide : on pose une voie. Voie déjà là : elle tourne (ou s'améliore en jaune).
+   Glisser : on pose tout le long du doigt (layMove). Appui long puis glisser : gomme (eraseMove).
+   Appui long puis lâcher : départ marqué (placing.from) ; toucher l'arrivée trace d'un coup (linePoint). */
 function mineTap(k,x,y){
   const q=placing.lt,now=performance.now();
   /* Deux touchers rapides au même endroit : la même case, même si le doigt a un peu bougé. */
@@ -1735,10 +1737,24 @@ function mineAuto(k){const free=placing.free;placing.free=false; /* free : la de
   for(let d=0;d<4;d++){const n=mStep(k,d),m=S.mk[n];if(m&&m.u!==1&&!m.sp&&m.d===(d+2)%4)return m.d;}
   for(let d=0;d<4;d++){const b=gBld(mStep(k,d));if(b&&BT[b.type]&&BT[b.type].zone)return(d+2)%4;}
   placing.free=true;return placing.d!=null?placing.d:2;}
+/* Le doigt glisse : la voie suit, case après case. Revenir en arrière reprend la dernière case. */
+function layMove(P){const y=P.lay,T=placing.t,it=T===2?'mine2':'mine',[tx,ty]=toTile(P.x,P.y);
+  const step=k=>{const p=placing.last,m=S.mk[k];
+    if(m){if(p&&S.mk[p]&&!m.u){const a=S.mk[p],s=stepDir(p,k);if(s>=0&&!a.u&&!a.sp&&(y.own.has(p)||!S.mk[lineNext(p)])&&m.d!==(s+2)%4)a.d=s;}if(!m.u&&upg(m,T)&&invCount('mine2')){if(!y.n)snap();y.n++;upTile(m);}}
+    else{if(invCount(it)<1){if(!y.no){y.no=1;toast('Plus de voie de mine : fabrique-en dans l’Artisanat.');snd('no');}return false;}
+      if(!y.n)snap();y.n++;if(p&&y.own.has(p))placing.free=true;const d=mineAuto(k);invTake(it,1);S.mk[k]={d,L:[]};if(T===2)S.mk[k].t=2;placing.d=d;y.own.add(k);snd('click');}
+    placing.last=k;y.path.push(k);return true;};
+  if(!y.path.length){placing.last=null;const k=fkey(tx,ty);if(S.mk[k]||!mineOK(k))step(k);return;}
+  /* Case visée : un petit écart de côté ne fait pas de zigzag. */
+  const p=y.path[y.path.length-1],px=colOf(p),py=rowOf(p),fx=tx*2-px-.5,fy=ty*2-py-.5,to=v=>Math.abs(v)<.9?0:Math.round(v),k=key(px+to(fx),py+to(fy));if(k===p)return;
+  const i=y.path.lastIndexOf(k);
+  if(i>=0&&i>=y.path.length-4){while(y.path.length-1>i){const q=y.path.pop();if(y.own.has(q)&&!y.path.includes(q)){unMine(q);y.own.delete(q);}}placing.last=k;updHUD();return;}
+  const h=Math.abs(fx)>=Math.abs(fy),free=Q=>Q.slice(1).every(q=>S.mk[q]?!S.mk[q].u:!mineOK(q)),Q=[lPath(p,k,h),lPath(p,k,!h)].find(free);if(!Q)return;
+  for(const q of Q.slice(1))if(!step(q))break;updHUD();}
 function eraseMove(P){const[tx,ty]=toTile(P.x,P.y),e=P.er,l=e.l||[tx,ty],N=Math.max(1,Math.ceil(Math.hypot(tx-l[0],ty-l[1])/.2));e.l=[tx,ty];
   for(let i=1;i<=N;i++){const k=fkey(l[0]+(tx-l[0])*i/N,l[1]+(ty-l[1])*i/N);if(!S.mk[k])continue;if(!e.n)snap();unMine(k);e.n++;snd('drop');}
   if(e.n)updHUD();}
-/* =================== voie ferrée et tunnel : deux touchers ===================
+/* =================== deux touchers : voie ferrée, tunnel, et voie de mine après un appui long ===================
    Toucher le départ, toucher l'arrivée : la voie se pose. Un bout peut être une machine : on choisit une case libre autour.
    (linePath sert aussi au guide, pour montrer où poser la voie de mine.)
    Glisser déplace la carte. Rester appuyé : la loupe aide à viser, on pose en relâchant. */
@@ -1776,10 +1792,11 @@ function linePoint(k){
     if(why){toast(why);snd('no');return;}placing.from=k;snd('click');updSelbar();return;}
   const a=placing.from,P=linePath(a,k,T,placing.t);
   if(a===k){placing.from=null;updSelbar();return;}
-  const bad=T==='tunnel'?tunCheck(P):pathCheck(P).bad;
+  const bad=T==='tunnel'?tunCheck(P):T==='mine'?mineCheck(P,placing.t).bad:pathCheck(P).bad;
   if(bad){toast(bad);snd('no');return;}
   snap();placing.from=null;
   if(T==='tunnel'){tunLay(P);jlog('tunnel',P.length-2);}
+  else if(T==='mine'){jlog('mine',mineCheck(P,placing.t).n);mineLay(P,placing.t);placing.last=P[P.length-1];placing.d=S.mk[placing.last]?S.mk[placing.last].d:2;}
   else{jlog('voie',pathCheck(P).n);for(let i=1;i<P.length;i++)link(P[i-1],P[i]);}
   snd('build');updSelbar();updHUD();
 }
@@ -1966,7 +1983,7 @@ function fingerUp(e){fingers.delete(e.pointerId);if(pinch&&fingers.size<2){pinch
 cvs.addEventListener('pointerdown',e=>{
   ensureAudio();try{cvs.setPointerCapture(e.pointerId);}catch(_){}
   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(fingers.size===2&&canZoom()){if(ptr&&ptr.tr&&placing)placing.pv=null; /* deux doigts : on abandonne le tracé */
+  if(fingers.size===2&&canZoom()){if(ptr&&ptr.lay&&ptr.lay.n&&performance.now()-ptr.t0<300)undo();if(ptr&&ptr.tr&&placing)placing.pv=null; /* deux doigts : on abandonne le tracé */
     const q=pinchInfo();pinch={d0:q.d,z0:OPT.z,wx:(q.mx-W/2)/ts+camX,wy:(q.my-H/2)/th+camY};ptr=null;vel=0;velX=0;xAnim=null;return;}
   if(pinch||fingers.size>1){ptr=null;return;}
   ptr={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,moved:false,t:performance.now(),t0:performance.now(),tx:performance.now(),mode:null};vel=0;velX=0;
@@ -1975,7 +1992,7 @@ cvs.addEventListener('pointerdown',e=>{
   if(placing&&(placing.type==='grue'||placing.type==='repart')){const[tx,ty]=toTile(e.clientX,e.clientY);if(Math.floor(tx)!==MC){ptr.tr={};trackStroke(tx,ty);}}
   /* Voies : un toucher court marque un bout, glisser déplace la carte, rester appuyé ouvre la loupe. */
   if(placing&&LINEP.has(placing.type)){const P=ptr;setTimeout(()=>{if(ptr!==P||P.moved||!placing||!LINEP.has(placing.type))return;
-    if(placing.type==='mine'){P.er={n:0};try{navigator.vibrate&&navigator.vibrate(20);}catch(_){}eraseMove(P);return;}P.tr={};trackStroke(...toTile(P.x,P.y));},placing.type==='mine'?320:240);}
+    if(placing.type==='mine'){P.er={n:0,l:toTile(P.x,P.y)};try{navigator.vibrate&&navigator.vibrate(20);}catch(_){}return;}P.tr={};trackStroke(...toTile(P.x,P.y));},placing.type==='mine'?380:240);}
   if(!placing&&!routing&&!sheetK){const[tx,ty]=toTile(e.clientX,e.clientY),k=fkey(tx,ty),h=oreNear(tx,ty);if(h)ptr.hold={k:h,p:0,n:0};
     /* Appui long sur un bâtiment, puis glisser : chaque bâtiment survolé vide son contenu dans l'inventaire. */
     const b0=hitB(tx,ty);if((b0&&b0.type!=='camp'&&b0.type!=='depot'&&b0.type!=='ville'&&b0.type!=='grue')||carAt(tx,ty)||(S.mk[k]&&S.mk[k].L.length)||PILE.has(k)){const P=ptr;P.sweep={on:false,got:{},seen:new Set()};P.sweep.tm=setTimeout(()=>{if(ptr!==P||P.moved)return;P.sweep.on=true;sweepAt(P,P.x,P.y);try{navigator.vibrate&&navigator.vibrate(20);}catch(_){}},380);}}
@@ -2000,7 +2017,10 @@ cvs.addEventListener('pointermove',e=>{
   if(ptr.sweep&&ptr.sweep.on){ptr.x=e.clientX;ptr.y=e.clientY;sweepAt(ptr,e.clientX,e.clientY);return;}
   const dx=e.clientX-ptr.x0,dy0=e.clientY-ptr.y0;
   if(!ptr.moved&&Math.hypot(dx,dy0)>9)ptr.moved=true;
-  if(ptr.er){ptr.x=e.clientX;ptr.y=e.clientY;eraseMove(ptr);return;}
+  if(ptr.er){ptr.x=e.clientX;ptr.y=e.clientY;if(ptr.moved)eraseMove(ptr);return;}
+  /* Voie de mine : glisser pose, sauf depuis la grande ligne ou avec un départ marqué (là, on déplace la carte). */
+  if(ptr.moved&&placing&&placing.type==='mine'&&!ptr.mode){if(ptr.lay===undefined){const s=toTile(ptr.x0,ptr.y0);ptr.lay=placing.from==null&&Math.floor(s[0])!==MC?{path:[],own:new Set(),n:0}:null;if(ptr.lay){ptr.x=ptr.x0;ptr.y=ptr.y0;layMove(ptr);}}
+    if(ptr.lay){ptr.x=e.clientX;ptr.y=e.clientY;layMove(ptr);return;}}
   if(ptr.tr){ptr.x=e.clientX;ptr.y=e.clientY;const[tx,ty]=toTile(e.clientX,e.clientY);trackStroke(tx,ty);return;}
   if(ptr.gh){ptr.x=e.clientX;ptr.y=e.clientY;if(ptr.moved&&placing&&placing.o){const[tx,ty]=toTile(e.clientX,e.clientY),o=ghostAt(placing.type,tx-ptr.gh[0],ty-ptr.gh[1]);if(o.bx!==placing.o.bx||o.by!==placing.o.by){placing.o=o;updSelbar();}}return;}
   if(!ptr.mode&&ptr.moved)ptr.mode=OPT.free===1?'xy':Math.abs(dx)>Math.abs(dy0)*1.3?(OPT.free===2?'h':OPT.free===3&&view!==1?'s':'x'):'y';
@@ -2021,7 +2041,8 @@ function tickZoom(real){const a=zAnim;if(!a)return;if(pinch){zAnim=null;return;}
 function endPtr(e){if(!ptr||e.pointerId!==ptr.id)return;
   if(ptr.sweep){clearTimeout(ptr.sweep.tm);if(ptr.sweep.on){const L=Object.entries(ptr.sweep.got);
     if(L.length)toast('Ramassé : '+L.map(([i,n])=>n+' '+(INAME[i]||i)).join(', ')+'.');else if(ptr.sweep.seen.size)toast('Rien à ramasser (ou inventaire plein).');if(L.length)jlog('ramasse',L.map(([i,n])=>n+i).join(' '));ptr=null;updSheet();return;}}
-  if(ptr.er){const P=ptr;ptr=null;if(P.er.n){jlog('gomme',P.er.n);toast(P.er.n+' voie'+(P.er.n>1?'s':'')+' de mine reprise'+(P.er.n>1?'s':'')+'.');updSelbar();}else if(!P.moved)tap(e.clientX,e.clientY);return;}
+  if(ptr.er){const P=ptr;ptr=null;if(P.er.n){jlog('gomme',P.er.n);toast(P.er.n+' voie'+(P.er.n>1?'s':'')+' de mine reprise'+(P.er.n>1?'s':'')+'.');updSelbar();}else if(!P.moved)linePoint(fkey(...toTile(e.clientX,e.clientY)));return;}
+  if(ptr.lay){const y=ptr.lay;ptr=null;if(y.n){jlog('mine',y.own.size);snd('build');}updSelbar();updHUD();return;}
   if(ptr.tr){trackCommit();ptr=null;updSelbar();return;}
   if(ptr.gh&&ptr.moved){ptr=null;snd('click');return;}
   const fresh=performance.now()-ptr.tx<=90;if(!fresh)velX=0;

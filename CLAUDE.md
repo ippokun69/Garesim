@@ -407,7 +407,12 @@ Artifact : https://claude.ai/artifact/T5qFLqsRjgHy8hAnRtq33W (slug d33a504d-67f2
   - Pendant le guide : 2 onglets seulement (`invTabs`), Artisanat réduit (`TUTR`), aucune alerte ; puis 3 min de calme. Menu → « Passer le guide ». Recommencer demande confirmation (`askNew`).
   - Minerai et charbon ont chacun **leur voie et leur grue** : sur une voie partagée, le minerai peut boucher l'arrivée du charbon.
   - Bouton **« Remplir »** (`fillB`) dans le panneau des machines.
-- **Voie de mine : une case par toucher** (Mehmet : « les mettre un par un comme je veux ») : toucher une case vide = poser, toucher une voie = tourner, **appui long = gomme** sur tout ce qu'on survole (`mineTap`, `mineAuto` pour le sens, `eraseMove`). La gomme ne touche que les voies de mine, tunnels et répartiteurs. Glisser = déplacer la carte. `mineLay`/`minePlan` (tracé entier, tunnels automatiques) ne servent plus qu'au guide et aux tests.
+- **Voie de mine : quatre gestes** (demandes de Mehmet, 22/12) :
+  - toucher = poser une case ; toucher une voie = la tourner (`mineTap`, `mineAuto` pour le sens) ;
+  - **glisser = poser tout le long du doigt** (`layMove`) : petit écart de côté ignoré (pas de zigzag), revenir en arrière reprend les cases, contourne un obstacle si un coude suffit ;
+  - **appui long puis glisser = gomme** (`eraseMove`) : seulement voies de mine, tunnels, répartiteurs ;
+  - **appui long puis lâcher = départ marqué** (`placing.from`), puis toucher l'arrivée trace d'un coup (`linePoint`, tunnels automatiques compris). Une machine peut servir de bout.
+  - Déplacer la carte pendant la pose : deux doigts, ou glisser sur la grande ligne, ou glisser quand un départ est marqué.
 - **Voie ferrée et tunnel : deux touchers**, départ puis arrivée (`linePoint`, `linePath`, `lineEnds`) ; rester appuyé = loupe.
 - **Inventaire : toucher un objet posable = le poser** (demande de Mehmet), sans menu. Appui long sans bouger = menu (Placer, Diviser, Déplacer, Jeter). Exception : une machine ouverte qui accepte l'objet (rails dans un quai) garde le menu avec « Dedans ». Test : `ivpose.js`.
 - **File de fabrication** (`#cqg`) : barre fixe en bas de l'Artisanat, toujours là même vide, pour que lancer une fabrication **ne décale jamais** les cases (demande de Mehmet).
