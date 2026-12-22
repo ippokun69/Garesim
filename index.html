@@ -1314,7 +1314,7 @@ function render(){
   const RL=routing?routing.st:sT&&sT.mode==='auto'?sT.route:null;
   if(RL)RL.forEach((id,i)=>{const b=BYID.get(id);if(!b)return;const px=X(b.x+.4+(i%2)*.4),py=Y(b.y-.1,1);ctx.fillStyle=routing?'#B5532A':'#2A1D14';ctx.beginPath();ctx.arc(px,py,ts*.3,0,7);ctx.fill();ctx.fillStyle='#FBF3E0';ctx.font='700 '+Math.round(ts*.36)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),px,py+1);});
   drawObjMark();
-  drawLoupe();if(ptr&&ptr.er){const c=cvs.getBoundingClientRect(),g=ptr.moved;ctx.fillStyle=g?'rgba(181,83,42,.25)':'rgba(226,176,74,.3)';ctx.strokeStyle=g?'#B5532A':'#E2B04A';ctx.lineWidth=3;ctx.beginPath();ctx.arc(ptr.x-c.left,ptr.y-c.top,24,0,TAU);ctx.fill();ctx.stroke();}
+  drawLoupe();if(ptr&&(ptr.er||ptr.gm&&ptr.moved)){const c=cvs.getBoundingClientRect();if(ptr.moved)drawGom(ptr.x-c.left,ptr.y-c.top);else{ctx.fillStyle='rgba(226,176,74,.3)';ctx.strokeStyle='#E2B04A';ctx.lineWidth=3;ctx.beginPath();ctx.arc(ptr.x-c.left,ptr.y-c.top,24,0,TAU);ctx.fill();ctx.stroke();}}
   drawDust();for(const f of FX){const a=1-f.age/f.life;ctx.globalAlpha=Math.min(1,a*2);pill(X(f.x),Y(f.y,.9),f.t,'#2A1D14',f.col);}ctx.globalAlpha=1;
 }
 const FX=[];function floatText(x,y,t,col){FX.push({x,y,t,col:col||'#FBF3E0',life:1.6,age:0});}
@@ -1326,6 +1326,8 @@ function popB(b){if(calm)return;const n=!POP.has(b.id)&&b.born===S.t;POP.set(b.i
 function puff(x,y,w,n){for(let i=0;i<n&&DUST.length<60;i++){const a=(i+.5)/n*2-1;DUST.push({x:x+a*w,y:y-.05,vx:a*1.3,vy:-.35-.4*hash(i,x*7),t:perfT,l:.45+.2*hash(i*3,y),r:.13+.1*hash(i,y*5)});}}
 function popDraw(b,f){const t=POP.get(b.id),u=t==null?1:(perfT-t)/.32;if(u>=1){if(t!=null)POP.delete(b.id);return f();}
   const k=1+.28*Math.pow(1-u,1.4)*Math.cos(u*9),cx=X(b.x+(b.w||2)/2),cy=Y(b.y+(b.h||2));ctx.save();ctx.translate(cx,cy);ctx.scale(2-k,k);ctx.translate(-cx,-cy);try{f();}finally{ctx.restore();}}
+/* La gomme suit le doigt : un point là où elle efface, la gomme juste au-dessus pour qu'on la voie. */
+function drawGom(x,y){ctx.fillStyle='rgba(181,83,42,.3)';ctx.beginPath();ctx.arc(x,y,12,0,TAU);ctx.fill();ctx.save();ctx.translate(x+16,y-38);ctx.rotate(-.75+.12*Math.sin(perfT*22));ctx.lineWidth=2.4;ctx.strokeStyle='#2A1D14';ctx.fillStyle='#EE8C86';rr(-25,-11,50,22,6);ctx.fill();ctx.fillStyle='#3E6A94';ctx.fillRect(-5,-11,30,22);rr(-25,-11,50,22,6);ctx.stroke();ctx.restore();}
 function drawDust(){for(let i=DUST.length-1;i>=0;i--){const d=DUST[i],u=(perfT-d.t)/d.l;if(u>=1||u<0){DUST.splice(i,1);continue;}ctx.fillStyle=`rgba(240,222,180,${.75*(1-u)})`;ctx.beginPath();ctx.arc(X(d.x+d.vx*u*.4),Y(d.y+d.vy*u*.6),ts*d.r*(.6+u),0,TAU);ctx.fill();}}
 const bumpEl=(e,k)=>{if(e&&e.animate&&!calm)e.animate({transform:['scale(1)','scale('+(k||1.16)+')','scale(1)']},{duration:200,easing:'ease-out'});};
 let flyN=0;
@@ -1343,6 +1345,7 @@ const BAG='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><p
 const UI=(()=>{const q=d=>`<svg class="ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`,f='fill="currentColor" stroke="none"';return{
   turn:q(`<path d="M19 12a7 7 0 1 1-2.2-5.1"/><path d="M20.5 2.5v6h-6z" ${f}/>`),
   trash:q('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/>'),
+  eraser:q('<path d="M13.5 4.5l6 6-8.500 8.500H7.500L4 15.500a1.500 1.500 0 0 1 0-2zM8.500 9.500l6 6M7.500 20.500H20"/>'.replace(/\.500/g,'.5')),
   undo:q('<path d="M8 5L3.5 9.5 8 14M4 9.5h10a5.5 5.5 0 0 1 0 11H9"/>'),
   ok:q('<path d="M4.5 13l5 5L20 6.5"/>'),x:q('<path d="M6 6l12 12M18 6L6 18"/>'),
   hand:q('<path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V15c0 4-2.5 6-5.5 6-3 0-4.5-1.5-6-4.5L4 13.5a1.6 1.6 0 0 1 2.7-1.5L8 14"/>'),
@@ -1552,7 +1555,7 @@ function updSelbar(){
     if(placing.type==='voie')bar('rails',have('rails'),F?'Touche l’arrivée.':tipT('voie','Touche le départ, puis l’arrivée.'));
     else if(placing.type==='tunnel')bar('tunnel',invCount('tunnel'),F?'Touche l’arrivée.':tipT('tunnel','Touche le départ, puis l’arrivée ('+TUNMAX+' cases au plus).'));
     else if(placing.type==='mine')bar(T2?'mine2':'mine',invCount(T2?'mine2':'mine'),F?'Touche l’arrivée.':tipT('mine','Touche ou glisse pour poser. Retouche : tourne. Appui long : départ, ou gomme.'));
-    else if(placing.type==='demo'){key='demo'+!!placing.one+!!uq;sk=`<div class="seg dseg">${ib('line','Ligne entière','data-act="done1" data-v="0"',placing.one?'':'on')}${ib('one','Une case','data-act="done1" data-v="1"',placing.one?'on':'')}</div><div class="t"></div><div class="acts">${uq}${fin}</div>`;}
+    else if(placing.type==='demo'){const t=tipT('demo','Glisse pour effacer. Appui long : toute la ligne.');key='demo'+!!uq+(t?1:0);sk=`<div class="pi">${UI.eraser}</div><div class="t">${t}</div><div class="acts">${uq}${fin}</div>`;}
     else if(placing.type==='repart')bar('repart',invCount('repart'),tipT('repart','Pose-le sur une voie de mine : il la partage en trois.'));
     else if(placing.type==='grue')bar(T2?'grue2':'grue',invCount(T2?'grue2':'grue'),tipT(T2?'grue2':'grue',T2?'Pose-la sur une grue normale.':'Vise entre une voie et une machine. Retouche : tourne.'));
     else if(placing.type==='wagon'){const n=invCount('wagon');key='pwag'+n;sk=`<div class="t"><b>Wagon</b>Touche un train à l’arrêt pour l’accrocher · ${n} dans ton inventaire.</div>`;}
@@ -1592,7 +1595,7 @@ function updSelbar(){
     parts.st=hd?(isMach(b)&&!R?'<span class="bad">Choisis ce qu’il fabrique :</span>':rateS()):b.type==='entrepot'?entTot(b)+'/'+ENTCAP:b.type==='depot'?'Stock : '+(ingH(Object.fromEntries(listH(S.stock)))||'vide')+'. Le train principal y décharge tout. « Ouvrir » pour prendre ou poser à la main.':b.type==='camp'?'Pose 1 km toutes les '+LAY+' s avec '+ingH(RPK)+'. Sur place : '+ingH({rails:Math.floor(b.buf.rails||0),traverse:Math.floor(b.buf.traverse||0)})+'.':
       (isMach(b)?(R?(b.type==='four'||b.type==='four2'?'Fond : ':'Assemble : ')+recH(R)+' · '+String(R.t).replace('.',',')+' s. ':'<span class="bad">Choisis ce qu’il fabrique :</span> '):BT[b.type].zone?'Zone : '+(Object.keys(zoneOre(b)).map(i=>'<span class="ing" title="'+INAME[i]+'">'+(ICON[i]||INAME[i])+'</span>').join(' ')||'épuisée')+'. ':b.type==='quai'?quaiTot(b)+'/'+quaiCap():'')+(isFuelB(b)?'Foyer : '+Math.floor(b.fuel||0)+'/'+FUELCAP+' charbon'+(b.nf?' · <span class="bad">sans charbon : 30 %</span>':'')+'.':'')+(isMach(b)||BT[b.type].zone?rate():'');
   }else if(S&&!sheetK&&!S.done){
-    const dm=S.b.length>4||Object.keys(S.mk).length||Object.keys(S.tk).length;key='tq'+S.trains.map(T=>T.id).join()+!!dm;sk=`<div class="tq">${S.trains.map(T=>`<button class="tchip${T.kind==='main'?' m':''}" data-act="see" data-id="${T.id}" aria-label="${tName(T,1)}"><i data-f="d${T.id}"></i>${ICON.ptrain}${T.kind==='main'?'':T.n}</button>`).join('')}${dm?'<button class="tchip dmb" data-act="demoM" data-lp="tip" aria-label="Démonter">'+UI.trash+'</button>':''}</div>`;for(const T of S.trains)parts['d'+T.id]=`<u class="${T.st==='move'?'go':T.st==='wait'?'wt':''}"></u>`;
+    const dm=S.b.length>4||Object.keys(S.mk).length||Object.keys(S.tk).length;key='tq'+S.trains.map(T=>T.id).join()+!!dm;sk=`<div class="tq">${S.trains.map(T=>`<button class="tchip${T.kind==='main'?' m':''}" data-act="see" data-id="${T.id}" aria-label="${tName(T,1)}"><i data-f="d${T.id}"></i>${ICON.ptrain}${T.kind==='main'?'':T.n}</button>`).join('')}${dm?'<button class="tchip dmb" data-act="demoM" data-lp="tip" aria-label="Gomme">'+UI.eraser+'</button>':''}</div>`;for(const T of S.trains)parts['d'+T.id]=`<u class="${T.st==='move'?'go':T.st==='wait'?'wt':''}"></u>`;
   }
   if(!key){el.hidden=true;el._key='';return;}
   if(el._key!==key){el.innerHTML=sk;el._key=key;}
@@ -1733,7 +1736,7 @@ function drawMini(){
 }
 function startPlace(type){OPT.seen=OPT.seen||{};OPT.seen[type]=(OPT.seen[type]||0)+1;if(OPT.seen[type]<6)saveOpt();closeSheet();sel=null;const t2=type==='mine2'||type==='grue2';if(t2)type=type.slice(0,-1);placing=t2?{type,t:2}:{type};jlog('pose',type);
   if(type==='voie'){$('#bannerT').textContent='Voie ferrée';}
-  else if(type==='demo')$('#bannerT').textContent='Touche ce que tu veux reprendre';
+  else if(type==='demo')$('#bannerT').textContent='Gomme';
   else if(type==='repart')$('#bannerT').textContent='Répartiteur : vise une voie de mine, relâche';
   else if(type==='tunnel'){$('#bannerT').textContent='Tunnel';}
   else if(type==='mine'){$('#bannerT').textContent='Voie de mine';}
@@ -1941,15 +1944,23 @@ function railLine(k){const nb=q=>DIRS.filter(d=>S.tk[q]&d[2]).map(d=>key(colOf(q
 /* Voie (de mine ou ferrée) sous le doigt, ou juste à côté. */
 function wayNear(tx,ty){let best=null,bd=.55;for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const k=fkey(tx+i/2,ty+j/2);if(!S.mk[k])continue;const d=Math.hypot(colOf(k)/2+.25-tx,rowOf(k)/2+.25-ty);if(d<bd){bd=d;best={k,m:1};}}
   if(best)return best;const k=key(Math.floor(tx),Math.floor(ty));return S.tk[k]!=null?{k,m:0}:null;}
-function demoAt(tx,ty){
+/* La gomme (demande de Mehmet : « effacer, ça se fait comme une gomme »). Glisser : tout ce qui passe sous le doigt revient dans le sac
+   (voies, rails, grues, machines ; pas les trains). Toucher : une seule chose. Appui long : toute la ligne. Un coup de gomme s'annule d'un bloc. */
+function gomAt(x,y,g){const k=fkey(x,y),id=BLD.get(k),b=id!=null&&BYID.get(id),r=key(Math.floor(x),Math.floor(y)),first=()=>{if(!g.n)snap();g.n++;};
+  if(b){if(!BT[b.type])return;first();demolish(b);return;}
+  if(S.mk[k]){first();unMine(k);puff(x,y+.1,.12,3);snd('drop');return;}
+  if(S.tk[r]!=null&&!RES.has(r)){first();unTrack(r);puff(x,y+.1,.2,3);snd('drop');}}
+function gomMove(P){const[x,y]=toTile(P.x,P.y),g=P.gm,l=g.l||toTile(P.x0,P.y0),N=Math.max(1,Math.ceil(Math.hypot(x-l[0],y-l[1])/.2));g.l=[x,y];const n=g.n;
+  for(let i=g.s?1:0;i<=N;i++)gomAt(l[0]+(x-l[0])*i/N,l[1]+(y-l[1])*i/N,g);g.s=1;if(g.n!==n)updHUD();}
+function demoAt(tx,ty,all){
   let T=null,bd=.7;for(const c of lastCars){const d=Math.hypot(c.x-tx,(c.y-ty)*1.1);if(d<bd){bd=d;T=c.T;}}
   if(T&&T.kind!=='main'){snap();if(!removeTrain(T))undoS=null;return;}
   const h=hitB(tx,ty),w=wayNear(tx,ty),b=h&&h.type==='grue'&&w&&!BLD.has(fkey(tx,ty))?null:h;
   if(b){if(['depot','camp','ville'].includes(b.type)){toast('Ça, ça reste là.');snd('no');return;}snap();demolish(b);jlog('demonte',b.type);updSelbar();updHUD();return;}
-  if(!w){const q=pileB(fkey(tx,ty));toast(q?'Ce tas vient d’une machine : touche-la pour la démonter.':'Rien à démonter ici.');snd('no');return;}
-  snap();const K=placing.one?[w.k]:w.m?mineLine(w.k):railLine(w.k);let n=0;
+  if(!w){snd('no');return;}
+  snap();const K=!all?[w.k]:w.m?mineLine(w.k):railLine(w.k);let n=0;
   for(const k of K)if(w.m?S.mk[k]:S.tk[k]!=null){const before=w.m||!RES.has(k);if(w.m)unMine(k);else unTrack(k);if(before)n++;}
-  if(!n){undoS=null;return;}snd('drop');jlog('demonte',w.m?'mine':'voie',n);toast(n+(w.m?' voie'+(n>1?'s':'')+' de mine':' rail'+(n>1?'s':''))+' dans ton inventaire.');updSelbar();updHUD();}
+  if(!n){undoS=null;return;}snd('drop');jlog('demonte',w.m?'mine':'voie',n);puff(tx,ty+.1,.2,4);updSelbar();updHUD();}
 /* =================== son =================== */
 let AC=null,muted=!!OPT.mute,NB=null;
 function ensureAudio(){if(AC||muted)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;}}
@@ -2009,7 +2020,6 @@ document.addEventListener('click',e=>{
   if(performance.now()-lpT<450&&t.dataset.lp)return; /* c'était un appui long */
   if(a==='pdone')stopPlace();
   else if(a==='demoM'){startPlace('demo');snd('click');}
-  else if(a==='done1'){placing.one=t.dataset.v==='1';snd('click');updSelbar();}
   else if(a==='undo')undo();
   else if(a==='pfrom'){placing.from=null;updSelbar();}
   else if(a==='craft'){const R=HCRAFT[t.dataset.r];if(R.need&&!rsLv(R.need)||!canPay(R.in)){snd('no');showRec(t.dataset.r,t);return;}if(queueCraft(t.dataset.r)){bumpEl(t,.88);const q=$('#cqg');if(q)flyTo(Object.keys(R.out)[0],1,midEl(t),midEl(q));}updSheet();}
@@ -2123,13 +2133,15 @@ function fingerUp(e){fingers.delete(e.pointerId);if(pinch&&fingers.size<2){pinch
 cvs.addEventListener('pointerdown',e=>{
   ensureAudio();try{cvs.setPointerCapture(e.pointerId);}catch(_){}
   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(fingers.size===2&&canZoom()){if(ptr&&ptr.lay&&ptr.lay.n&&performance.now()-ptr.t0<300)undo();if(ptr&&ptr.tr&&placing)placing.pv=null; /* deux doigts : on abandonne le tracé */
+  if(fingers.size===2&&canZoom()){if(ptr&&(ptr.lay&&ptr.lay.n||ptr.gm&&ptr.gm.n)&&performance.now()-ptr.t0<300)undo();if(ptr&&ptr.tr&&placing)placing.pv=null; /* deux doigts : on abandonne le tracé */
     const q=pinchInfo();pinch={d0:q.d,z0:OPT.z,wx:(q.mx-W/2)/ts+camX,wy:(q.my-H/2)/th+camY};ptr=null;vel=0;velX=0;xAnim=null;return;}
   if(pinch||fingers.size>1){ptr=null;return;}
   ptr={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,moved:false,t:performance.now(),t0:performance.now(),tx:performance.now(),mode:null};vel=0;velX=0;
   /* Un bâtiment en attente de validation : on peut le faire glisser. */
   if(placing&&placing.o){const[tx,ty]=toTile(e.clientX,e.clientY),o=placing.o;if(tx>o.bx-.5&&tx<o.bx+o.w+.5&&ty>o.by-.5&&ty<o.by+o.h+.5)ptr.gh=[tx-o.bx-o.w/2,ty-o.by-o.h/2];}
   if(placing&&(placing.type==='grue'||placing.type==='repart')){const[tx,ty]=toTile(e.clientX,e.clientY);if(Math.floor(tx)!==MC){ptr.tr={};trackStroke(tx,ty);}}
+  /* Gomme : glisser efface, appui long sans bouger prend toute la ligne. */
+  if(placing&&placing.type==='demo'){const P=ptr;P.gm={n:0};setTimeout(()=>{if(ptr!==P||P.moved||!placing||placing.type!=='demo')return;const q=toTile(P.x,P.y);if(!wayNear(...q))return;P.gm.all=1;buzz(20);demoAt(...q,1);},420);}
   /* Bâtiment : un toucher le pose ; rester appuyé le montre sous le doigt, on ajuste et on lâche. */
   if(placing&&BT[placing.type]&&!FINEP.has(placing.type)&&!ptr.gh){const P=ptr;setTimeout(()=>{if(ptr!==P||P.moved||!placing||!BT[placing.type])return;P.gh=[0,0];P.moved=true;placing.o=ghostAt(placing.type,...toTile(P.x,P.y));buzz(10);updSelbar();},240);}
   /* Voies : un toucher court marque un bout, glisser déplace la carte, rester appuyé ouvre la loupe. */
@@ -2159,6 +2171,7 @@ cvs.addEventListener('pointermove',e=>{
   if(ptr.sweep&&ptr.sweep.on){ptr.x=e.clientX;ptr.y=e.clientY;sweepAt(ptr,e.clientX,e.clientY);return;}
   const dx=e.clientX-ptr.x0,dy0=e.clientY-ptr.y0;
   if(!ptr.moved&&Math.hypot(dx,dy0)>9)ptr.moved=true;
+  if(ptr.gm){ptr.x=e.clientX;ptr.y=e.clientY;if(ptr.moved&&!ptr.gm.all)gomMove(ptr);return;}
   if(ptr.er){ptr.x=e.clientX;ptr.y=e.clientY;if(ptr.moved)eraseMove(ptr);return;}
   /* Voie de mine : glisser pose, sauf depuis la grande ligne ou avec un départ marqué (là, on déplace la carte). */
   if(ptr.moved&&placing&&placing.type==='mine'&&!ptr.mode){if(ptr.lay===undefined){const s=toTile(ptr.x0,ptr.y0);ptr.lay=placing.from==null&&Math.floor(s[0])!==MC?{path:[],own:new Set(),n:0}:null;if(ptr.lay){ptr.x=ptr.x0;ptr.y=ptr.y0;layMove(ptr);}}
@@ -2183,6 +2196,7 @@ function tickZoom(real){const a=zAnim;if(!a)return;if(pinch){zAnim=null;return;}
 function endPtr(e){if(!ptr||e.pointerId!==ptr.id)return;
   if(ptr.sweep){clearTimeout(ptr.sweep.tm);if(ptr.sweep.on){const L=Object.entries(ptr.sweep.got);
     if(L.length)toast('Ramassé : '+L.map(([i,n])=>n+' '+(INAME[i]||i)).join(', ')+'.');else if(ptr.sweep.seen.size)toast('Rien à ramasser (ou inventaire plein).');if(L.length)jlog('ramasse',L.map(([i,n])=>n+i).join(' '));ptr=null;updSheet();return;}}
+  if(ptr.gm&&(ptr.moved||ptr.gm.all)){const g=ptr.gm;ptr=null;if(g.n)jlog('gomme',g.n);updSelbar();updHUD();return;}
   if(ptr.er){const P=ptr;ptr=null;if(P.er.n){jlog('gomme',P.er.n);toast(P.er.n+' voie'+(P.er.n>1?'s':'')+' de mine reprise'+(P.er.n>1?'s':'')+'.');updSelbar();}else if(!P.moved)linePoint(fkey(...toTile(e.clientX,e.clientY)));return;}
   if(ptr.lay){const y=ptr.lay;ptr=null;if(y.n)jlog('mine',y.own.size);updSelbar();updHUD();return;}
   if(ptr.tr){trackCommit();ptr=null;updSelbar();return;}
