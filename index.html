@@ -513,7 +513,7 @@ function tickB(dt){
     if(t.zone){
       const z=zoneTiles(b).filter(k=>{const o=oreAt(k,t);return o&&o.a>0&&t.ore.includes(o.k);});
       if(!z.length){b.st2='vide';continue;}
-      const tot=ITEMS.reduce((a,i)=>a+(b.buf[i]||0),0);if(b.os==='bouché'){b.st2='bouché';continue;}if(tot>=OUTCAP){b.st2='plein';continue;}
+      const tot=ITEMS.reduce((a,i)=>a+(b.buf[i]||0),0);if(b.os==='bouché'){b.st2='bouché';continue;}if(tot>=outCap(b)){b.st2='plein';continue;}
       b.st2='';b.nf=0;const ff=isFuelB(b)?fuelF(b,dt):1;b.nf=ff<1;b.prog+=dt*t.rate*mulX()*ff*(t.spd||1);
       while(b.prog>=1){b.prog-=1;const k=z[(b.zi++)%z.length],o=oreAt(k,t);b.buf[o.k]=(b.buf[o.k]||0)+1;b.pn=(b.pn||0)+1;stat('p',o.k,1);if(o.k!=='bois'&&o!==WATER){o.a--;if(o.a<=0)delete S.ore[k];}}
     }else if(isMach(b)){
@@ -844,23 +844,24 @@ function tickMine(dt){
    Règle de Mehmet : SEULE la foreuse sort son produit devant elle.
    Scierie, pompe, four, fabricateur… gardent le leur dedans : une grue (ou un train, ou le doigt) le sort.
    La foreuse a un sens : b.dir (0 haut, 1 droite, 2 bas, 3 gauche), montré par une flèche.
-   Devant, b.os dit ce qu'il y a : 'mine' (voie), 'libre' (tas par terre), 'bat' (bâtiment qui en veut), 'grue', 'rail', ou 'bouché' : elle s'arrête.
+   Devant, b.os dit ce qu'il y a : 'mine' (voie), 'libre' (une unité par terre), 'bat' (bâtiment qui en veut), 'grue', 'rail', ou 'bouché' : elle s'arrête.
    Tant que le joueur ne l'a pas tournée (b.da), elle se tourne seule vers la voie qu'on lui colle, ou vers une place libre.
-   Le tas (2×2 cases fines) EST son contenu (b.buf) : grues, trains et doigt y prennent la même chose.
-   PILE : case fine → bâtiment ; PILEOF : bâtiment → coin du tas. */
+   L'unité au sol EST son contenu (b.buf) : grues et doigt la prennent là. Tant qu'elle est là, la foreuse s'arrête (outCap).
+   PILE : case fine → bâtiment ; PILEOF : foreuse → centre de l'unité posée. */
 let PILE=new Map(),PILEOF=new Map(),pTick=0,lastDir=null;
 const hasDir=b=>/^foreuse/.test(b.type);
 /* Toutes les autres machines qui produisent : le produit reste dedans, une grue le sort. */
 const needGrue=b=>!hasDir(b)&&!!(BT[b.type]&&(BT[b.type].zone||BT[b.type].recs));
-const pile4=(x,y)=>[key(x,y),key(x+1,y),key(x,y+1),key(x+1,y+1)];
+/* Au sol, une seule unité, juste devant la flèche : elle tient sur les deux cases fines du milieu. */
+const DROP=1,outCap=b=>hasDir(b)&&b.os!=='grue'&&b.os!=='rail'?DROP:OUTCAP;
 function pileFree(k){const x=colOf(k)>>1,y=rowOf(k)>>1;return x>=XMIN&&x<COLS&&x!==MC&&y>=3&&!isRiver(y)&&!BLD.has(k)&&!tkAt(k)&&!S.mk[k]&&!PILE.has(k);}
 /* Cases collées à la machine du côté d ; place du tas de ce côté (au milieu). */
 function frontOf(b,d){const[x,y,w,h]=fr(b),o=[];if(d%2===0)for(let i=0;i<w;i++)o.push(key(x+i,d?y+h:y-1));else for(let j=0;j<h;j++)o.push(key(d===1?x+w:x-1,y+j));return o;}
-function pileAt(b,d){const[x,y,w,h]=fr(b),cx=x+((w-2)>>1),cy=y+((h-2)>>1);return d===0?[cx,y-2]:d===2?[cx,y+h]:d===1?[x+w,cy]:[x-2,cy];}
+function pileK(b,d){const F=frontOf(b,d),i=(F.length-2)>>1;return F.slice(i,i+2);}
 /* Le bâtiment t veut-il, en principe, ce que b produit ? */
 function canTake(t,b){const L=BT[b.type].zone?Object.keys(zoneOre(b)):RECIPES[b.rec]?Object.keys(RECIPES[b.rec].out):[];
   return L.some(it=>t.type==='quai'?quaiOk(t,it):t.type==='entrepot'?!t.flt||t.flt===it:it==='charbon'&&isFuelB(t)||isMach(t)&&!!RECIPES[t.rec]&&!!RECIPES[t.rec].in[it]);}
-function outState(b,d){const F=frontOf(b,d);if(F.some(k=>S.mk[k]))return'mine';if(pile4(...pileAt(b,d)).every(pileFree))return'libre';
+function outState(b,d){const F=frontOf(b,d);if(F.some(k=>S.mk[k]))return'mine';if(pileK(b,d).every(pileFree))return'libre';
   if(F.some(tkAt))return'rail';if(F.some(k=>{const g=BYID.get(BLD.get(k));return g&&g.type==='grue'&&BLD.get(gBack(g))===b.id;}))return'grue';
   return F.some(k=>{const t=gBld(k);return t&&canTake(t,b);})?'bat':'bouché';}
 const OSC={libre:2,bat:1.5,grue:1.2,rail:1};
@@ -873,25 +874,24 @@ function tickPiles(){PILE=new Map();PILEOF=new Map();pTick++;const src=new Set()
   for(const T of S.trains)for(const id of T.route)src.add(id);
   for(const b of S.b){if(!hasDir(b)){if(b.os){delete b.os;delete b.dir;delete b.da;}continue;}if(b.dir==null)b.da=1;
     if(b.da&&(b.dir==null||b.os==='bouché'||(pTick+b.id)%6===0)){autoDir(b);delete b.oz;}
-    b.os=outState(b,b.dir);if(b.os==='bouché'&&src.has(b.id))b.os='grue'; /* une grue ou un train la vide : elle peut travailler */
-    if(b.os==='libre'){const p=pileAt(b,b.dir);for(const k of pile4(...p))PILE.set(k,b.id);PILEOF.set(b.id,p);}}}
+    b.os=outState(b,b.dir);if((b.os==='bouché'||b.os==='libre')&&src.has(b.id))b.os='grue'; /* une grue ou un train la vide : elle garde tout dedans, rien au sol */
+    if(b.os==='libre'){const K=pileK(b,b.dir),D=DIRS[b.dir];for(const k of K)PILE.set(k,b.id);PILEOF.set(b.id,[b.x+(b.w||2)/2+D[0]*((b.w||2)/2+.25),b.y+(b.h||2)/2+D[1]*((b.h||2)/2+.25)]);}}}
 const pileB=k=>{const id=PILE.get(k);return id==null?null:BYID.get(id)||null;};
 /* Tourner d'un quart de tour : le joueur a choisi, elle ne se tourne plus seule. */
 function turnB(b){b.dir=((b.dir||0)+1)%4;b.da=0;lastDir=b.dir;tickPiles();popB(b);snd('turn');jlog('tourne',b.type,b.dir);}
 /* La flèche : où elle dépose. Rouge si c'est bouché. */
 function drawOut(b,d,bad){const D=DIRS[d],w=b.w||2,h=b.h||2,q=sel&&sel.k==='b'&&sel.id===b.id,s=ts*(q?.24:.18),z=Math.ceil(s*2.8),u=(q&&!bad?.03*Math.sin(perfT*4):0)-(b.os==='libre'?.15:0),x=X(b.x+w/2+D[0]*(w/2+u+.07)),y=Y(b.y+h/2+D[1]*(h/2+u+.07));
   ctx.drawImage(spr('fl'+d+(bad?'b':'')+(q?'q':''),z,z,()=>{const c=z/2;ctx.fillStyle=bad?'#D9441E':'#FFC93C';ctx.strokeStyle='#2A1D14';ctx.lineWidth=Math.max(1.2,ts*.05);ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(c+D[0]*s*.8,c+D[1]*s*.8);ctx.lineTo(c-D[0]*s*.5-D[1]*s,c-D[1]*s*.5-D[0]*s);ctx.lineTo(c-D[0]*s*.5+D[1]*s,c-D[1]*s*.5+D[0]*s);ctx.closePath();ctx.stroke();ctx.fill();}),x-z/2,y-z/2,z,z);}
-/* Par terre, chaque unité se voit (demande de Mehmet : pas de tas, pas de chiffre) : 4 × 4 places, soit OUTCAP.
-   La rangée collée à la machine se remplit d'abord ; la dernière posée arrive avec un petit rebond. */
+/* Une seule unité par terre, posée comme dans Factorio (demande de Mehmet) : elle bloque la foreuse tant qu'on ne la prend pas. */
 const PBUMP=new Map();
-function drawPiles(top,bot){
-  for(const[id,p]of PILEOF){const b=BYID.get(id),px=p[0]/2,py=p[1]/2;if(!b||py<top||py>bot)continue;const L=outsOf(b);let n=0;for(const it of L)n+=Math.floor(b.buf[it]);
-    let q=PBUMP.get(id);if(!q)PBUMP.set(id,q={n,t:-9});if(n>q.n)q.t=perfT;q.n=n;if(!n)continue;
-    const cx=X(px+.5),cy=Y(py+.5),D=DIRS[b.dir],u=(perfT-q.t)/.25,s=ts*.225,N=Math.min(n,OUTCAP);let i=0;
-    ctx.fillStyle='rgba(240,224,182,.88)';rr(cx-ts*.49,cy-ts*.49,ts*.98,ts*.98,ts*.12);ctx.fill();
-    for(const it of L)for(let j=Math.floor(b.buf[it]);j>0&&i<N;j--,i++){const f=((i%4)-1.5)*.24,g=((i/4|0)-1.5)*.24,x=cx+(D[0]*g+(D[0]?0:f))*ts,y=cy+(D[1]*g+(D[0]?f:0))*ts,h=i===N-1&&u<1?Math.sin(Math.PI*u)*ts*.16:0;
-      ctx.fillStyle='rgba(60,36,12,.22)';ctx.fillRect(x-s*.42,y+s*.3,s*.84,s*.24);itemIcon(it,x,y-h,s);}}
+function drawPiles(top,bot){const s=Math.max(4,Math.round(ts*.4*2)/2),z=Math.ceil(s*1.6)+4;
+  for(const[id,p]of PILEOF){const b=BYID.get(id);if(!b||p[1]<top||p[1]>bot)continue;const it=outsOf(b)[0];let q=PBUMP.get(id);if(!q)PBUMP.set(id,q={n:it?1:0,t:-9});if(it&&!q.n)q.t=perfT;q.n=it?1:0;if(!it)continue;
+    const x=X(p[0]),y=Y(p[1]),u=(perfT-q.t)/.25,h=u<1?Math.sin(Math.PI*u)*ts*.2:0;ctx.fillStyle='rgba(60,36,12,.28)';ctx.beginPath();ctx.ellipse(x,y+s*.36,s*.5,s*.2,0,0,TAU);ctx.fill();
+    /* un liseré clair la détache des cailloux du gisement */
+    ctx.drawImage(spr('sol'+it,z,z,()=>{ctx.shadowColor='#FBF3E0';ctx.shadowBlur=s*.22*DPR;for(let i=0;i<3;i++)itemIcon0(it,z/2,z/2,s);}),x-z/2,y-z/2-h,z,z);}
 }
+/* L'unité au sol la plus proche du doigt : elle est petite, on vise large. */
+function pileNear(tx,ty){let r=null,bd=.55;for(const[id,p]of PILEOF){const d=Math.hypot(p[0]-tx,p[1]-ty);if(d<bd){const b=BYID.get(id);if(b&&outsOf(b)[0]){bd=d;r=b;}}}return r;}
 const mHid=(m,c)=>m.u===1?c.p>.62:m.u===2&&c.p<.38;
 /* ---------- grues ---------- */
 const gBld=k=>{const id=BLD.get(k);if(id==null)return null;const b=BYID.get(id);return b&&b.type!=='grue'&&b.type!=='depot'&&b.type!=='camp'?b:null;};
@@ -1418,7 +1418,7 @@ const nearOre=k=>{const C=camp();let best=null,bd=1e9;for(const key0 in S.ore){c
 const hasB=t=>S.b.some(b=>b.type===t||b.type===t+'2'),bOf=t=>S.b.find(b=>b.type===t);
 const OBJ=[
   {ic:'km',t:'Glisse l’écran vers un côté',d:'Tes usines se construisent à gauche et à droite de la grande ligne. Glisse le doigt vers la gauche ou la droite.',ok:()=>S.f.side||sideSeen()},
-  {ic:'foreuse',t:'Pose une foreuse sur le minerai',d:'Touche la foreuse dans ta barre du bas, puis les cailloux rouille. Elle dépose par terre, devant sa flèche : touche-les pour les ramasser.',ok:()=>S.b.some(b=>/^foreuse/.test(b.type)&&zoneOre(b).minerai),at:()=>nearOre('minerai')},
+  {ic:'foreuse',t:'Pose une foreuse sur le minerai',d:'Touche la foreuse dans ta barre du bas, puis les cailloux rouille. Elle pose un minerai devant sa flèche, puis attend qu’on le prenne : mets-lui une voie de mine devant.',ok:()=>S.b.some(b=>/^foreuse/.test(b.type)&&zoneOre(b).minerai),at:()=>nearOre('minerai')},
   {ic:'charbon',t:'Pose une foreuse sur le charbon',d:'Le charbon sert à fondre le fer et à alimenter les machines.',ok:()=>S.b.some(b=>/^foreuse/.test(b.type)&&zoneOre(b).charbon),at:()=>nearOre('charbon')},
   {ic:'four',t:'Pose le four près des foreuses',d:'Il fond minerai + charbon en fer. Le fer reste dedans : touche le four pour le prendre, ou sors-le avec une grue.',ok:()=>hasB('four')},
   {ic:'mine',t:'Amène le minerai au four',d:'Touche la voie de mine dans ta barre du bas, puis pose-la case par case, en partant de la foreuse. Laisse une case libre devant le four : c’est la place de la grue.',ok:()=>Object.keys(S.mk).length>=3},
@@ -1458,7 +1458,7 @@ const tGather=(it,n,why)=>({ic:it,t:'Ramasse '+du(it)+' : '+Math.min(n,have(it))
 function tIron(n){const f=fourB();if(!f)return tMake('four');const c=[f.x+f.w/2,f.y+f.h/2],on=sel&&sel.k==='b'&&sel.id===f.id,fe=Math.floor(f.buf.fer||0),fm=Math.floor(f.buf.minerai||0),fc=Math.floor(f.buf.charbon||0),run=f.prog>0?1:0,miss=n-have('fer'),left=miss-fe-run;
   if(fe>=miss||fe&&!run&&!(fm&&fc))return{ic:'fer',t:'Prends le fer dans le four',d:on?'Touche la case du fer.':'Touche le four.',at:on?null:c,g:'tap',tip:on?'[data-act=bxs][data-it=fer]':null};
   if(left<=0||fm>=left&&fc>=left)return{ic:'fer',t:'Le four fond ton fer : '+fe+'/'+miss,d:'Minerai + charbon = fer. Encore quelques secondes…'};
-  const get=(it,need)=>{const b=drillOn(it),p=b&&PILEOF.get(b.id);return p&&(b.buf[it]||0)>=3?{ic:it,t:'Ramasse '+(it==='charbon'?'le charbon':'le minerai')+' de ta foreuse',d:'Touche ce qu’elle a posé par terre.',at:[p[0]/2+.5,p[1]/2+.5],g:'tap'}:tGather(it,need);};
+  const get=tGather;
   const nm=left-fm,nc=left-fc+Math.max(0,3-Math.floor(f.fuel||0));
   if(have('minerai')<nm)return get('minerai',nm);if(have('charbon')<nc)return get('charbon',nc);
   return{ic:'four',t:'Remplis le four',d:on?'Touche la case du minerai.':'Touche le four.',at:on?null:c,g:'tap',tip:on?'[data-act=fill][data-k=i]':null};}
@@ -1493,7 +1493,7 @@ const TUT=[
   {ok:()=>hasB('four'),go:()=>tPlace('four',{t:'Pose le four près du minerai',d:'Touche la carte à l’endroit marqué.',at:tFourAt(),g:'tap'})},
   {ok:()=>have('fer')>=4,go:()=>tIron(4)},
   {ok:()=>!!drillOn('minerai'),go:()=>tPlace('foreuse',{t:'Pose la foreuse sur le minerai',d:'Elle creusera toute seule. Touche les cailloux rouille.',at:nearOre('minerai'),g:'tap'})},
-  {ok:()=>S.f.tas,go:()=>{const b=drillOn('minerai'),p=b&&PILEOF.get(b.id);return{ic:'minerai',t:'Ramasse ce que ta foreuse a sorti',d:'Elle dépose là où pointe sa flèche.',at:p&&(b.buf.minerai||0)>=1?[p[0]/2+.5,p[1]/2+.5]:null,g:'tap'};}},
+  {ok:()=>S.f.tas,go:()=>{const b=drillOn('minerai'),p=b&&PILEOF.get(b.id);return{ic:'minerai',t:'Ramasse ce que ta foreuse a sorti',d:'Elle attend qu’on le prenne pour en poser un autre.',at:p&&(b.buf.minerai||0)>=1?p:null,g:'tap'};}},
   {ok:()=>!!drillOn('charbon'),go:()=>tPlace('foreuse',{t:'Une foreuse sur le charbon',d:'Touche les cailloux noirs.',at:nearOre('charbon'),g:'tap'})},
   ...[['minerai','Relie la foreuse au four','Pose une grue devant le four'],['charbon','Fais pareil avec le charbon','Une grue pour le charbon']].flatMap(([k,t1,t2])=>[
     {ok:()=>!!tGrueAt(k)||fedBy(k),go:()=>{const b=drillOn(k),f=fourB();if(!b)return tPlace('foreuse',{t:'Une foreuse sur '+(k==='charbon'?'le charbon':'le minerai'),at:nearOre(k),g:'tap'});if(!f)return tMake('four');return tLine(b,f,t1);}},
@@ -1816,8 +1816,8 @@ function tap(cx,cy){
   /* Retoucher le bâtiment choisi le tourne, comme une voie ou une grue. */
   if(b&&sel&&sel.k==='b'&&sel.id===b.id&&(hasDir(b)||b.type==='grue')){if(b.type==='grue')turnGrue(b);else turnB(b);updSelbar();return;}
   if(b){sel={k:'b',id:b.id};updSelbar();reveal(b);snd('click');return;}
-  /* Toucher un tas : on en ramasse 10 (comme le balayage). */
-  {const k=fkey(tx,ty),q=pileB(k),it=q&&outsOf(q)[0];if(it){const n=invAdd(it,Math.min(SWEEPMAX,Math.floor(q.buf[it])));if(n){q.buf[it]-=n;S.f.tas=1;snd('drop');flyInv(it,n,mapPt(tx,ty));floatText(tx,ty-.4,'+'+n+' '+INAME[it]);jlog('tas',n+it);updHUD();}else{toast('Inventaire plein.');snd('no');}return;}}
+  /* Toucher l'unité posée au sol : on la ramasse. */
+  {const k=fkey(tx,ty),q=S.mk[k]?null:pileB(k)||pileNear(tx,ty),it=q&&outsOf(q)[0];if(it){const n=invAdd(it,Math.min(SWEEPMAX,Math.floor(q.buf[it])));if(n){q.buf[it]-=n;S.f.tas=1;snd('drop');flyInv(it,n,mapPt(tx,ty));floatText(tx,ty-.4,'+'+n+' '+INAME[it]);jlog('tas',n+it);updHUD();}else{toast('Inventaire plein.');snd('no');}return;}}
   sel=null;updSelbar();
 }
 function orderTo(T,b){
