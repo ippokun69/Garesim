@@ -229,7 +229,7 @@ function newContract(l){const it=CITEMS[l%CITEMS.length],n=Math.round(10*Math.po
 /* Recherches : chaque niveau coûte ×2,2 et dure plus longtemps. */
 const RS={
   vapeur:{n:'Vapeur',d:'débloque la centrale et les poteaux : tes machines tournent à l’électricité, sans charbon',ic:'centrale',base:20,max:1},
-  mecanique:{n:'Mécanique',d:'le fabricateur fait des plans verts (rails + engrenage)',ic:'plan_v',base:20,max:1},
+  mecanique:{n:'Mécanique',d:'le fabricateur fait des plans verts (grue + voie de mine)',ic:'plan_v',base:20,max:1},
   foreuse:{n:'Foreuses rapides',d:'foreuses et scieries +25 %',ic:'foreuse',base:30},
   machine:{n:'Machines rapides',d:'four et fabricateur +25 %',ic:'four',base:40},
   wagon:{n:'Grands wagons',d:'+5 places par wagon',ic:'wagon',base:50},
@@ -316,9 +316,9 @@ function addVille0(s){if(s.fine)return;if(!s.mk)s.mk={};for(const k in s.mk)for(
   if(s.money==null)s.money=0;if(!s.ct)s.ct=newContract(0);if(!s.rs)s.rs={lv:{},cur:null};}
 function deliverVille(b,it){const c=ctOf(b);c.got++;stat('c',it,1);if(c.got>=c.n){S.money=(S.money||0)+c.pay;snd('km');toast(b.name+' : contrat rempli, +'+c.pay+' $.','big');jlog('contrat',c.it,c.n,c.pay);S[b.ctk||'ct']=(b.ctk?newContract2:newContract)(c.lvl+1);}}
 const VMAX=3,VSLOW=1,ACC=3;
-const ITEMS=['bois','minerai','charbon','fer','traverse','rails','acier','poutre','engrenage','plan_r','plan_v','cuivrem','cuivre','cable','eau'];
+const ITEMS=['bois','minerai','charbon','fer','traverse','rails','acier','poutre','engrenage','plan_r','plan_v','grue','mine','cuivrem','cuivre','cable','eau'];
 const INAME={cuivrem:'minerai de cuivre',cuivre:'cuivre',cable:'câbles',eau:'eau',bois:'bois',minerai:'minerai de fer',charbon:'charbon',fer:'fer',traverse:'traverses',rails:'rails',acier:'acier',poutre:'poutres',engrenage:'engrenages',plan_r:'plans rouges',plan_v:'plans verts'};
-const du=it=>({cuivrem:'du minerai de cuivre',cuivre:'du cuivre',cable:'des câbles',eau:'de l’eau',bois:'du bois',minerai:'du minerai',charbon:'du charbon',fer:'du fer',traverse:'des traverses',acier:'de l’acier',rails:'des rails',poutre:'des poutres',engrenage:'des engrenages',plan_r:'des plans rouges',plan_v:'des plans verts'})[it]||it;
+const du=it=>({grue:'des grues',mine:'des voies de mine',cuivrem:'du minerai de cuivre',cuivre:'du cuivre',cable:'des câbles',eau:'de l’eau',bois:'du bois',minerai:'du minerai',charbon:'du charbon',fer:'du fer',traverse:'des traverses',acier:'de l’acier',rails:'des rails',poutre:'des poutres',engrenage:'des engrenages',plan_r:'des plans rouges',plan_v:'des plans verts'})[it]||it;
 /* Recettes des fabricateurs. */
 /* Machines à recettes : le four fond (fer), le fabricateur assemble (traverses, rails). */
 /* Rang d'un objet (couleur comme dans Factorio) : 2 = jaune. */
@@ -330,8 +330,10 @@ const RECIPES={
   rails:{n:'Rails',in:{fer:1},out:{rails:2},t:2.5},
   acier:{n:'Acier',in:{fer:2,charbon:1},out:{acier:1},t:4},
   engrenage:{n:'Engrenage',in:{fer:2},out:{engrenage:1},t:2},
+  mine:{n:'Voies de mine',in:{bois:1,fer:1},out:{mine:8},t:4},
+  grue:{n:'Grues',in:{engrenage:1,fer:1,bois:1},out:{grue:1},t:3},
   plan_r:{n:'Plan rouge',in:{engrenage:1,bois:1},out:{plan_r:1},t:4},
-  plan_v:{n:'Plan vert',in:{rails:1,engrenage:1},out:{plan_v:1},t:5,need:'mecanique'},
+  plan_v:{n:'Plan vert',in:{grue:1,mine:1},out:{plan_v:1},t:5,need:'mecanique'},
   poutre:{n:'Poutres',in:{acier:2,bois:2},out:{poutre:1},t:5,need:'charpente'},
   cuivre:{n:'Cuivre',in:{cuivrem:1,charbon:1},out:{cuivre:1},t:2.5,z2:1},
   cable:{n:'Câbles',in:{cuivre:1},out:{cable:2},t:3,need:'cablage'},
@@ -343,8 +345,8 @@ const BT={
   scierie:{cat:'Extraction',n:'Scierie',w:1,h:1,cost:{bois:6},zone:1,ore:['bois'],rate:.5,d:'coupe les arbres sous sa zone'},
   four2:{cat:'Fabrication',n:'Four 2',cost:{},recs:['fer','acier','cuivre'],tier:2,spd:1.5,d:'fond le fer plus vite, et l’acier'},
   four:{cat:'Fabrication',n:'Four',w:1,h:1,cost:{bois:8},recs:['fer','cuivre'],d:'fond le minerai avec du charbon'},
-  fab:{cat:'Fabrication',n:'Fabricateur',w:1.5,h:1.5,cost:{bois:10,fer:6},recs:['traverse','rails','engrenage','plan_r','plan_v','poutre','cable'],d:'assemble : tu choisis ce qu’il fabrique'},
-  fab2:{cat:'Fabrication',n:'Fabricateur 2',w:1.5,h:1.5,cost:{},recs:['traverse','rails','engrenage','plan_r','plan_v','poutre','cable'],spd:1.6,tier:2,d:'assemble 1,6 fois plus vite'},
+  fab:{cat:'Fabrication',n:'Fabricateur',w:1.5,h:1.5,cost:{bois:10,fer:6},recs:['traverse','rails','engrenage','mine','grue','plan_r','plan_v','poutre','cable'],d:'assemble : tu choisis ce qu’il fabrique'},
+  fab2:{cat:'Fabrication',n:'Fabricateur 2',w:1.5,h:1.5,cost:{},recs:['traverse','rails','engrenage','mine','grue','plan_r','plan_v','poutre','cable'],spd:1.6,tier:2,d:'assemble 1,6 fois plus vite'},
   bureau:{cat:'Recherche',n:'Bureau d’études',cost:{},d:'consomme les plans pour faire avancer la recherche'},
   centrale:{cat:'Énergie',n:'Centrale à vapeur',w:2,h:2,cost:{},d:'brûle du charbon et donne du courant à 8 machines'},
   poteau:{cat:'Énergie',n:'Poteau',w:.5,h:.5,cost:{},d:'porte le courant aux machines autour ; les fils se tirent tout seuls'},
@@ -362,13 +364,13 @@ const HCRAFT={
   mine:{n:'Voie de mine',in:{bois:1,fer:1},out:{mine:8},t:2},
   tunnel:{n:'Tunnel (entrée + sortie)',in:{mine:4,fer:3},out:{tunnel:2},t:4},
   repart:{n:'Répartiteur',in:{mine:2,engrenage:1},out:{repart:1},t:4},
-  grue:{n:'Grue',in:{bois:2,fer:2},out:{grue:1},t:3},
+  grue:{n:'Grue',in:{engrenage:1,fer:1,bois:1},out:{grue:1},t:2},
   entrepot:{n:'Entrepôt',in:{bois:12,fer:4},out:{entrepot:1},t:5},
   mine2:{n:'Voie de mine jaune',in:{mine:4,engrenage:1},out:{mine2:4},t:3,need:'jaune'},
   grue2:{n:'Grue jaune',in:{grue:1,engrenage:2,fer:2},out:{grue2:1},t:5,need:'jaune'},
   traverse:{n:'Traverses',in:{bois:2},out:{traverse:1},t:8},
   rails:{n:'Rails',in:{fer:1},out:{rails:2},t:10},
-  foreuse:{n:'Foreuse',in:{bois:8,fer:4},out:{foreuse:1},t:5},
+  foreuse:{n:'Foreuse',in:{four:1,engrenage:1,fer:2},out:{foreuse:1},t:3},
   scierie:{n:'Scierie',in:{bois:6},out:{scierie:1},t:4},
   pompe:{n:'Pompe à vent',in:{bois:8,fer:8,engrenage:2},out:{pompe:1},t:6},
   centrale:{n:'Centrale à vapeur',in:{four:1,engrenage:4,fer:10},out:{centrale:1},t:8,need:'vapeur'},
@@ -380,7 +382,7 @@ const HCRAFT={
   bureau:{n:'Bureau d’études',in:{bois:12,fer:6},out:{bureau:1},t:6},
   foreuse2:{n:'Foreuse 2',in:{foreuse:1,engrenage:6,fer:8},out:{foreuse2:1},t:10,need:'foreuse2'},
   fab2:{n:'Fabricateur 2',in:{fab:1,engrenage:6,acier:4},out:{fab2:1},t:12,need:'fab2'},
-  engrenage:{n:'Engrenage',in:{fer:2},out:{engrenage:1},t:6},
+  engrenage:{n:'Engrenage',in:{fer:2},out:{engrenage:1},t:2},
   plan_r:{n:'Plan rouge',in:{engrenage:1,bois:1},out:{plan_r:1},t:8},
   ptrain:{n:'Motrice',in:{fer:12,bois:8},out:{ptrain:1},t:8},
   wagon:{n:'Wagon',in:{fer:4,bois:2},out:{wagon:1},t:4},
@@ -918,7 +920,8 @@ function canTake(t,b){const L=BT[b.type].zone?Object.keys(zoneOre(b)):RECIPES[b.
 function outState(b,d){const F=frontOf(b,d);if(F.some(k=>S.mk[k]))return'mine';if(pileK(b,d).every(pileFree))return'libre';
   if(F.some(tkAt))return'rail';if(F.some(k=>{const g=BYID.get(BLD.get(k));return g&&g.type==='grue'&&BLD.get(gBack(g))===b.id;}))return'grue';
   return F.some(k=>{const t=gBld(k);return t&&canTake(t,b);})?'bat':'bouché';}
-const OSC={libre:2,bat:1.5,grue:1.2,rail:1};
+/* Un bâtiment qui en veut passe avant le sol : au sol, une seule unité bloque tout. */
+const OSC={bat:3,libre:2,grue:1.2,rail:1};
 function dirScore(b,d){const o=outState(b,d);return o==='mine'?4:OSC[o]||0;}
 function autoDir(b){let s=b.dir!=null?dirScore(b,b.dir):-1;if(s>=4)return;const O=[2,1,0,3];
   if(b.oz){const n=fr(b)[2]>>1,i=Math.floor(b.oz/Math.max(1,n));O.unshift(O[i]==null?2:O[i]);}else if(lastDir!=null)O.unshift(lastDir);
@@ -1095,6 +1098,7 @@ function itemIcon0(it,cx,cy,s){
   else if(it==='cable'){for(const[c,w]of[['#a3552a',.24],['#f0a466',.08]]){ctx.strokeStyle=c;ctx.lineWidth=s*w;ctx.beginPath();ctx.arc(0,0,s*.33,0,7);ctx.stroke();}}
   else if(it==='eau'){ctx.fillStyle='#3f8fc0';ctx.beginPath();ctx.moveTo(0,-s*.52);ctx.quadraticCurveTo(s*.38,0,s*.34,s*.18);ctx.arc(0,s*.16,s*.34,0,Math.PI);ctx.quadraticCurveTo(-s*.38,0,0,-s*.52);ctx.fill();ctx.fillStyle='#cfeaf8';ctx.beginPath();ctx.arc(-s*.12,s*.18,s*.08,0,7);ctx.fill();}
   else if(it==='rails'){ctx.strokeStyle='#5d636a';ctx.lineWidth=s*.18;for(const yy of[-.22,.22]){ctx.beginPath();ctx.moveTo(-s*.5,yy*s);ctx.lineTo(s*.5,yy*s);ctx.stroke();}}
+  else if(it==='grue'||it==='grue2'){ctx.fillStyle='#4a3a2c';ctx.fillRect(-s*.42,s*.18,s*.84,s*.28);ctx.lineCap='round';ctx.strokeStyle=it==='grue'?'#c9803a':'#e3b23f';ctx.lineWidth=s*.17;ctx.beginPath();ctx.moveTo(-s*.12,s*.2);ctx.lineTo(-s*.12,-s*.36);ctx.lineTo(s*.34,-s*.36);ctx.stroke();ctx.strokeStyle='#d8dde1';ctx.lineWidth=s*.09;ctx.beginPath();ctx.moveTo(s*.34,-s*.32);ctx.lineTo(s*.34,-s*.04);ctx.stroke();ctx.lineCap='butt';}
   else if(BITEMS.includes(it)){ctx.fillStyle='#8a6a45';ctx.fillRect(-s*.45,-s*.38,s*.9,s*.76);ctx.strokeStyle='#5e4630';ctx.lineWidth=1.5;ctx.strokeRect(-s*.45,-s*.38,s*.9,s*.76);ctx.beginPath();ctx.moveTo(-s*.45,-s*.38);ctx.lineTo(s*.45,s*.38);ctx.stroke();}
   else if(it==='traverse'){ctx.rotate(-.35);ctx.fillStyle='#5c3b22';ctx.fillRect(-s*.52,-s*.14,s*1.04,s*.34);ctx.fillStyle='#8a5f3c';ctx.fillRect(-s*.52,-s*.2,s*1.04,s*.24);ctx.fillStyle='#3f3a36';for(const xx of[-.3,.3])ctx.fillRect(xx*s-s*.05,-s*.14,s*.1,s*.12);}
   else if(it==='tunnel'){ctx.fillStyle='#9c7a4c';ctx.beginPath();ctx.arc(0,s*.05,s*.5,Math.PI,0);ctx.lineTo(s*.5,s*.45);ctx.lineTo(-s*.5,s*.45);ctx.fill();ctx.fillStyle='#17110d';ctx.beginPath();ctx.arc(0,s*.1,s*.3,Math.PI,0);ctx.lineTo(s*.3,s*.45);ctx.lineTo(-s*.3,s*.45);ctx.fill();}
@@ -1554,9 +1558,9 @@ function tFuel(b,n,t){if(have('charbon')<n)return tGather('charbon',n,'Rien ne t
   return{ic:'charbon',t,d:on?'Touche la case du charbon.':'Rien ne tourne sans charbon. Touche la foreuse.',at:on?null:mid(b),g:'tap',tip:on?'[data-act=fill][data-k=f]':null};}
 const lit=k=>{const b=drillOn(k);return!!b&&(b.fuel>0||(b.buf[k]||0)>=1);};
 /* Avoir l'objet r en poche : ramasser ce qui manque, puis le fabriquer. */
-function tMake(r,want){const R=HCRAFT[r],m=Math.max(1,Math.ceil(((want||1)-have(r)-S.cq.filter(q=>q.r===r&&!q.to).length*R.out[r])/R.out[r])),l=Object.entries(R.in).map(([k,n])=>[k,n*m]).find(([k,n])=>have(k)<n);
+function tMake(r,want){const R=HCRAFT[r],m=Math.max(1,Math.ceil(((want||1)-have(r)-S.cq.filter(q=>q.r===r&&!q.to).length*R.out[r])/R.out[r])),P=planCraft(r,m),l=P.ok?null:Object.entries(P.miss).map(([k,n])=>[k,have(k)+n])[0]; /* étapes comprises : on ne demande que des matières de base */
   if(S.cq.some(q=>q.r===r&&!q.to)&&have(r)+S.cq.filter(q=>q.r===r&&!q.to).length*R.out[r]>=(want||1))return{ic:r,t:'Fabrication : '+R.n.toLowerCase()+'…',d:'Ça arrive dans ta barre du bas.'};
-  if(l)return l[0]==='fer'?tIron(l[1]+(S.tu.i===8?6:0)):tGather(l[0],l[1],'Il en faut pour : '+R.n.toLowerCase()+'.');
+  if(l)return l[0]==='fer'?tIron(l[1]+(S.tu.i===8?8:0)):tGather(l[0],l[1],'Il en faut pour : '+R.n.toLowerCase()+'.');
   return{ic:r,t:'Fabrique : '+R.n.toLowerCase()+(want>1?' ('+have(r)+'/'+want+')':''),d:sheetK==='inv'?'Touche la case qui clignote.':'Ouvre ton sac, puis le marteau.',tip:sheetK!=='inv'?'#inv':invTab!=='craft'?'[data-act=tab][data-t=craft]':`[data-act=craft][data-r=${r}]`};}
 /* Le poser : toucher sa case en bas, puis la carte, puis valider. */
 function tPlace(r,o){if(have(r)<1&&!(placing&&placing.type===r))return tMake(r);const on=placing&&placing.type===r;
