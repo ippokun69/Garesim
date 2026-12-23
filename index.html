@@ -492,11 +492,12 @@ function demolish(b){
   const p=mapPt(b.x+(b.w||2)/2,b.y+(b.h||2)/2);netBuild();snd('drop');puff(b.x+(b.w||2)/2,b.y+(b.h||2),(b.w||2)*.5,8);flyInv(b.t2?'grue2':b.type,1,p);
 }
 /* Alimentation (phase « charbon » de Factorio) : foreuses, scieries, fours et fabricateurs brûlent du charbon.
-   1 charbon pour 8 s de travail ; sans charbon, ils tournent quand même, mais à 30 % (jamais de blocage total). */
-const FUELCAP=10,FUELAUTO=3,BURN=8,isFuelB=b=>!!BT[b.type]&&b.type!=='quai'&&b.type!=='bureau'&&b.type!=='grue'&&b.type!=='entrepot'&&b.type!=='pompe';
-function fuelF(b,dt){if(b.fuel>0){b.fuel=Math.max(0,b.fuel-dt/BURN);return 1;}
-  if((b.type==='foreuse'||b.type==='foreuse2')&&(b.buf.charbon||0)>=1){b.buf.charbon--;b.fuel=1;return 1;} /* une foreuse sur du charbon s'alimente elle-même */
-  return .3;}
+   1 charbon pour 24 s de travail ; sans charbon, tout s'arrête (demande de Mehmet) : état 'feu', bulle charbon. */
+const FUELCAP=10,FUELAUTO=3,BURN=24,isFuelB=b=>!!BT[b.type]&&b.type!=='quai'&&b.type!=='bureau'&&b.type!=='grue'&&b.type!=='entrepot'&&b.type!=='pompe';
+/* Brûle de quoi travailler dt secondes ; faux = foyer vide. */
+function fuelF(b,dt){selfFuel(b);if(b.fuel>0){b.fuel=Math.max(0,b.fuel-dt/BURN);return 1;}b.st2='feu';return 0;}
+/* une foreuse sur du charbon s'alimente elle-même (une fois lancée) */
+function selfFuel(b){if((b.type==='foreuse'||b.type==='foreuse2')&&!(b.fuel>0)&&(b.buf.charbon||0)>=1){b.buf.charbon--;b.fuel=1;}}
 /* Statistiques (comme l'écran de production de Factorio) : produit et consommé, par tranches de 10 s sur la dernière minute. */
 function stat(kind,it,n){if(!S.st)S.st={b:[],cur:{t:0,p:{},c:{}}};const c=S.st.cur[kind];c[it]=(c[it]||0)+n;}
 function tickStat(dt){if(!S.st)S.st={b:[],cur:{t:0,p:{},c:{}}};const c=S.st.cur;c.t+=dt;if(c.t>=10){S.st.b.push({p:c.p,c:c.c,t:c.t});if(S.st.b.length>6)S.st.b.shift();S.st.cur={t:0,p:{},c:{}};}}
@@ -514,14 +515,14 @@ function tickB(dt){
     if(t.zone){
       const z=zoneTiles(b).filter(k=>{const o=oreAt(k,t);return o&&o.a>0&&t.ore.includes(o.k);});
       if(!z.length){b.st2='vide';continue;}
-      const tot=ITEMS.reduce((a,i)=>a+(b.buf[i]||0),0);if(b.os==='bouché'){b.st2='bouché';continue;}if(tot>=outCap(b)){b.st2='plein';continue;}
-      b.st2='';b.nf=0;const ff=isFuelB(b)?fuelF(b,dt):1;b.nf=ff<1;b.prog+=dt*t.rate*mulX()*ff*(t.spd||1);
+      selfFuel(b);const tot=ITEMS.reduce((a,i)=>a+(b.buf[i]||0),0);if(b.os==='bouché'){b.st2='bouché';continue;}if(tot>=outCap(b)){b.st2='plein';continue;}
+      b.st2='';if(isFuelB(b)&&!fuelF(b,dt))continue;b.prog+=dt*t.rate*mulX()*(t.spd||1);
       while(b.prog>=1){b.prog-=1;const k=z[(b.zi++)%z.length],o=oreAt(k,t);b.buf[o.k]=(b.buf[o.k]||0)+1;b.pn=(b.pn||0)+1;stat('p',o.k,1);if(o.k!=='bois'&&o!==WATER){o.a--;if(o.a<=0)delete S.ore[k];}}
     }else if(isMach(b)){
       const R=RECIPES[b.rec];if(!R){b.st2='à régler';continue;}
       if(Object.keys(R.out).some(i=>(b.buf[i]||0)>=OUTCAP)){b.st2='plein';continue;}
-      if(!(b.prog>0)){if(!Object.entries(R.in).every(([i,n])=>(b.buf[i]||0)>=n)){b.st2='manque';continue;}for(const[i,n]of Object.entries(R.in)){b.buf[i]-=n;stat('c',i,n);}b.prog=1e-6;}
-      b.st2='';const ff=fuelF(b,dt);b.nf=ff<1;b.prog+=dt/R.t*mulM()*(t.spd||1)*ff;if(b.prog>=1){b.prog=0;for(const[i,n]of Object.entries(R.out)){b.buf[i]=(b.buf[i]||0)+n;b.pn=(b.pn||0)+n;stat('p',i,n);}}
+      if(!(b.prog>0)){if(!Object.entries(R.in).every(([i,n])=>(b.buf[i]||0)>=n)){b.st2='manque';continue;}if(!(b.fuel>0)){b.st2='feu';continue;}for(const[i,n]of Object.entries(R.in)){b.buf[i]-=n;stat('c',i,n);}b.prog=1e-6;}
+      b.st2='';if(!fuelF(b,dt))continue;b.prog+=dt/R.t*mulM()*(t.spd||1);if(b.prog>=1){b.prog=0;for(const[i,n]of Object.entries(R.out)){b.buf[i]=(b.buf[i]||0)+n;b.pn=(b.pn||0)+n;stat('p',i,n);}}
     }
   }
 }
@@ -1144,8 +1145,8 @@ function drawBuilding(b){const sm=(b.w||2)===1&&(b.h||2)===1;
     if(isel&&!hasDir(b)&&!needGrue(b)){const L=ITEMS.filter(i=>(b.buf[i]||0)>=1);if(L.length)stockPill(X(b.x+(b.w||2)/2),by+ts*.18,L.slice(0,3).map(it=>[it,Math.floor(b.buf[it])]),1);}
     else{const n=b.type==='entrepot'?entTot(b):outsOf(b).reduce((a,i)=>a+Math.floor(b.buf[i]),0);if(n>=1)cornerN(n,rx-ts*.04,by-ts*(sm?.02:.16),b.st2==='plein');}}
   /* Bloquée : une bulle montre ce qui manque ; « ? » = à régler, « ! » = gisement vide. */
-  if(b.st2==='vide'||b.st2==='manque'||b.st2==='à régler'||b.st2==='bouché'||b.st2==='plein'&&needGrue(b)){
-    const R=RECIPES[b.rec],mi=b.st2==='manque'?R?Object.keys(R.in).find(i=>(b.buf[i]||0)<R.in[i]):b.type==='bureau'?'plan_r':null:null,q=clamp(ts*.27,6.5,13),ex=X(b.x)+q*.55,ey=Y(b.y)+q*.45;
+  if(b.st2==='vide'||b.st2==='feu'||b.st2==='manque'||b.st2==='à régler'||b.st2==='bouché'||b.st2==='plein'&&needGrue(b)){
+    const R=RECIPES[b.rec],mi=b.st2==='feu'?'charbon':b.st2==='manque'?R?Object.keys(R.in).find(i=>(b.buf[i]||0)<R.in[i]):b.type==='bureau'?'plan_r':null:null,q=clamp(ts*.27,6.5,13),ex=X(b.x)+q*.55,ey=Y(b.y)+q*.45;
     ctx.fillStyle='#FBF3E0';ctx.strokeStyle='#B5532A';ctx.lineWidth=Math.max(1.5,q*.2);ctx.beginPath();ctx.arc(ex,ey,q,0,7);ctx.fill();ctx.stroke();
     if(mi)itemIcon(mi,ex,ey,q*1.25);else{ctx.fillStyle='#B5532A';ctx.font=`800 ${Math.round(q*1.5)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(b.st2==='à régler'?'?':'!',ex,ey+1);}}
 }
@@ -1274,13 +1275,13 @@ function drawMachine(b){const s=ts*(b.w||2),x0=X(b.x),y0=Y(b.y),T=b.type.replace
     ctx.strokeStyle='#d9b377';ctx.lineWidth=P(.075);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x0+P(.2),y0+P(.62));ctx.lineTo(x0+P(.46),y0+P(.12));ctx.moveTo(x0+P(.8),y0+P(.62));ctx.lineTo(x0+P(.54),y0+P(.12));ctx.moveTo(x0+P(.31),y0+P(.42));ctx.lineTo(x0+P(.69),y0+P(.42));ctx.stroke();ctx.lineCap='butt';
     gear(x0+P(.5),y0+P(.15),P(.12),a,'#E2B04A','#3a2414');}
   else if(T==='scierie'){const a=on?perfT*9:0;gear(x0+P(.5),y0+P(.38),P(.22),a,'#dfe4e6','#6a7278');ctx.fillStyle='#94623a';ctx.fillRect(x0+P(.2),y0+P(.42),P(.6),P(.2));const u=on?(perfT*.35)%1:.4;ctx.save();ctx.beginPath();ctx.rect(x0+P(.08),y0+P(.42),P(.84),P(.2));ctx.clip();ctx.fillStyle='#7b4f2c';rr(x0+P(-.5+u*1.2),y0+P(.45),P(.5),P(.13),P(.06));ctx.fill();ctx.fillStyle='#e6c08c';ctx.beginPath();ctx.ellipse(x0+P(-.02+u*1.2),y0+P(.515),P(.035),P(.06),0,0,TAU);ctx.fill();ctx.restore();}
-  else if(T==='four'){if(b.prog>0){const f=.75+.25*Math.sin(perfT*9+b.id);ctx.fillStyle=`rgba(255,${120+Math.round(60*f)},40,.95)`;ctx.beginPath();ctx.moveTo(x0+P(.23),y0+P(.86));ctx.quadraticCurveTo(x0+P(.24),y0+P(.62),x0+P(.38),y0+P(.56+.05*f));ctx.quadraticCurveTo(x0+P(.52),y0+P(.62),x0+P(.53),y0+P(.86));ctx.fill();ctx.fillStyle='#ffe08a';ctx.beginPath();ctx.ellipse(x0+P(.38),y0+P(.8),P(.08),P(.08*f),0,0,TAU);ctx.fill();smoke(x0+P(.76),y0+P(.1),s,0);}}
-  else if(T==='fab'){const on2=b.prog>0;gear(x0+P(.8),y0+P(.2),P(.15),on2?perfT*3:0,'#c3a25c','#2d3a46');const R=RECIPES[b.rec];if(R)itemIcon(Object.keys(R.out)[0],x0+P(.5),y0+P(.4),P(.34));else{ctx.fillStyle='#FBF3E0';ctx.font=`700 ${Math.round(P(.36))}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',x0+P(.5),y0+P(.42));}}
+  else if(T==='four'){if(b.prog>0&&on){const f=.75+.25*Math.sin(perfT*9+b.id);ctx.fillStyle=`rgba(255,${120+Math.round(60*f)},40,.95)`;ctx.beginPath();ctx.moveTo(x0+P(.23),y0+P(.86));ctx.quadraticCurveTo(x0+P(.24),y0+P(.62),x0+P(.38),y0+P(.56+.05*f));ctx.quadraticCurveTo(x0+P(.52),y0+P(.62),x0+P(.53),y0+P(.86));ctx.fill();ctx.fillStyle='#ffe08a';ctx.beginPath();ctx.ellipse(x0+P(.38),y0+P(.8),P(.08),P(.08*f),0,0,TAU);ctx.fill();smoke(x0+P(.76),y0+P(.1),s,0);}}
+  else if(T==='fab'){const on2=b.prog>0&&on;gear(x0+P(.8),y0+P(.2),P(.15),on2?perfT*3:0,'#c3a25c','#2d3a46');const R=RECIPES[b.rec];if(R)itemIcon(Object.keys(R.out)[0],x0+P(.5),y0+P(.4),P(.34));else{ctx.fillStyle='#FBF3E0';ctx.font=`700 ${Math.round(P(.36))}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',x0+P(.5),y0+P(.42));}}
   else if(T==='pompe'){const cx=x0+P(.5),cy=y0+P(.34),a=on?perfT*2.6:.3;ctx.strokeStyle='#5f3d22';ctx.lineWidth=P(.07);ctx.beginPath();ctx.moveTo(x0+P(.24),y0+P(.9));ctx.lineTo(cx,cy);ctx.lineTo(x0+P(.76),y0+P(.9));ctx.moveTo(x0+P(.34),y0+P(.66));ctx.lineTo(x0+P(.66),y0+P(.66));ctx.stroke();
     ctx.save();ctx.translate(cx,cy);ctx.rotate(a);for(let i=0;i<6;i++){ctx.rotate(TAU/6);ctx.fillStyle=i%2?'#e8eef1':'#b9c6cf';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(P(.42),-P(.1));ctx.lineTo(P(.42),P(.1));ctx.fill();}ctx.restore();ctx.fillStyle='#B5532A';ctx.beginPath();ctx.arc(cx,cy,P(.08),0,TAU);ctx.fill();}
   else if(T==='entrepot'){const it=outsOf(b)[0];if(it)itemIcon(it,x0+P(.5),y0+P(.42),P(.42));ctx.fillStyle='rgba(25,15,8,.65)';ctx.fillRect(x0+P(.1),y0+P(.82),P(.8),P(.1));ctx.fillStyle='#F2C55C';ctx.fillRect(x0+P(.1),y0+P(.82),P(.8)*Math.min(1,entTot(b)/ENTCAP),P(.1));}
   if(b.prog>0&&T!=='foreuse'&&T!=='scierie'){ctx.fillStyle='rgba(25,15,8,.65)';ctx.fillRect(x0+P(.12),y0+P(.89),P(.76),P(.06));ctx.fillStyle='#F2C55C';ctx.fillRect(x0+P(.12),y0+P(.89),P(.76)*Math.min(1,b.prog),P(.06));}
-  if(isFuelB(b)){const f=Math.min(1,(b.fuel||0)/FUELCAP),gw=Math.max(2.5,P(.055));ctx.fillStyle='rgba(25,15,8,.75)';ctx.fillRect(x0+P(.06),y0+P(.14),gw,P(.5));ctx.fillStyle=b.nf?'#999':'#F2C55C';ctx.fillRect(x0+P(.06),y0+P(.14+.5*(1-f)),gw,P(.5)*f);}
+  if(isFuelB(b)){const f=Math.min(1,(b.fuel||0)/FUELCAP),gw=Math.max(2.5,P(.055));ctx.fillStyle='rgba(25,15,8,.75)';ctx.fillRect(x0+P(.06),y0+P(.14),gw,P(.5));ctx.fillStyle=b.st2==='feu'?'#999':'#F2C55C';ctx.fillRect(x0+P(.06),y0+P(.14+.5*(1-f)),gw,P(.5)*f);}
 }
 /* ---------- trains ---------- */
 function drawCar(c){const T=c.T,small=T.kind!=='main',L=ts*.47,w=ts*(small?.29:.37),z=Math.ceil(ts*1.2),x=X(c.x),y=Y(c.y,.12),u=v=>v*L*2;
@@ -1483,10 +1484,14 @@ function tIron(n){const f=fourB();if(!f)return tMake('four');const c=[f.x+f.w/2,
   const nm=left-fm,nc=left-fc+Math.max(0,3-Math.floor(f.fuel||0));
   if(have('minerai')<nm)return get('minerai',nm);if(have('charbon')<nc)return get('charbon',nc);
   return{ic:'four',t:'Remplis le four',d:on?'Touche la case du minerai.':'Touche le four.',at:on?null:c,g:'tap',tip:on?'[data-act=fill][data-k=i]':null};}
+/* Mettre du charbon dans la foreuse b : rien ne tourne sans. */
+function tFuel(b,n,t){if(have('charbon')<n)return tGather('charbon',n,'Rien ne tourne sans charbon.');const on=sel&&sel.k==='b'&&sel.id===b.id;
+  return{ic:'charbon',t,d:on?'Touche la case du charbon.':'Rien ne tourne sans charbon. Touche la foreuse.',at:on?null:mid(b),g:'tap',tip:on?'[data-act=fill][data-k=f]':null};}
+const lit=k=>{const b=drillOn(k);return!!b&&(b.fuel>0||(b.buf[k]||0)>=1);};
 /* Avoir l'objet r en poche : ramasser ce qui manque, puis le fabriquer. */
 function tMake(r,want){const R=HCRAFT[r],m=Math.max(1,Math.ceil(((want||1)-have(r)-S.cq.filter(q=>q.r===r&&!q.to).length*R.out[r])/R.out[r])),l=Object.entries(R.in).map(([k,n])=>[k,n*m]).find(([k,n])=>have(k)<n);
   if(S.cq.some(q=>q.r===r&&!q.to)&&have(r)+S.cq.filter(q=>q.r===r&&!q.to).length*R.out[r]>=(want||1))return{ic:r,t:'Fabrication : '+R.n.toLowerCase()+'…',d:'Ça arrive dans ta barre du bas.'};
-  if(l)return l[0]==='fer'?tIron(l[1]+(S.tu.i===7?6:0)):tGather(l[0],l[1],'Il en faut pour : '+R.n.toLowerCase()+'.');
+  if(l)return l[0]==='fer'?tIron(l[1]+(S.tu.i===8?6:0)):tGather(l[0],l[1],'Il en faut pour : '+R.n.toLowerCase()+'.');
   return{ic:r,t:'Fabrique : '+R.n.toLowerCase()+(want>1?' ('+have(r)+'/'+want+')':''),d:sheetK==='inv'?'Touche la case qui clignote.':'Ouvre ton sac, puis le marteau.',tip:sheetK!=='inv'?'#inv':invTab!=='craft'?'[data-act=tab][data-t=craft]':`[data-act=craft][data-r=${r}]`};}
 /* Le poser : toucher sa case en bas, puis la carte, puis valider. */
 function tPlace(r,o){if(have(r)<1&&!(placing&&placing.type===r))return tMake(r);const on=placing&&placing.type===r;
@@ -1514,17 +1519,21 @@ const TUT=[
   {ok:()=>hasB('four'),go:()=>tPlace('four',{t:'Pose le four près du minerai',d:'Touche la carte à l’endroit marqué.',at:tFourAt(),g:'tap'})},
   {ok:()=>have('fer')>=4,go:()=>tIron(4)},
   {ok:()=>!!drillOn('minerai'),go:()=>tPlace('foreuse',{t:'Pose la foreuse sur le minerai',d:'Elle creusera toute seule. Touche les cailloux rouille.',at:nearOre('minerai'),g:'tap'})},
-  {ok:()=>S.f.tas,go:()=>{const b=drillOn('minerai'),p=b&&PILEOF.get(b.id);return{ic:'minerai',t:'Ramasse ce que ta foreuse a sorti',d:'Elle attend qu’on le prenne pour en poser un autre.',at:p&&(b.buf.minerai||0)>=1?p:null,g:'tap'};}},
+  {ok:()=>S.f.tas||lit('minerai'),go:()=>{const b=drillOn('minerai');return b?tFuel(b,3,'Mets du charbon dans la foreuse'):TUT[5].go();}},
+  {ok:()=>S.f.tas,go:()=>{const b=drillOn('minerai');if(!lit('minerai'))return b?tFuel(b,3,'Mets du charbon dans la foreuse'):TUT[5].go();const p=b&&PILEOF.get(b.id);return{ic:'minerai',t:'Ramasse ce que ta foreuse a sorti',d:'Elle attend qu’on le prenne pour en poser un autre.',at:p&&(b.buf.minerai||0)>=1?p:null,g:'tap'};}},
   {ok:()=>!!drillOn('charbon'),go:()=>tPlace('foreuse',{t:'Une foreuse sur le charbon',d:'Touche les cailloux noirs.',at:nearOre('charbon'),g:'tap'})},
+  {ok:()=>lit('charbon'),go:()=>{const b=drillOn('charbon');return b?tFuel(b,1,'Allume-la avec un charbon'):TUT[8].go();}},
   ...[['minerai','Relie la foreuse au four','Pose une grue devant le four'],['charbon','Fais pareil avec le charbon','Une grue pour le charbon']].flatMap(([k,t1,t2])=>[
     {ok:()=>!!tGrueAt(k)||fedBy(k),go:()=>{const b=drillOn(k),f=fourB();if(!b)return tPlace('foreuse',{t:'Une foreuse sur '+(k==='charbon'?'le charbon':'le minerai'),at:nearOre(k),g:'tap'});if(!f)return tMake('four');return tLine(b,f,t1);}},
     {ok:()=>fedBy(k),go:()=>{const g=tGrueAt(k);if(!g&&!drillOn(k))return tPlace('foreuse',{t:'Une foreuse sur '+(k==='charbon'?'le charbon':'le minerai'),at:nearOre(k),g:'tap'});if(!fourB())return tMake('four');return g?tPlace('grue',{t:t2,d:'Elle prend sur la voie et remplit le four. Vise la case libre entre les deux.',at:g,g:'tap'}):tLine(drillOn(k),fourB(),t1);}}]),
+  /* la foreuse à minerai, elle, ne trouve pas son charbon toute seule */
+  {ok:()=>{const b=drillOn('minerai');return!b||b.fuel>=3;},go:()=>tFuel(drillOn('minerai'),4,'Recharge la foreuse à minerai')},
 ];
 let tutC=null,tutT=-1,tutOkT=-9;
 function tutObj(){if(tutC&&perfT-tutT<.12&&perfT>=tutT)return tutC;tutT=perfT;const i0=S.tu.i;
   while(S.tu.i<TUT.length&&TUT[S.tu.i].ok())S.tu.i++;
   if(S.tu.i!==i0){if(placing&&placing.type==='mine')stopPlace();tutOkT=perfT;snd('km');jlog('guide',S.tu.i);}
-  if(S.tu.i>=TUT.length){S.tu.done=1;S.tu.end=S.t;S.f.side=1;tutC=null;toast('Ta première usine tourne toute seule !','big');snd('win');return null;}
+  if(S.tu.i>=TUT.length){S.tu.done=1;S.tu.end=S.t;S.f.side=1;tutC=null;toast('Ta première usine tourne ! Pense à son charbon.','big');snd('win');return null;}
   let o=TUT[S.tu.i].go();if(placing&&!o.pl)o={ic:o.ic,t:'Touche ✓',d:'',tip:$('[data-act=pdone]')?'[data-act=pdone]':'#bannerX'};return tutC={...o,tu:1,n:S.tu.i+1,N:TUT.length,at:()=>o.at};}
 /* Le bouton à toucher clignote. */
 function drawTip(){const o=tutOn()?tutObj():null,q=o&&o.tip?$(o.tip):null;for(const e of document.querySelectorAll('.tip'))if(e!==q)e.classList.remove('tip');if(q&&!q.classList.contains('tip'))q.classList.add('tip');}
@@ -1616,13 +1625,13 @@ function updSelbar(){
     sk=`<div class="sbh"><div class="nm">${b.type==='depot'?'Dépôt':b.type==='camp'?'Chantier':BT[b.type].n}</div>${hd?'<button class="ib" data-act="oturn" data-lp="tip" aria-label="Tourner">'+UI.turn+'</button>':''}${BT[b.type]?'<button class="ib" data-act="demo" data-lp="tip" aria-label="Démonter">'+UI.trash+'</button>':''}</div>${sl0?slotsH(sl0):''}<div class="sbs" data-f="st"></div>${b.type!=='camp'&&!sl0?'<div class="slots bsl" data-f="bx"></div>':''}${extra}`;
     const R=RECIPES[b.rec];
     /* Débit réel, débit possible, et ce qui bloque. */
-    const rate=()=>{const m=bMax(b),v=bRate(b);if(!m)return'';const z=BT[b.type].zone,why=b.st2==='plein'?needGrue(b)?'plein : pose une grue à côté pour sortir ses produits':'sa sortie est pleine':b.st2==='bouché'?'sortie bouchée : tourne-la ou libère la place devant sa flèche':b.st2==='vide'?'plus rien à extraire':b.st2==='manque'&&R?'il manque '+Object.entries(R.in).filter(([i,n])=>(b.buf[i]||0)<n).map(([i])=>du(i)).join(' et '):'';return'<br>'+(z?'Extrait ':'Fabrique ')+(v==null?'(mesure en cours)':'<b>'+Math.round(v)+'/min</b>')+' sur '+Math.round(m)+' possibles'+(why?' · <span class="bad">'+why+'</span>':'')+'.';};
+    const rate=()=>{const m=bMax(b),v=bRate(b);if(!m)return'';const z=BT[b.type].zone,why=b.st2==='plein'?needGrue(b)?'plein : pose une grue à côté pour sortir ses produits':'sa sortie est pleine':b.st2==='bouché'?'sortie bouchée : tourne-la ou libère la place devant sa flèche':b.st2==='feu'?'plus de charbon':b.st2==='vide'?'plus rien à extraire':b.st2==='manque'&&R?'il manque '+Object.entries(R.in).filter(([i,n])=>(b.buf[i]||0)<n).map(([i])=>du(i)).join(' et '):'';return'<br>'+(z?'Extrait ':'Fabrique ')+(v==null?'(mesure en cours)':'<b>'+Math.round(v)+'/min</b>')+' sur '+Math.round(m)+' possibles'+(why?' · <span class="bad">'+why+'</span>':'')+'.';};
     /* Machines : juste le débit ; ce qui bloque se voit aux cases rouges et à la flèche. */
-    const rateS=()=>{const m=bMax(b),v=bRate(b);return m?(v==null?'':'<b>'+Math.round(v)+'</b> / '+Math.round(m)+' par min')+(b.st2==='plein'&&needGrue(b)?' <span class="bad">Plein : pose une grue.</span>':b.st2==='bouché'?' <span class="bad">Bouché : tourne sa flèche.</span>':b.st2==='vide'?' <span class="bad">Gisement vide.</span>':''):'';};
+    const rateS=()=>{const m=bMax(b),v=bRate(b);return m?(v==null?'':'<b>'+Math.round(v)+'</b> / '+Math.round(m)+' par min')+(b.st2==='plein'&&needGrue(b)?' <span class="bad">Plein : pose une grue.</span>':b.st2==='bouché'?' <span class="bad">Bouché : tourne sa flèche.</span>':b.st2==='feu'?' <span class="bad">Plus de charbon.</span>':b.st2==='vide'?' <span class="bad">Gisement vide.</span>':''):'';};
     /* Contenu en cases : toucher une case la ramasse ; inventaire ouvert, on peut y glisser un objet. */
     if(b.type!=='camp')boxT={k:'b',id:b.id};if(b.type!=='camp'&&!sl0){const sl=boxSlots();parts.bx=sl.length?sl.map((x,i)=>slotH(x,'bxs',i)).join(''):'';}
     parts.st=hd?(isMach(b)&&!R?'<span class="bad">Choisis ce qu’il fabrique :</span>':rateS()):b.type==='entrepot'?entTot(b)+'/'+ENTCAP:b.type==='depot'?'Stock : '+(ingH(Object.fromEntries(listH(S.stock)))||'vide')+'. Le train principal y décharge tout. « Ouvrir » pour prendre ou poser à la main.':b.type==='camp'?'Pose 1 km toutes les '+LAY+' s avec '+ingH(RPK)+'. Sur place : '+ingH({rails:Math.floor(b.buf.rails||0),traverse:Math.floor(b.buf.traverse||0)})+'.':
-      (isMach(b)?(R?(b.type==='four'||b.type==='four2'?'Fond : ':'Assemble : ')+recH(R)+' · '+String(R.t).replace('.',',')+' s. ':'<span class="bad">Choisis ce qu’il fabrique :</span> '):BT[b.type].zone?'Zone : '+(Object.keys(zoneOre(b)).map(i=>'<span class="ing" title="'+INAME[i]+'">'+(ICON[i]||INAME[i])+'</span>').join(' ')||'épuisée')+'. ':b.type==='quai'?quaiTot(b)+'/'+quaiCap():'')+(isFuelB(b)?'Foyer : '+Math.floor(b.fuel||0)+'/'+FUELCAP+' charbon'+(b.nf?' · <span class="bad">sans charbon : 30 %</span>':'')+'.':'')+(isMach(b)||BT[b.type].zone?rate():'');
+      (isMach(b)?(R?(b.type==='four'||b.type==='four2'?'Fond : ':'Assemble : ')+recH(R)+' · '+String(R.t).replace('.',',')+' s. ':'<span class="bad">Choisis ce qu’il fabrique :</span> '):BT[b.type].zone?'Zone : '+(Object.keys(zoneOre(b)).map(i=>'<span class="ing" title="'+INAME[i]+'">'+(ICON[i]||INAME[i])+'</span>').join(' ')||'épuisée')+'. ':b.type==='quai'?quaiTot(b)+'/'+quaiCap():'')+(isFuelB(b)?'Foyer : '+Math.floor(b.fuel||0)+'/'+FUELCAP+' charbon'+(b.st2==='feu'?' · <span class="bad">plus de charbon : arrêt</span>':'')+'.':'')+(isMach(b)||BT[b.type].zone?rate():'');
   }else if(S&&!sheetK&&!S.done){
     const dm=S.b.length>4||Object.keys(S.mk).length||Object.keys(S.tk).length;key='tq'+S.trains.map(T=>T.id).join()+!!dm;sk=`<div class="tq">${S.trains.map(T=>`<button class="tchip${T.kind==='main'?' m':''}" data-act="see" data-id="${T.id}" aria-label="${tName(T,1)}"><i data-f="d${T.id}"></i>${ICON.ptrain}${T.kind==='main'?'':T.n}</button>`).join('')}${dm?'<button class="tchip dmb" data-act="demoM" data-lp="tip" aria-label="Gomme">'+UI.eraser+'</button>':''}</div>`;for(const T of S.trains)parts['d'+T.id]=`<u class="${T.st==='move'?'go':T.st==='wait'?'wt':''}"></u>`;
   }
@@ -1665,7 +1674,7 @@ function showTip(el){hideRec();const d=document.createElement('div');d.id='rcard
 function hideRec(){const e=$('#rcard');if(e)e.remove();}
 /* Artisanat rangé par familles ; ce qui attend une recherche est regroupé à la fin. */
 const CFAM=[['TRANSPORT',['mine','mine2','tunnel','repart','grue','grue2','entrepot','quai']],['TRAINS',['rails','ptrain','wagon']],['MACHINES',['foreuse','foreuse2','scierie','pompe','four','four2','fab','fab2','bureau']],['PIÈCES',['traverse','engrenage','plan_r']]];
-const TUTR=[['four',3],['foreuse',5],['mine',8],['grue',9]];
+const TUTR=[['four',3],['foreuse',5],['mine',10],['grue',11]];
 function craftFam(){if(tutOn()){const L=TUTR.filter(q=>S.tu.i>=q[1]).map(q=>q[0]);return[[L.length?'POUR COMMENCER':'RIEN À FABRIQUER POUR L’INSTANT : SUIS LE GUIDE',L]];}const lk=r=>HCRAFT[r].need&&!rsLv(HCRAFT[r].need),o=CFAM.map(([n,L])=>[n,L.filter(r=>!lk(r))]),z=CFAM.flatMap(q=>q[1]).filter(lk);if(z.length)o.push(['À DÉBLOQUER (RECHERCHE)',z]);return o;}
 function openSheet(k){if(placing)stopPlace();if(routing)stopRoute();const keepB=k==='inv'&&sel&&sel.k==='b'&&BYID.get(sel.id)&&BYID.get(sel.id).type!=='camp'?sel:null;sel=keepB;sheetK=k;jlog('menu',k);const b=$('#sheetBody');
   if(k==='inv'){
@@ -1716,6 +1725,8 @@ function sortInv(){const O=ITEMS.concat(Object.keys(HCRAFT)),m={};for(let i=6;i<
 function fillB(b,dry){let n=0;const R=isMach(b)&&RECIPES[b.rec];let c=have('charbon');
   if(isFuelB(b)){const k=Math.min(c,Math.max(0,3-Math.floor(b.fuel||0)));if(k>0){n+=k;c-=k;if(!dry){invTake('charbon',k);b.fuel=(b.fuel||0)+k;}}}
   if(R)for(const it in R.in){const k=Math.min(it==='charbon'?c:have(it),Math.max(0,10-Math.floor(b.buf[it]||0)));if(k>0){n+=k;if(!dry){invTake(it,k);b.buf[it]=(b.buf[it]||0)+k;}}}
+  /* puis le foyer à fond, avec ce qui reste */
+  if(isFuelB(b)){const k=Math.min(dry?c-(R&&R.in.charbon?Math.min(c,Math.max(0,10-Math.floor(b.buf.charbon||0))):0):have('charbon'),Math.max(0,FUELCAP-(dry?Math.max(3,Math.ceil(b.fuel||0)):Math.ceil(b.fuel||0))));if(k>0){n+=k;if(!dry){invTake('charbon',k);b.fuel=(b.fuel||0)+k;}}}
   if(n&&!dry)jlog('remplir',n);return n;}
 const placeable=it=>(BITEMS.includes(it))||it==='rails'||it==='mine'||it==='mine2'||it==='tunnel'||it==='repart';
 function placeFrom(i){const s=S.inv[i];if(!s)return false;
