@@ -334,8 +334,8 @@ const BT={
   scierie:{cat:'Extraction',n:'Scierie',w:1,h:1,cost:{bois:6},zone:1,ore:['bois'],rate:.5,d:'coupe les arbres sous sa zone'},
   four2:{cat:'Fabrication',n:'Four 2',cost:{},recs:['fer','acier','cuivre'],tier:2,spd:1.5,d:'fond le fer plus vite, et l’acier'},
   four:{cat:'Fabrication',n:'Four',w:1,h:1,cost:{bois:8},recs:['fer','cuivre'],d:'fond le minerai avec du charbon'},
-  fab:{cat:'Fabrication',n:'Fabricateur',cost:{bois:10,fer:6},recs:['traverse','rails','engrenage','plan_r','plan_v','poutre','cable'],d:'assemble : tu choisis ce qu’il fabrique'},
-  fab2:{cat:'Fabrication',n:'Fabricateur 2',cost:{},recs:['traverse','rails','engrenage','plan_r','plan_v','poutre','cable'],spd:1.6,tier:2,d:'assemble 1,6 fois plus vite'},
+  fab:{cat:'Fabrication',n:'Fabricateur',w:1.5,h:1.5,cost:{bois:10,fer:6},recs:['traverse','rails','engrenage','plan_r','plan_v','poutre','cable'],d:'assemble : tu choisis ce qu’il fabrique'},
+  fab2:{cat:'Fabrication',n:'Fabricateur 2',w:1.5,h:1.5,cost:{},recs:['traverse','rails','engrenage','plan_r','plan_v','poutre','cable'],spd:1.6,tier:2,d:'assemble 1,6 fois plus vite'},
   bureau:{cat:'Recherche',n:'Bureau d’études',cost:{},d:'consomme les plans pour faire avancer la recherche'},
   grue:{cat:'Logistique',n:'Grue',w:.5,h:.5,cost:{},d:'prend d’un côté, dépose de l’autre'},
   grue2:{cat:'Logistique',n:'Grue jaune',w:.5,h:.5,cost:{},tier:2,d:'deux fois plus rapide'},
@@ -841,15 +841,17 @@ function tickMine(dt){
   for(const b of S.b)if(b.type==='grue')tickGrue(b,dt);
 }
 /* ---------- sens de sortie et dépôt par terre ----------
-   Règle de Mehmet : SEULES les machines qui extraient (foreuse, scierie, pompe) sortent leur produit devant elles.
-   Four, fabricateur… gardent le leur dedans : une grue (ou un train, ou le doigt) le sort.
-   Celles qui extraient ont un sens : b.dir (0 haut, 1 droite, 2 bas, 3 gauche), montré par une flèche.
+   Règle de Mehmet : SEULE la foreuse sort son produit devant elle.
+   Scierie, pompe, four, fabricateur… gardent le leur dedans : une grue (ou un train, ou le doigt) le sort.
+   La foreuse a un sens : b.dir (0 haut, 1 droite, 2 bas, 3 gauche), montré par une flèche.
    Devant, b.os dit ce qu'il y a : 'mine' (voie), 'libre' (tas par terre), 'bat' (bâtiment qui en veut), 'grue', 'rail', ou 'bouché' : elle s'arrête.
    Tant que le joueur ne l'a pas tournée (b.da), elle se tourne seule vers la voie qu'on lui colle, ou vers une place libre.
    Le tas (2×2 cases fines) EST son contenu (b.buf) : grues, trains et doigt y prennent la même chose.
    PILE : case fine → bâtiment ; PILEOF : bâtiment → coin du tas. */
 let PILE=new Map(),PILEOF=new Map(),pTick=0,lastDir=null;
-const hasDir=b=>!!(BT[b.type]&&BT[b.type].zone);
+const hasDir=b=>/^foreuse/.test(b.type);
+/* Toutes les autres machines qui produisent : le produit reste dedans, une grue le sort. */
+const needGrue=b=>!hasDir(b)&&!!(BT[b.type]&&(BT[b.type].zone||BT[b.type].recs));
 const pile4=(x,y)=>[key(x,y),key(x+1,y),key(x,y+1),key(x+1,y+1)];
 function pileFree(k){const x=colOf(k)>>1,y=rowOf(k)>>1;return x>=XMIN&&x<COLS&&x!==MC&&y>=3&&!isRiver(y)&&!BLD.has(k)&&!tkAt(k)&&!S.mk[k]&&!PILE.has(k);}
 /* Cases collées à la machine du côté d ; place du tas de ce côté (au milieu). */
@@ -1118,10 +1120,10 @@ function drawBuilding(b){const sm=(b.w||2)===1&&(b.h||2)===1;
   /* Choisi : tout son contenu. Sinon, juste le nombre de produits prêts, au coin (comme les tas et les quais). */
   const isel=sel&&sel.k==='b'&&sel.id===b.id,rx=X(b.x+(b.w||2)),by=Y(b.y+(b.h||2));
   if(OPT.stock&&!PILEOF.has(b.id)){
-    if(isel&&!hasDir(b)&&!isMach(b)){const L=ITEMS.filter(i=>(b.buf[i]||0)>=1);if(L.length)stockPill(X(b.x+(b.w||2)/2),by+ts*.18,L.slice(0,3).map(it=>[it,Math.floor(b.buf[it])]),1);}
+    if(isel&&!hasDir(b)&&!needGrue(b)){const L=ITEMS.filter(i=>(b.buf[i]||0)>=1);if(L.length)stockPill(X(b.x+(b.w||2)/2),by+ts*.18,L.slice(0,3).map(it=>[it,Math.floor(b.buf[it])]),1);}
     else{const n=b.type==='entrepot'?entTot(b):outsOf(b).reduce((a,i)=>a+Math.floor(b.buf[i]),0);if(n>=1)cornerN(n,rx-ts*.04,by-ts*(sm?.02:.16),b.st2==='plein');}}
   /* Bloquée : une bulle montre ce qui manque ; « ? » = à régler, « ! » = gisement vide. */
-  if(b.st2==='vide'||b.st2==='manque'||b.st2==='à régler'||b.st2==='bouché'||b.st2==='plein'&&isMach(b)){
+  if(b.st2==='vide'||b.st2==='manque'||b.st2==='à régler'||b.st2==='bouché'||b.st2==='plein'&&needGrue(b)){
     const R=RECIPES[b.rec],mi=b.st2==='manque'?R?Object.keys(R.in).find(i=>(b.buf[i]||0)<R.in[i]):b.type==='bureau'?'plan_r':null:null,q=clamp(ts*.27,6.5,13),ex=X(b.x)+q*.55,ey=Y(b.y)+q*.45;
     ctx.fillStyle='#FBF3E0';ctx.strokeStyle='#B5532A';ctx.lineWidth=Math.max(1.5,q*.2);ctx.beginPath();ctx.arc(ex,ey,q,0,7);ctx.fill();ctx.stroke();
     if(mi)itemIcon(mi,ex,ey,q*1.25);else{ctx.fillStyle='#B5532A';ctx.font=`800 ${Math.round(q*1.5)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(b.st2==='à régler'?'?':'!',ex,ey+1);}}
@@ -1424,7 +1426,7 @@ const OBJ=[
   {ic:'fab',t:'Pose un fabricateur sur « Rails »',d:'Artisanat → Fabricateur. Pose-le, touche-le, choisis la recette des rails. Une grue sort le fer du four, une autre remplit le fabricateur.',ok:()=>S.b.some(b=>/^fab/.test(b.type)&&b.rec),at:()=>{const b=S.b.find(b=>/^fab/.test(b.type)&&!b.rec);return b?[b.x+1,b.y+1]:null;}},
   {ic:'quai',t:'Pose un quai le long de la ligne',d:'Artisanat → Quai. Une grue ou un petit train y dépose, le train principal y charge.',ok:()=>hasB('quai'),at:()=>[MC-.5,6.5]},
   {ic:'rails',t:'Envoie le train principal en tournée',d:'Touche le train principal, « Tracer », puis le quai et le chantier, puis ✓. Il livrera rails et traverses tout seul.',ok:()=>mainT().mode==='auto'},
-  {ic:'traverse',t:'Fabrique des traverses',d:'Une scierie sur une forêt et un fabricateur réglé sur « Traverses » : le chantier en demande autant que de rails.',ok:()=>S.b.some(b=>/^fab/.test(b.type)&&b.rec==='traverse')},
+  {ic:'traverse',t:'Fabrique des traverses',d:'Une scierie sur une forêt, une grue pour en sortir le bois, et un fabricateur réglé sur « Traverses » : le chantier en demande autant que de rails.',ok:()=>S.b.some(b=>/^fab/.test(b.type)&&b.rec==='traverse')},
   {ic:'bois',t:'Remplis un contrat de Fort Clark',d:'Touche la ville pour voir ce qu’elle veut. Tes trains y livrent tout seuls. Tu gagnes des dollars pour la recherche.',ok:()=>(S.money||0)>0||S.ct.lvl>0,at:()=>{const v=bOf('ville');return v?[v.x+1,v.y+1.5]:null;}},
   {ic:'rails',t:'Trace une voie ferrée vers plus loin',d:'Pour les gisements éloignés, les voies de mine sont trop longues : les petits trains prennent le relais. Dans l’inventaire, touche les rails → « Placer », puis trace au doigt une voie qui longe tes bâtiments et le quai.',ok:()=>Object.keys(S.tk).length>=4},
   {ic:'ptrain',t:'Pose une motrice sur ta voie',d:'Artisanat → Motrice. Touche-la dans ta barre du bas, puis une case de ta voie.',ok:()=>S.trains.some(T=>T.kind!=='main')},
@@ -1593,9 +1595,9 @@ function updSelbar(){
     sk=`<div class="sbh"><div class="nm">${b.type==='depot'?'Dépôt':b.type==='camp'?'Chantier':BT[b.type].n}</div>${hd?'<button class="ib" data-act="oturn" data-lp="tip" aria-label="Tourner">'+UI.turn+'</button>':''}${BT[b.type]?'<button class="ib" data-act="demo" data-lp="tip" aria-label="Démonter">'+UI.trash+'</button>':''}</div>${sl0?slotsH(sl0):''}<div class="sbs" data-f="st"></div>${b.type!=='camp'&&!sl0?'<div class="slots bsl" data-f="bx"></div>':''}${extra}`;
     const R=RECIPES[b.rec];
     /* Débit réel, débit possible, et ce qui bloque. */
-    const rate=()=>{const m=bMax(b),v=bRate(b);if(!m)return'';const z=BT[b.type].zone,why=b.st2==='plein'?isMach(b)?'il est plein : pose une grue contre lui pour sortir ses produits':'sa sortie est pleine':b.st2==='bouché'?'sortie bouchée : tourne-la ou libère la place devant sa flèche':b.st2==='vide'?'plus rien à extraire':b.st2==='manque'&&R?'il manque '+Object.entries(R.in).filter(([i,n])=>(b.buf[i]||0)<n).map(([i])=>du(i)).join(' et '):'';return'<br>'+(z?'Extrait ':'Fabrique ')+(v==null?'(mesure en cours)':'<b>'+Math.round(v)+'/min</b>')+' sur '+Math.round(m)+' possibles'+(why?' · <span class="bad">'+why+'</span>':'')+'.';};
+    const rate=()=>{const m=bMax(b),v=bRate(b);if(!m)return'';const z=BT[b.type].zone,why=b.st2==='plein'?needGrue(b)?'plein : pose une grue à côté pour sortir ses produits':'sa sortie est pleine':b.st2==='bouché'?'sortie bouchée : tourne-la ou libère la place devant sa flèche':b.st2==='vide'?'plus rien à extraire':b.st2==='manque'&&R?'il manque '+Object.entries(R.in).filter(([i,n])=>(b.buf[i]||0)<n).map(([i])=>du(i)).join(' et '):'';return'<br>'+(z?'Extrait ':'Fabrique ')+(v==null?'(mesure en cours)':'<b>'+Math.round(v)+'/min</b>')+' sur '+Math.round(m)+' possibles'+(why?' · <span class="bad">'+why+'</span>':'')+'.';};
     /* Machines : juste le débit ; ce qui bloque se voit aux cases rouges et à la flèche. */
-    const rateS=()=>{const m=bMax(b),v=bRate(b);return m?(v==null?'':'<b>'+Math.round(v)+'</b> / '+Math.round(m)+' par min')+(b.st2==='plein'&&isMach(b)?' <span class="bad">Plein : une grue le vide.</span>':b.st2==='bouché'?' <span class="bad">Bouché : tourne sa flèche.</span>':b.st2==='vide'?' <span class="bad">Gisement vide.</span>':''):'';};
+    const rateS=()=>{const m=bMax(b),v=bRate(b);return m?(v==null?'':'<b>'+Math.round(v)+'</b> / '+Math.round(m)+' par min')+(b.st2==='plein'&&needGrue(b)?' <span class="bad">Plein : pose une grue.</span>':b.st2==='bouché'?' <span class="bad">Bouché : tourne sa flèche.</span>':b.st2==='vide'?' <span class="bad">Gisement vide.</span>':''):'';};
     /* Contenu en cases : toucher une case la ramasse ; inventaire ouvert, on peut y glisser un objet. */
     if(b.type!=='camp')boxT={k:'b',id:b.id};if(b.type!=='camp'&&!sl0){const sl=boxSlots();parts.bx=sl.length?sl.map((x,i)=>slotH(x,'bxs',i)).join(''):'';}
     parts.st=hd?(isMach(b)&&!R?'<span class="bad">Choisis ce qu’il fabrique :</span>':rateS()):b.type==='entrepot'?entTot(b)+'/'+ENTCAP:b.type==='depot'?'Stock : '+(ingH(Object.fromEntries(listH(S.stock)))||'vide')+'. Le train principal y décharge tout. « Ouvrir » pour prendre ou poser à la main.':b.type==='camp'?'Pose 1 km toutes les '+LAY+' s avec '+ingH(RPK)+'. Sur place : '+ingH({rails:Math.floor(b.buf.rails||0),traverse:Math.floor(b.buf.traverse||0)})+'.':
@@ -1613,7 +1615,7 @@ function updSelbar(){
 /* Les cases d'une machine : feu, entrées, sortie. Toujours visibles, même vides.
    Toucher feu ou entrée = remplir depuis le sac ; toucher la sortie = prendre ; appui long = reprendre. */
 const FLAME='<svg viewBox="0 0 24 24"><path d="M12 2q6 6 6 12a6 6 0 0 1-12 0q0-3 2-5 1 2 2 2 1-5 2-9z" fill="#E0662A"/><path d="M12 11q3 3 3 6a3 3 0 0 1-6 0q0-3 3-6z" fill="#FFC93C"/></svg>';
-function bSlots(b){const t=BT[b.type];if(!t||!(hasDir(b)||isMach(b)||b.type==='bureau'))return null;const R=RECIPES[b.rec],o=[];
+function bSlots(b){const t=BT[b.type];if(!t||!(hasDir(b)||needGrue(b)||b.type==='bureau'))return null;const R=RECIPES[b.rec],o=[];
   if(isFuelB(b))o.push({k:'f',it:'charbon'});
   if(R)for(const it in R.in)if(it!=='charbon')o.push({k:'i',it});
   if(b.type==='bureau')for(const it of['plan_r'].concat(rsLv('mecanique')||(b.buf.plan_v||0)>=1?['plan_v']:[]))o.push({k:'i',it});
@@ -1776,7 +1778,7 @@ const MAGN=[];for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)if(a||b)MAGN.push([a/2
 /* Un toucher suffit : si la place est bonne, c'est posé. Sinon le bâtiment reste en rouge et on peut le glisser. */
 function placeB(o){if(!o.ok){placing.o=o;snd('no');updSelbar();return;}const b=build(o);stopPlace();sel={k:'b',id:b.id};updSelbar();reveal(b);}
 /* Le panneau ne cache pas la machine choisie : la carte glisse juste ce qu'il faut. */
-function reveal(b){const e=$('#selbar');if(!(hasDir(b)||isMach(b))||e.hidden)return;const lim=e.getBoundingClientRect().top-cvs.getBoundingClientRect().top-14,y=Y(b.y+(b.h||2)+1);if(y>lim)yAnim={from:camY,to:Math.min(maxCam(),camY+(y-lim)/th),t:0};}
+function reveal(b){const e=$('#selbar');if(!(hasDir(b)||needGrue(b))||e.hidden)return;const lim=e.getBoundingClientRect().top-cvs.getBoundingClientRect().top-14,y=Y(b.y+(b.h||2)+1);if(y>lim)yAnim={from:camY,to:Math.min(maxCam(),camY+(y-lim)/th),t:0};}
 /* Loupe : la zone sous le doigt, agrandie, au-dessus de lui. */
 function drawLoupe(){if(!ptr||!ptr.tr&&!ptr.gh&&!ptr.lay||!placing||placing.type==='voie')return;const r=cvs.getBoundingClientRect(),px=ptr.x-r.left,py=ptr.y-r.top,R=52,Z=2.2,x=clamp(px,R+6,W-R-6),y=py-R-46<R*.4?py+R+60:py-R-46;
   ctx.save();ctx.beginPath();ctx.arc(x,y,R,0,TAU);ctx.fillStyle='#d8bf89';ctx.fill();ctx.clip();const a=R/Z;ctx.drawImage(cvs,(px-a)*DPR,(py-a)*DPR,a*2*DPR,a*2*DPR,x-R,y-R,R*2,R*2);ctx.restore();
@@ -2015,15 +2017,16 @@ function newGame(seed,tuto){begin(fresh(seed,tuto));if(tuto){sel=null;updSelbar(
 function askNew(tuto){const sv=load();if(sv&&!sv.done&&sv.t>120){modal(`<div class="over">ATTENTION</div><h1 style="font-size:26px">Effacer ta partie ?</h1><p>Ta partie du km ${sv.R-ROW0} sera perdue.</p><div class="acts"><button class="btn" data-act="cont">Garder ma partie</button><button class="btn ghost" data-act="newy" data-v="${tuto?1:0}">Effacer et recommencer</button></div>`);return;}newGame(1+Math.floor(Math.random()*99999),tuto);}
 /* =================== clics =================== */
 /* Appui long sur une case d'interface (data-lp). */
-let lpT=-9999;{let q=null;const end=()=>{if(q){clearTimeout(q.tm);q=null;}};
- document.addEventListener('pointerdown',e=>{hideRec();end();const t=e.target.closest&&e.target.closest('[data-lp]');if(!t)return;q={x:e.clientX,y:e.clientY,tm:setTimeout(()=>{q=null;lpT=performance.now();buzz(15);
-   if(t.dataset.lp==='rec'||t.dataset.lp==='rrec'){snd('click');showRec(t.dataset.r,t,t.dataset.lp==='rrec'?RECIPES[t.dataset.r]:HCRAFT[t.dataset.r]);}else if(t.dataset.lp==='tip')showTip(t);else{const b=sel&&sel.k==='b'&&BYID.get(sel.id);if(b&&t.dataset.k!=='o')slotBack(b,t.dataset.k,t.dataset.it);}},380)};},true);
+/* lpOn : cet appui-ci a été long, le clic qui le suit ne compte pas. Un nouveau toucher repart toujours de zéro. */
+let lpOn=false;{let q=null;const end=()=>{if(q){clearTimeout(q.tm);q=null;}};
+ document.addEventListener('pointerdown',e=>{hideRec();end();lpOn=false;const t=e.target.closest&&e.target.closest('[data-lp]');if(!t)return;q={x:e.clientX,y:e.clientY,tm:setTimeout(()=>{q=null;lpOn=true;buzz(15);
+   if(t.dataset.lp==='rec'||t.dataset.lp==='rrec'){snd('click');showRec(t.dataset.r,t,t.dataset.lp==='rrec'?RECIPES[t.dataset.r]:HCRAFT[t.dataset.r]);}else if(t.dataset.lp==='tip')showTip(t);else{const b=sel&&sel.k==='b'&&BYID.get(sel.id);if(b&&t.dataset.k!=='o')slotBack(b,t.dataset.k,t.dataset.it);}},520)};},true);
  document.addEventListener('pointermove',e=>{if(q&&Math.hypot(e.clientX-q.x,e.clientY-q.y)>10)end();},true);
- document.addEventListener('pointerup',()=>{if(performance.now()-lpT<3000)lpT=performance.now();end();},true);document.addEventListener('pointercancel',end,true);document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('[data-lp]'))e.preventDefault();});}
+ document.addEventListener('pointerup',end,true);document.addEventListener('pointercancel',end,true);document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('[data-lp]'))e.preventDefault();});}
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');if(!t)return;ensureAudio();
   const a=t.dataset.act,T=t.dataset.id?tById(+t.dataset.id):null;
-  if(performance.now()-lpT<450&&t.dataset.lp)return; /* c'était un appui long */
+  if(lpOn){lpOn=false;if(t.dataset.lp)return;} /* c'était un appui long */
   if(a==='pdone')stopPlace();
   else if(a==='demoM'){startPlace('demo');snd('click');}
   else if(a==='undo')undo();
