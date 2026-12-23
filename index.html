@@ -1406,10 +1406,12 @@ function tName(T,cap){const s=T.kind==='main'?'le train principal':'le petit tra
 function bName(b,cap){const s=b.type==='depot'?'le dépôt':b.type==='camp'?'le chantier':({foreuse:'la foreuse',scierie:'la scierie',four:'le four',four2:'le four 2',foreuse2:'la foreuse 2',fab2:'le fabricateur 2',bureau:'le bureau d’études',fab:'le fabricateur',quai:'le quai',pompe:'la pompe à vent',entrepot:'l’entrepôt'})[b.type]||b.name;return cap?s.charAt(0).toUpperCase()+s.slice(1):s;}
 function toast(msg,cls){jlog('msg',msg);const box=$('#toasts'),d=document.createElement('div');d.className='toast'+(cls?' '+cls:'');d.textContent=msg;box.appendChild(d);while(box.children.length>1)box.removeChild(box.firstChild);setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),360);},cls==='big'?3600:2600);}
 /* Objectifs de début de partie : une carte courte (icône + phrase), le détail au toucher, et un repère sur la carte. */
+/* A-t-on regardé sur les côtés ? Vrai dans toutes les caméras : la carte a bougé, ou on a assez dézoomé pour tout voir. */
+const sideSeen=()=>(Math.abs(camX-VIEWS[1])>1.5||W/2/ts>10)&&!!(S.f.side=1);
 const nearOre=k=>{const C=camp();let best=null,bd=1e9;for(const key0 in S.ore){const o=S.ore[key0];if(o.k!==k)continue;const x=colOf(key0)/2,y=rowOf(key0)/2;if(y<3||y>=C.y-1||BLD.has(key0))continue;const d=Math.abs(y-camY)+Math.abs(x+.25-camX)*.5;if(d<bd){bd=d;best=[x+.25,y+.25];}}return best;};
 const hasB=t=>S.b.some(b=>b.type===t||b.type===t+'2'),bOf=t=>S.b.find(b=>b.type===t);
 const OBJ=[
-  {ic:'km',t:'Glisse l’écran vers un côté',d:'Tes usines se construisent à gauche et à droite de la grande ligne. Glisse le doigt, ou touche les onglets ‹ ›.',ok:()=>S.f.side},
+  {ic:'km',t:'Glisse l’écran vers un côté',d:'Tes usines se construisent à gauche et à droite de la grande ligne. Glisse le doigt vers la gauche ou la droite.',ok:()=>S.f.side||sideSeen()},
   {ic:'foreuse',t:'Pose une foreuse sur le minerai',d:'Touche la foreuse dans ta barre du bas, puis les cailloux rouille. Elle dépose en tas par terre, à côté d’elle : touche le tas pour en ramasser.',ok:()=>S.b.some(b=>/^foreuse/.test(b.type)&&zoneOre(b).minerai),at:()=>nearOre('minerai')},
   {ic:'charbon',t:'Pose une foreuse sur le charbon',d:'Le charbon sert à fondre le fer et à alimenter les machines.',ok:()=>S.b.some(b=>/^foreuse/.test(b.type)&&zoneOre(b).charbon),at:()=>nearOre('charbon')},
   {ic:'four',t:'Pose le four près des foreuses',d:'Il fond minerai + charbon en fer.',ok:()=>hasB('four')},
