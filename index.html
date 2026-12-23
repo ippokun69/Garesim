@@ -154,6 +154,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .fly{position:fixed;left:0;top:0;width:26px;height:26px;z-index:55;pointer-events:none}.fly svg{width:26px;height:26px;display:block}
 .slot,.crow,.hslot,.ib,.tb,.qfb{transition:transform .09s}.slot:active,.crow:active,.hslot:active,.ib:active,.qfb:active{transform:scale(.9)}[data-lp]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 /* Toujours là, même vide : lancer une fabrication ne décale rien. */
+.cq span u{position:absolute;right:1px;top:-1px;z-index:1;font-size:11px;font-weight:700;text-decoration:none;color:var(--ink);text-shadow:0 0 3px #fff,0 0 3px #fff}.cq span.sub{flex-basis:30px;height:30px;opacity:.9}#rcard .ri span.mk i{color:#ffd36b}#rcard .ri.ms{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.16)}#rcard .ri.ms b{font-size:12px;opacity:.8;margin-right:2px}
 #cqg{position:sticky;bottom:-16px;margin:8px -14px -16px;padding:7px 14px;height:56px;background:#D3B981;border-top:2px solid rgba(42,29,20,.18);z-index:2}.cq{display:flex;gap:4px;height:100%;align-items:center}.cq.g{color:#6d5438;font-size:13px}.cqx{width:38px;height:38px;border-radius:50%;border:0;background:var(--rust);color:var(--cream);font-size:16px;font-weight:700;margin-left:auto;padding:0}.cq span{position:relative;flex:0 1 38px;min-width:0;height:38px;background:var(--paper);border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}.cq svg{width:26px;height:26px}.cq i{position:absolute;left:0;bottom:0;height:4px;background:var(--rust)}
 </style>
 </head>
@@ -473,7 +474,7 @@ function spot(type,bx,by){
   if(tiles.some(k=>tkAt(k)||S.mk[k]))return bad('Une voie passe ici.');
   if(type==='quai'&&!(bx===MC-1||bx===MC+1))return bad('Un quai se pose le long de la grande ligne.');
   if(BT[type].zone){const z=zoneOre(b);if(!Object.keys(z).length)return bad(type==='pompe'?'Pose-la tout au bord de la rivière.':type==='scierie'?'Pose-la sur une forêt.':'Pose-la sur du minerai (fer, charbon ou cuivre).');o.zone=z;}
-  o.geo=true;if(invCount(type)<1)return bad(S.cq.some(q=>q.r===type)?'En fabrication… pose-le quand il est prêt.':canPay(HCRAFT[type].in)?'Pas de '+INAME[type]+' dans ton inventaire : fabrique-le.':missTxt(HCRAFT[type].in)+'.');
+  o.geo=true;if(invCount(type)<1)return bad(S.cq.some(q=>q.r===type)?'En fabrication… pose-le quand il est prêt.':canMake(type)?'Pas de '+INAME[type]+' dans ton inventaire : fabrique-le.':(canHand(type)?missTxt(planCraft(type).miss,1):missTxt(HCRAFT[type].in))+'.');
   o.ok=true;return o;
 }
 function build(o){
@@ -580,13 +581,32 @@ const have=k=>invCount(k);
 const canPay=c=>Object.entries(c).every(([k,v])=>have(k)>=v);
 function pay(c){for(const[k,v]of Object.entries(c))invTake(k,v);}
 function refund(c,f){for(const[k,v]of Object.entries(c))invGive(k,Math.floor(v*f));}
-/* Artisanat : une file, une fabrication à la fois. Les ingrédients sont pris au départ. */
-function queueCraft(r){const R=HCRAFT[r];if(!R)return false;if(R.need&&!rsLv(R.need)){toast('Recherche « '+RS[R.need].n+' » nécessaire.');snd('no');return false;}if(!canPay(R.in)){toast(missTxt(R.in)+'.');snd('no');return false;}if(S.cq.length>=10){toast('10 fabrications en attente au plus.');snd('no');return false;}pay(R.in);S.cq.push({r,p:0});snd('click');jlog('craft',r);return true;}
-/* Annuler la file d'artisanat : seulement ce qui n'a pas commencé ; les ingrédients reviennent (le surplus va au dépôt). */
-function cancelCraft(){const L=S.cq.splice(1);for(const q of L)refund(HCRAFT[q.r].in,1);if(L.length){snd('drop');jlog('craft','annule',L.length);toast(L.length+' fabrication'+(L.length>1?'s annulées':' annulée')+' : ingrédients rendus.');}return L.length;}
-function tickCraft(dt){const q=S.cq[0];if(!q)return;q.p+=dt/HCRAFT[q.r].t;if(q.p>=1){S.cq.shift();for(const[i,n]of Object.entries(HCRAFT[q.r].out))invGive(i,n);snd('craft');}}
+/* Artisanat : une file, une fabrication à la fois. Les ingrédients sont pris au départ.
+   Fabrication en chaîne (demande de Mehmet, comme Factorio) : s'il manque un ingrédient qui se fabrique à la main, on le fabrique d'abord.
+   planCraft calcule tout sans rien toucher : L = les étapes dans l'ordre, miss = ce qui manque vraiment, en matières de base.
+   Une étape : {r, n fois, pd : déjà payé, id, to : l'étape qui attend son produit}. Le surplus va dans le sac. */
+const canHand=r=>!!HCRAFT[r]&&!(HCRAFT[r].need&&!rsLv(HCRAFT[r].need));
+function planCraft(r,times){const V={},L=[],miss={},v=k=>V[k]==null?(V[k]=have(k)):V[k];
+  const go=(r,n,to)=>{const R=HCRAFT[r],q={r,n,pd:{},to};
+    for(const k in R.in){const need=R.in[k]*n,t=Math.min(need,v(k));if(t){V[k]-=t;q.pd[k]=t;}
+      if(t<need){if(canHand(k))go(k,Math.ceil((need-t)/HCRAFT[k].out[k]),q);else miss[k]=(miss[k]||0)+need-t;}}
+    L.push(q);};
+  go(r,times||1,null);return{L,miss,ok:!Object.keys(miss).length};}
+const canMake=r=>canHand(r)&&planCraft(r).ok;
+/* Combien de fois peut-on le fabriquer, étapes comprises ? */
+function maxCraft(r){if(!canHand(r)||!planCraft(r).ok)return 0;let a=1,b=2;while(b<999&&planCraft(r,b).ok){a=b;b*=2;}while(b-a>1){const m=(a+b)>>1;if(planCraft(r,m).ok)a=m;else b=m;}return a;}
+function queueCraft(r){const R=HCRAFT[r];if(!R)return false;if(!canHand(r)){toast('Recherche « '+RS[R.need].n+' » nécessaire.');snd('no');return false;}
+  const P=planCraft(r);if(!P.ok){toast(missTxt(P.miss,1)+'.');snd('no');return false;}
+  if(S.cq.filter(q=>!q.to).length>=10){toast('10 fabrications en attente au plus.');snd('no');return false;}
+  for(const q of P.L)q.id=S.nextId++;for(const q of P.L){pay(q.pd);S.cq.push({r:q.r,n:q.n,p:0,pd:q.pd,id:q.id,to:q.to?q.to.id:0});}
+  snd('click');jlog('craft',r,P.L.length);return true;}
+/* Annuler la file d'artisanat : seulement ce qui n'a pas commencé ; tout ce qui était payé ou déjà fabriqué pour la suite revient (le surplus va au dépôt). */
+function cancelCraft(){const L=S.cq.splice(1),n=L.filter(q=>!q.to).length;for(const q of L)refund(q.pd||HCRAFT[q.r].in,1);if(L.length){snd('drop');jlog('craft','annule',n);toast(n+' fabrication'+(n>1?'s annulées':' annulée')+' : ingrédients rendus.');}return L.length;}
+function tickCraft(dt){const q=S.cq[0];if(!q)return;const R=HCRAFT[q.r],m=q.n||1;q.p+=dt/(R.t*m);if(q.p<1)return;S.cq.shift();
+  for(const[i,n]of Object.entries(R.out)){let k=n*m;const T=q.to&&S.cq.find(x=>x.id===q.to);if(T){const g=Math.min(k,HCRAFT[T.r].in[i]*(T.n||1)-(T.pd[i]||0));T.pd[i]=(T.pd[i]||0)+g;k-=g;}if(k)invGive(i,k);}
+  snd(q.to?'put':'craft');}
 const costTxt=c=>Object.entries(c).map(([k,v])=>v+' '+k).join(' · ')||'offerte';
-const missTxt=c=>'Il manque '+Object.entries(c).filter(([k,v])=>have(k)<v).map(([k,v])=>Math.ceil(v-have(k))+' '+(INAME[k]||k)).join(' et ')+' dans ton inventaire';
+const missTxt=(c,net)=>'Il manque '+Object.entries(c).filter(([k,v])=>net||have(k)<v).map(([k,v])=>Math.ceil(net?v:v-have(k))+' '+(INAME[k]||k)).join(' et ')+' dans ton inventaire';
 
 /* =================== trains ===================
    Un train = une file de cases (tête en premier). Il roule sur un chemin réservé d'un coup ;
@@ -910,7 +930,8 @@ function gDropOK(b,it,strict){const k=gFront(b),m=S.mk[k];if(m)return mRoom(m,.5
 function gPick(b){
   const k=gBack(b),m=S.mk[k],ok=it=>(!b.flt||b.flt===it)&&(S.mk[gFront(b)]?true:gDropOK(b,it,1));
   if(!S.mk[gFront(b)]&&!gBld(gFront(b)))return null;
-  if(m){const i=m.L.findIndex(c=>c.p>.2&&!mHid(m,c)&&ok(c.it));if(i<0)return null;return m.L.splice(i,1)[0].it;}
+  /* Elle prend sur les deux rangs, chacun son tour (demande de Mehmet) ; si l'un n'a rien d'utile, sur l'autre. */
+  if(m){const see=l=>m.L.findIndex(c=>c.l===l&&c.p>.2&&!mHid(m,c)&&ok(c.it)),w=-(b.pl||-1);let i=see(w);if(i<0)i=see(-w);if(i<0)return null;const c=m.L.splice(i,1)[0];b.pl=c.l;return c.it;}
   const t=gSrc(k);if(!t)return null;const it=outsOf(t).find(ok);if(!it)return null;takeOut(t,it);return it;
 }
 const gsw=b=>b.t2?GSW*.5:GSW;
@@ -1463,8 +1484,8 @@ function tIron(n){const f=fourB();if(!f)return tMake('four');const c=[f.x+f.w/2,
   if(have('minerai')<nm)return get('minerai',nm);if(have('charbon')<nc)return get('charbon',nc);
   return{ic:'four',t:'Remplis le four',d:on?'Touche la case du minerai.':'Touche le four.',at:on?null:c,g:'tap',tip:on?'[data-act=fill][data-k=i]':null};}
 /* Avoir l'objet r en poche : ramasser ce qui manque, puis le fabriquer. */
-function tMake(r,want){const R=HCRAFT[r],m=Math.max(1,Math.ceil(((want||1)-have(r)-S.cq.filter(q=>q.r===r).length*R.out[r])/R.out[r])),l=Object.entries(R.in).map(([k,n])=>[k,n*m]).find(([k,n])=>have(k)<n);
-  if(S.cq.some(q=>q.r===r)&&have(r)+S.cq.filter(q=>q.r===r).length*R.out[r]>=(want||1))return{ic:r,t:'Fabrication : '+R.n.toLowerCase()+'…',d:'Ça arrive dans ta barre du bas.'};
+function tMake(r,want){const R=HCRAFT[r],m=Math.max(1,Math.ceil(((want||1)-have(r)-S.cq.filter(q=>q.r===r&&!q.to).length*R.out[r])/R.out[r])),l=Object.entries(R.in).map(([k,n])=>[k,n*m]).find(([k,n])=>have(k)<n);
+  if(S.cq.some(q=>q.r===r&&!q.to)&&have(r)+S.cq.filter(q=>q.r===r&&!q.to).length*R.out[r]>=(want||1))return{ic:r,t:'Fabrication : '+R.n.toLowerCase()+'…',d:'Ça arrive dans ta barre du bas.'};
   if(l)return l[0]==='fer'?tIron(l[1]+(S.tu.i===7?6:0)):tGather(l[0],l[1],'Il en faut pour : '+R.n.toLowerCase()+'.');
   return{ic:r,t:'Fabrique : '+R.n.toLowerCase()+(want>1?' ('+have(r)+'/'+want+')':''),d:sheetK==='inv'?'Touche la case qui clignote.':'Ouvre ton sac, puis le marteau.',tip:sheetK!=='inv'?'#inv':invTab!=='craft'?'[data-act=tab][data-t=craft]':`[data-act=craft][data-r=${r}]`};}
 /* Le poser : toucher sa case en bas, puis la carte, puis valider. */
@@ -1636,8 +1657,8 @@ function fillTap(b){const was={};for(const it of ITEMS)was[it]=have(it);const n=
 /* Appui long sur une case d'entrée : reprendre ce qu'elle contient. */
 function slotBack(b,k,it){let n=k==='f'?Math.floor(b.fuel||0):0;if(n)n=invAdd(it,n),b.fuel-=n;const m=k==='f'&&!isMach(b)?0:invAdd(it,Math.floor(b.buf[it]||0));if(m)b.buf[it]-=m;if(n+m)snd('drop');else snd('no');updSelbar();updHUD();}
 /* Appui long sur une case d'artisanat (ou toucher si on ne peut pas la faire) : sa recette. */
-function showRec(r,el,R=HCRAFT[r]){hideRec();const t=R===HCRAFT[r]&&BT[r],lk=R.need&&!rsLv(R.need),d=document.createElement('div'),n=Object.values(R.out)[0];d.id='rcard';
-  d.innerHTML=`<b>${R.n}${n>1?' ×'+n:''}</b>${t&&t.d?'<small>'+t.d[0].toUpperCase()+t.d.slice(1)+'.</small>':''}<div class="ri">${Object.entries(R.in).map(([k,v])=>`<span class="${have(k)<v?'no':''}">${ICON[k]||''}<i>${Math.min(have(k),999)}/${v}</i></span>`).join('')}<em>${R.t} s</em></div>${lk?'<small class="bad">🔒 Recherche : '+RS[R.need].n+'</small>':''}`;
+function showRec(r,el,R=HCRAFT[r]){hideRec();const t=R===HCRAFT[r]&&BT[r],hand=R===HCRAFT[r],lk=R.need&&!rsLv(R.need),P=hand&&!lk?planCraft(r):null,d=document.createElement('div'),n=Object.values(R.out)[0];d.id='rcard';
+  d.innerHTML=`<b>${R.n}${n>1?' ×'+n:''}</b>${t&&t.d?'<small>'+t.d[0].toUpperCase()+t.d.slice(1)+'.</small>':''}<div class="ri">${Object.entries(R.in).map(([k,v])=>`<span class="${have(k)>=v?'':P&&canHand(k)?'mk':'no'}">${ICON[k]||''}<i>${Math.min(have(k),999)}/${v}</i></span>`).join('')}<em>${P&&P.ok?P.L.reduce((a,q)=>a+HCRAFT[q.r].t*q.n,0):R.t} s</em></div>${P&&!P.ok?'<div class="ri ms"><b>Il manque</b>'+Object.entries(P.miss).map(([k,v])=>'<span class="no">'+(ICON[k]||'')+'<i>'+v+'</i></span>').join('')+'</div>':P&&P.L.length>1?'<div class="ri ms"><b>D’abord</b>'+P.L.slice(0,-1).map(q=>'<span class="mk">'+(ICON[q.r]||'')+'<i>×'+q.n*HCRAFT[q.r].out[q.r]+'</i></span>').join('')+'</div>':''}${lk?'<small class="bad">🔒 Recherche : '+RS[R.need].n+'</small>':''}`;
   document.body.appendChild(d);const a=el.getBoundingClientRect(),w=d.offsetWidth,h=d.offsetHeight;d.style.left=clamp(a.left+a.width/2-w/2,8,innerWidth-w-8)+'px';d.style.top=Math.max(8,a.top-h-10)+'px';if(d.animate&&!calm)d.animate({transform:['scale(.9)','scale(1)'],opacity:[0,1]},{duration:120});}
 /* Le nom d'un bouton-icône, à l'appui long. */
 function showTip(el){hideRec();const d=document.createElement('div');d.id='rcard';d.innerHTML='<b></b>';d.firstChild.textContent=el.getAttribute('aria-label')||'';document.body.appendChild(d);const a=el.getBoundingClientRect(),w=d.offsetWidth;d.style.left=clamp(a.left+a.width/2-w/2,8,innerWidth-w-8)+'px';d.style.top=Math.max(8,a.top-d.offsetHeight-8)+'px';}
@@ -1675,13 +1696,13 @@ function updSheet(){
   if($('#bxg'))set('#bxg',boxSlots().map((s,i)=>slotH(s,'bx',i)).join('')||'<small class="g">Vide.</small>');
   if($('#bxt'))set('#bxt',boxTitle());
   /* Artisanat : grisé si impossible, et dans le coin de l'icône, combien de fois on peut le fabriquer avec l'inventaire. */
-  if($('#tabCraft'))for(const c of $('#tabCraft').querySelectorAll('.crow')){const R=HCRAFT[c.dataset.r],n=Math.min(...Object.entries(R.in).map(([k,v])=>Math.floor(have(k)/v))),lk=!!(R.need&&!rsLv(R.need)),no=n<1||lk;{const L=c.querySelector('.lock');if(L&&L.hidden!==!lk)L.hidden=!lk;}
+  if($('#tabCraft'))for(const c of $('#tabCraft').querySelectorAll('.crow')){const R=HCRAFT[c.dataset.r],n=maxCraft(c.dataset.r),lk=!!(R.need&&!rsLv(R.need)),no=n<1||lk;{const L=c.querySelector('.lock');if(L&&L.hidden!==!lk)L.hidden=!lk;}
     if(c.classList.contains('no')!==no)c.classList.toggle('no',no);const e=c.querySelector('.cn'),t=n>0&&!lk?String(n):'';if(e&&e.textContent!==t)e.textContent=t;}
   if($('#tabRech')){set('#rmon',(S.money||0)+' $');const c=S.rs.cur;set('#rcur',c?`<div class="rprog"><span>${ICON[RS[c.id].ic]||''} ${RS[c.id].n} → niveau ${rsLv(c.id)+1} · ${Math.floor(c.p*rsUnits(c.id))}/${rsUnits(c.id)} ${rsPk(c.id).map(i=>i==='plan_r'?'🟥':'🟩').join('')}${S.b.some(b=>b.type==='bureau')?'':' · aucun bureau d’études !'}</span><i style="width:${Math.round(c.p*100)}%"></i></div>`:'<small class="g">Aucune recherche en cours. Une seule à la fois.</small>');
     for(const r of $('#tabRech').querySelectorAll('.rrow')){const id=r.dataset.r,cost=rsCost(id),lkr=RS[id].need&&!rsLv(RS[id].need),no=!!c||(S.money||0)<cost||rsLv(id)>=rsMax(id)||lkr;if(r.classList.contains('no')!==no)r.classList.toggle('no',no);const e=r.querySelector('.cn'),t=rsLv(id)?'niv. '+rsLv(id):'';if(e.textContent!==t)e.textContent=t;const k=r.querySelector('.rc2'),h=rsLv(id)>=rsMax(id)?'terminé':lkr?'🔒 '+RS[RS[id].need].n:c&&c.id===id?'…':cost+' $ + '+rsUnits(id)+'×'+rsPk(id).map(i=>i==='plan_r'?'🟥':'🟩').join('');if(k.textContent!==h)k.textContent=h;}}
   if($('#pgrid')&&invTab==='prod'){const rows=ITEMS.map(it=>[it,perMin('p',it),perMin('c',it)]).filter(r=>r[1]>.05||r[2]>.05);const mx=Math.max(1,...rows.map(r=>Math.max(r[1],r[2])));
     set('#pgrid',rows.length?rows.map(([it,pp,cc])=>`<div class="prow"><span class="pic">${ICON[it]||''}</span><div class="pbars"><i class="pp" style="width:${Math.round(pp/mx*100)}%"></i><i class="pc" style="width:${Math.round(cc/mx*100)}%"></i></div><b class="${cc>pp+.5?'bad':''}">${Math.round(pp)} / ${Math.round(cc)}</b></div>`).join(''):'<small class="g">Rien n’a encore été produit. Les chiffres apparaissent après 10 s.</small>');}
-  if($('#cqg'))set('#cqg',S.cq.length?'<div class="cq">'+S.cq.map((q,i)=>`<span>${ICON[Object.keys(HCRAFT[q.r].out)[0]]||''}${i===0?'<i style="width:'+Math.round(q.p*100)+'%"></i>':''}</span>`).join('')+(S.cq.length>1?'<button class="cqx" data-act="cqx" aria-label="Annuler la file">✕</button>':'')+'</div>':'<div class="cq g">Appui long sur une case : sa recette</div>');}
+  if($('#cqg'))set('#cqg',S.cq.length?'<div class="cq">'+S.cq.map((q,i)=>`<span class="${q.to?'sub':''}">${q.n>1?'<u>'+q.n+'</u>':''}${ICON[Object.keys(HCRAFT[q.r].out)[0]]||''}${i===0?'<i style="width:'+Math.round(q.p*100)+'%"></i>':''}</span>`).join('')+(S.cq.length>1?'<button class="cqx" data-act="cqx" aria-label="Annuler la file">✕</button>':'')+'</div>':'<div class="cq g">Appui long sur une case : sa recette</div>');}
 function closeSheet(){sheetK=null;ivDragEnd(null);$('#sheet').classList.remove('open','craftbg','rechbg');$('#selbar').style.bottom='';$('#selbar').classList.remove('oversheet','drop');}
 /* Barre de raccourcis : la 1re rangée de l'inventaire. Un toucher = poser. */
 let invTab='inv',invSel=null,invMove=null;
@@ -2031,7 +2052,7 @@ document.addEventListener('click',e=>{
   else if(a==='demoM'){startPlace('demo');snd('click');}
   else if(a==='undo')undo();
   else if(a==='pfrom'){placing.from=null;updSelbar();}
-  else if(a==='craft'){const R=HCRAFT[t.dataset.r];if(R.need&&!rsLv(R.need)||!canPay(R.in)){snd('no');showRec(t.dataset.r,t);return;}if(queueCraft(t.dataset.r)){bumpEl(t,.88);const q=$('#cqg');if(q)flyTo(Object.keys(R.out)[0],1,midEl(t),midEl(q));}updSheet();}
+  else if(a==='craft'){const R=HCRAFT[t.dataset.r];if(!canMake(t.dataset.r)){snd('no');showRec(t.dataset.r,t);return;}if(queueCraft(t.dataset.r)){bumpEl(t,.88);const q=$('#cqg');if(q)flyTo(Object.keys(R.out)[0],1,midEl(t),midEl(q));}updSheet();}
   else if(a==='qf'){const b=sel&&sel.k==='b'&&BYID.get(sel.id);if(b&&b.type==='quai'){const it=t.dataset.it;let f=b.flt?b.flt.slice():ITEMS.slice();if(!f.includes(it)&&f.length>=quaiTypes()){toast('Ce quai accepte '+quaiTypes()+' marchandises au plus : éteins-en une, ou recherche « Quais polyvalents ».');snd('no');return;}f=f.includes(it)?f.filter(x=>x!==it):f.concat(it);b.flt=f;snd('click');jlog('quai',f.join('+'));updSelbar();}}
   else if(a==='oturn'){const b=sel&&BYID.get(sel.id);if(b&&hasDir(b)){turnB(b);updSelbar();}}
   else if(a==='eio'){const b=sel&&BYID.get(sel.id);if(b&&b.type==='entrepot'){b.io=t.dataset.v||null;snd('click');updSelbar();}}
@@ -2313,7 +2334,7 @@ try{new ResizeObserver(()=>resize()).observe(cvs);}catch(e){}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 resize();begin(fresh(SEED0));showIntro();requestAnimationFrame(frame);
 /* =================== accès pour les tests =================== */
-window.__g={turnB,outState,frontOf,hasDir,placeB,bSlots,PILE:()=>PILE,linePath,mineLine,railLine,demoAt,undo,canUndo,freshTuto:s=>fresh(s,1),newGame,fillB,tutOn,curObjN:()=>{const o=curObj();return o&&{n:o.n,N:o.N,t:o.t,d:o.d,g:o.g,tip:o.tip,to:o.to,at:o.at&&o.at(),tu:o.tu};},onKm,isRiver,qIn,campCap,atObst,get RPK(){return RPK},sortInv,snapGrue,entRole,bRate,bMax,placeTrain,addWagon,render,fkey,railOf,ghostAt,fineOre,PILEOF:()=>PILEOF,render,openSheet,closeSheet,mineLay,minePlan,mineCheck,placeRepart,mFrom,get OPT(){return OPT},tunLay,tunCheck,tunPath,flipTunnel,unMine,placeGrue,lPath,gName,gBack,gFront,curObj,give:o=>{for(const k in o)invAdd(k,o[k]);},invCount:k=>invCount(k),queueCraft:r=>queueCraft(r),get boxT(){return boxT;},get S(){return S;},get RES(){return RES;},update,fresh,begin,netBuild,spot,build,demolish,link,unTrack,nbrs,plan,setGoal,tryGo,stopsAt,placeTrain,startPlace,stopPlace,startRoute,okRoute,tap,toTile,orderTo,loadHere,tapWagon,hintText,updHUD,mainT,camp,depot,km,zoneOre,jText,setView,
+window.__g={planCraft,maxCraft,canMake,cancelCraft,turnB,outState,frontOf,hasDir,placeB,bSlots,PILE:()=>PILE,linePath,mineLine,railLine,demoAt,undo,canUndo,freshTuto:s=>fresh(s,1),newGame,fillB,tutOn,curObjN:()=>{const o=curObj();return o&&{n:o.n,N:o.N,t:o.t,d:o.d,g:o.g,tip:o.tip,to:o.to,at:o.at&&o.at(),tu:o.tu};},onKm,isRiver,qIn,campCap,atObst,get RPK(){return RPK},sortInv,snapGrue,entRole,bRate,bMax,placeTrain,addWagon,render,fkey,railOf,ghostAt,fineOre,PILEOF:()=>PILEOF,render,openSheet,closeSheet,mineLay,minePlan,mineCheck,placeRepart,mFrom,get OPT(){return OPT},tunLay,tunCheck,tunPath,flipTunnel,unMine,placeGrue,lPath,gName,gBack,gFront,curObj,give:o=>{for(const k in o)invAdd(k,o[k]);},invCount:k=>invCount(k),queueCraft:r=>queueCraft(r),get boxT(){return boxT;},get S(){return S;},get RES(){return RES;},update,fresh,begin,netBuild,spot,build,demolish,link,unTrack,nbrs,plan,setGoal,tryGo,stopsAt,placeTrain,startPlace,stopPlace,startRoute,okRoute,tap,toTile,orderTo,loadHere,tapWagon,hintText,updHUD,mainT,camp,depot,km,zoneOre,jText,setView,
   get ptr(){return ptr;},get routing(){return routing;},get placing(){return placing;},get sel(){return sel;},set sel(v){sel=v;updSelbar();},X,Y,get ts(){return ts;},get th(){return th;},setCam:y=>{camY=y;clampCam();},get camX(){return camX;},setTab:t=>{invTab=t;updSheet();},get camY(){return camY;},get view(){return view;}};
 /* Appli installable (PWA) : hors connexion, seulement depuis une vraie adresse web. */
 try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&window.top===window)navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
